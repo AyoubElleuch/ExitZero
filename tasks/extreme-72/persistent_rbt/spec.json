@@ -1,0 +1,16 @@
+{
+  "task_id": "persistent_rbt",
+  "title": "Persistent immutable Red-Black Tree",
+  "tag": "PERSIST-RB",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "class PersistentMap:\n    def __init__(self) -> None: ...\n    def set(self, key: int, value: object) -> 'PersistentMap': ...\n    def delete(self, key: int) -> 'PersistentMap': ...\n    def get(self, key: int) -> object | None: ...\n    def items(self) -> list[tuple[int, object]]: ...\n    def __len__(self) -> int: ...",
+  "prompt": "Implement a fully **persistent immutable balanced BST** (Red-Black or AVL with path copying) `PersistentMap` in solution.py.\n- `set(key, value)` and `delete(key)` MUST return a NEW `PersistentMap` without mutating any previous version (every old snapshot remains 100% intact!).\n- Must use O(log n) structural sharing (path copying), NOT O(n) copying of the entire map on each update \u2014 verified by a performance test performing 2,500 sequential `set`/`delete` versions.\n- `get(key)` returns value or None; `items()` returns sorted `list[tuple[int, object]]`; `__len__()` returns key count.",
+  "test_names": [
+    "test_immutability_across_branches",
+    "test_delete_preserves_old_versions",
+    "test_overwrite_and_sorted_items",
+    "test_structural_sharing_speed_2500"
+  ],
+  "pytest_timeout_s": 15.0
+}

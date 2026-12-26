@@ -1,0 +1,16 @@
+{
+  "task_id": "suffix_automaton",
+  "title": "Suffix Automaton (SAM) queries",
+  "tag": "SAM-STR",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "class SuffixAutomaton:\n    def __init__(self, text: str) -> None: ...\n    def distinct_substrings(self) -> int: ...\n    def count_occurrences(self, pattern: str) -> int: ...\n    def kth_distinct(self, k: int) -> str | None: ...\n    def longest_common_substring(self, other: str) -> str: ...",
+  "prompt": "Implement a linear-time Suffix Automaton `SuffixAutomaton(text)` in solution.py.\n- `distinct_substrings() -> int`: count of distinct non-empty substrings of `text`.\n- `count_occurrences(pattern) -> int`: exact number of occurrences of `pattern` in `text` (0 if not found; for empty `pattern`, return `len(text) + 1`).\n- `kth_distinct(k) -> str | None`: 1-indexed `k`-th lexicographically smallest distinct non-empty substring of `text`, or `None` if `k < 1` or `k > distinct_substrings()`.\n- `longest_common_substring(other) -> str`: return a longest common substring of `text` and `other` (`''` if none).\n- Must run in linear / near-linear time so `len(text) == 10000` finishes well under 1 second.",
+  "test_names": [
+    "test_distinct_and_occurrences",
+    "test_kth_distinct_lexicographical",
+    "test_longest_common_substring",
+    "test_large_string_linear_speed"
+  ],
+  "pytest_timeout_s": 15.0
+}

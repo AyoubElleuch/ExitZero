@@ -1,0 +1,16 @@
+{
+  "task_id": "http11_parser",
+  "title": "Streaming HTTP/1.1 request parser",
+  "tag": "HTTP11-DEC",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "class HttpRequestParser:\n    def feed(self, data: bytes) -> list[dict]: ...",
+  "prompt": "Implement an incremental streaming HTTP/1.1 request parser `HttpRequestParser` in solution.py.\n- `feed(data: bytes) -> list[dict]` accepts arbitrary byte chunks (including 1 byte at a time or multiple pipelined requests in one chunk) and returns completed request dicts: `{'method': str, 'target': str, 'version': str, 'headers': dict[str, str], 'body': bytes}`.\n- Header names are lowercased; duplicate headers are joined with `', '`.\n- Support `Content-Length` and `Transfer-Encoding: chunked` (with optional chunk extensions `;ext=val` and optional trailing headers ignored or merged).\n- Security / strict RFC 9112: raise ValueError if BOTH `Transfer-Encoding` and `Content-Length` are present (request smuggling), if `Content-Length` is non-integer/negative, or on malformed request line / invalid chunk size.",
+  "test_names": [
+    "test_byte_by_byte_content_length",
+    "test_chunked_with_extensions_and_trailers",
+    "test_pipelined_requests",
+    "test_smuggling_and_malformed_rejected"
+  ],
+  "pytest_timeout_s": 15.0
+}

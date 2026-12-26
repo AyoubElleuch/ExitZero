@@ -1,0 +1,16 @@
+{
+  "task_id": "tls_asn1_der",
+  "title": "Strict ASN.1 DER codec",
+  "tag": "ASN1-DER",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "def der_encode(node: tuple) -> bytes: ...\ndef der_decode(data: bytes) -> tuple: ...",
+  "prompt": "Implement a strict ASN.1 DER encoder and decoder in solution.py.\n- Node tuples:\n  - `('BOOL', bool)` (tag 0x01; DER requires `0xFF` for True, `0x00` for False \u2014 reject any other byte!)\n  - `('INT', int)` (tag 0x02; minimal signed two's complement \u2014 reject non-minimal leading 0x00/0xFF!)\n  - `('OCTET', bytes)` (tag 0x04)\n  - `('NULL', None)` (tag 0x05; length MUST be 0)\n  - `('OID', str)` (tag 0x06; e.g. `'1.2.840.113549.1.1.1'`, base-128 VLQ with minimal encoding)\n  - `('UTF8', str)` (tag 0x0C)\n  - `('SEQ', list[tuple])` (tag 0x30)\n  - `('SET', list[tuple])` (tag 0x31; DER requires elements sorted lexicographically by encoded bytes!)\n- Length encoding MUST be minimal DER definite form (reject indefinite `0x80` and non-minimal long-form lengths like `0x81 0x05`!).\n- `der_decode` must raise ValueError on any trailing bytes, truncation, or non-canonical BER encoding.",
+  "test_names": [
+    "test_integers_and_booleans_canonical",
+    "test_oid_and_nested_seq_set_sorting",
+    "test_long_length_encoding",
+    "test_rejects_non_canonical_ber"
+  ],
+  "pytest_timeout_s": 15.0
+}

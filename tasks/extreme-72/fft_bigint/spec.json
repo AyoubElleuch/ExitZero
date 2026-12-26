@@ -1,0 +1,16 @@
+{
+  "task_id": "fft_bigint",
+  "title": "NTT polynomial mult & inversion",
+  "tag": "NTT-POLY",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "MOD = 998244353\ndef poly_mul(a: list[int], b: list[int]) -> list[int]: ...\ndef poly_inv(a: list[int], n: int) -> list[int]: ...",
+  "prompt": "Implement an exact Number Theoretic Transform (`MOD = 998244353`, primitive root `g = 3`) in solution.py.\n- `poly_mul(a, b) -> list[int]`: multiply polynomials `a(x)` and `b(x)` modulo `998244353` in `O(N log N)` time, stripping trailing zeros (return `[]` if product is zero).\n- `poly_inv(a, n) -> list[int]`: compute `b(x)` of length `n` such that `a(x) * b(x) == 1 (mod x^n, mod 998244353)` using Newton iteration (`b <- b * (2 - a * b) mod x^(2k)`). Raise ValueError if `a` is empty or `a[0] % MOD == 0`.\n- Must handle degree 8192 polynomials well under 1 second.",
+  "test_names": [
+    "test_poly_mul_small_and_zero",
+    "test_poly_inv_verification",
+    "test_poly_inv_errors",
+    "test_large_ntt_performance"
+  ],
+  "pytest_timeout_s": 15.0
+}

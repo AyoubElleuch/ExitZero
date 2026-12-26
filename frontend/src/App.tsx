@@ -57,13 +57,14 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  const refreshMetadata = useCallback(async () => {
+  const refreshMetadata = useCallback(async (packOverride?: "core-72" | "hard-72" | "extreme-72") => {
     const store = useHudStore.getState();
+    const targetPack = packOverride || store.selectedPack || "core-72";
     try {
       const [cfg, runs, bench, prov, cat, prefs] = await Promise.all([
         dataSource.getConfig(),
         dataSource.listRuns(),
-        dataSource.getBench(),
+        dataSource.getBench(targetPack),
         dataSource.getProvidersStatus(false),
         dataSource.getModelsCatalog ? dataSource.getModelsCatalog(false).catch(() => []) : Promise.resolve([]),
         dataSource.getUserPreferences ? dataSource.getUserPreferences().catch(() => null) : Promise.resolve(null),
@@ -80,6 +81,12 @@ export const App: React.FC = () => {
           dataSource.saveUserPreferences({ favorite_models: mergedFavs }).catch(() => {});
         }
         if (prefs.settings?.selected_model) store.setSelectedModel(prefs.settings.selected_model);
+        if (!packOverride && prefs.settings?.selected_pack) {
+          store.setSelectedPack(prefs.settings.selected_pack);
+          if (prefs.settings.selected_pack !== targetPack) {
+            dataSource.getBench(prefs.settings.selected_pack).then((b) => useHudStore.getState().setBenchData(b)).catch(() => {});
+          }
+        }
         if (prefs.settings?.selected_effort) store.setSelectedEffort(prefs.settings.selected_effort);
         if (prefs.settings?.max_output_tokens) store.setMaxOutputTokens(prefs.settings.max_output_tokens);
         if (typeof prefs.settings?.prompt_sig === "boolean") store.setPromptSig(prefs.settings.prompt_sig);
@@ -270,7 +277,7 @@ export const App: React.FC = () => {
         const effort = cmd.effort || store.selectedEffort;
         try {
           const res = await liveApi.startRun({
-            pack_id: "core-72",
+            pack_id: store.selectedPack || "core-72",
             model,
             effort,
             max_output_tokens: store.maxOutputTokens,
@@ -294,11 +301,26 @@ export const App: React.FC = () => {
     useHudStore.getState().setProvidersStatus(st);
   }, [dataSource]);
 
+  const handleSelectPack = useCallback(
+    async (packId: "core-72" | "hard-72" | "extreme-72") => {
+      if (dataSource.saveUserPreferences) {
+        dataSource.saveUserPreferences({ selected_pack: packId }).catch(() => {});
+      }
+      try {
+        const b = await dataSource.getBench(packId);
+        useHudStore.getState().setBenchData(b);
+      } catch {
+        // ignore
+      }
+    },
+    [dataSource]
+  );
+
   const showDisconnectBanner = hudMode === "live" && runState.run_id !== null && runState.status === "running" && !streamConnected;
 
   return (
     <StageFrame>
-      <Header />
+      <Header onSelectPack={handleSelectPack} />
 
       <main className="hud-main">
         <aside className="hud-col-left">

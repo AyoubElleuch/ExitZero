@@ -1,0 +1,16 @@
+{
+  "task_id": "bplus_tree",
+  "title": "B+Tree with delete & range scan",
+  "tag": "BPLUS-TREE",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "class BPlusTree:\n    def __init__(self, order: int = 4) -> None: ...\n    def put(self, key: int, value: object) -> None: ...\n    def get(self, key: int) -> object | None: ...\n    def delete(self, key: int) -> bool: ...\n    def range_query(self, lo: int, hi: int) -> list[tuple[int, object]]: ...\n    def __len__(self) -> int: ...",
+  "prompt": "Implement an in-memory B+Tree of branching factor `order` (>= 3) in solution.py.\n- Raise ValueError if `order < 3`.\n- Internal nodes store at most `order - 1` keys and `order` children; leaves store at most `order - 1` key-value pairs and are linked via `next` pointers for O(log n + k) range scans.\n- put(key, value): insert or overwrite existing key.\n- get(key): return value or None.\n- delete(key) -> bool: remove key if present (handling leaf underflow via sibling borrow or merge and internal rebalancing / root collapse), returning True if removed else False.\n- range_query(lo, hi): return sorted list of `(key, value)` pairs where `lo <= key <= hi`.\n- __len__(): return number of stored keys.",
+  "test_names": [
+    "test_insert_split_and_lookup",
+    "test_overwrite_and_range_query",
+    "test_delete_rebalance_and_collapse",
+    "test_randomized_stress_against_dict"
+  ],
+  "pytest_timeout_s": 15.0
+}

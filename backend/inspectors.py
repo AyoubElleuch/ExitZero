@@ -347,10 +347,11 @@ def build_overview_inspector(run_dir: Path) -> dict[str, Any]:
 
 def build_bench_summary(
     run_dirs: list[Path],
+    pack_id: str = "core-72",
     pack_hash: Optional[str] = None,
     generated_from: str = "local_recorded_runs",
 ) -> dict[str, Any]:
-    """Aggregate completed multi-lane core-72 runs grouped by executor_model."""
+    """Aggregate completed multi-lane runs for pack_id grouped by executor_model."""
     grouped: dict[str, list[dict[str, Any]]] = {}
     resolved_pack_hash = pack_hash
 
@@ -358,7 +359,7 @@ def build_bench_summary(
         manifest = _load_json_if_exists(rdir / "manifest.json")
         if not isinstance(manifest, dict):
             continue
-        if manifest.get("pack_id") != "core-72":
+        if manifest.get("pack_id") != pack_id:
             continue
         if manifest.get("status") != "completed":
             continue
@@ -389,7 +390,7 @@ def build_bench_summary(
             }
         )
 
-    pack = load_pack("core-72", tasks_dir=PROJECT_ROOT / "tasks")
+    pack = load_pack(pack_id, tasks_dir=PROJECT_ROOT / "tasks")
     models_out: list[dict[str, Any]] = []
     for model_id, runs in grouped.items():
         runs.sort(key=lambda r: r["started_at"], reverse=True)
@@ -429,7 +430,7 @@ def build_bench_summary(
 
     models_out.sort(key=lambda m: (-m["median_checks_passed"], m["mean_cost_usd"]))
     return {
-        "pack_id": "core-72",
+        "pack_id": pack_id,
         "pack_hash": resolved_pack_hash or pack.pack_hash,
         "generated_from": generated_from,
         "models": models_out,

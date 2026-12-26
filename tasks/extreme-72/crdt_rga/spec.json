@@ -1,0 +1,16 @@
+{
+  "task_id": "crdt_rga",
+  "title": "RGA text CRDT (eventual consistency)",
+  "tag": "CRDT-RGA",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "class RGADoc:\n    def __init__(self, replica_id: str) -> None: ...\n    def local_insert(self, index: int, ch: str) -> dict: ...\n    def local_delete(self, index: int) -> dict: ...\n    def apply(self, op: dict) -> None: ...\n    def text(self) -> str: ...",
+  "prompt": "Implement a Replicated Growable Array (RGA) text CRDT `RGADoc` in solution.py guaranteeing Strong Eventual Consistency.\n- Each inserted character has a unique ID `(lamport_clock: int, replica_id: str)` and references `after_id` (`None` for start of doc).\n- `local_insert(index, ch) -> op`: inserts single char `ch` at visible position `index` (`0..len(text)`), applies locally, and returns a JSON-serializable operation dict.\n- `local_delete(index) -> op`: tombstones the visible character at `index`, applies locally, and returns an op dict.\n- `apply(op)`: integrates a remote (or duplicate!) op idempotently. MUST handle **out-of-order / causal buffering** (if `after_id` or target ID hasn't arrived yet, buffer until it arrives) AND concurrent inserts after the same parent must be ordered deterministically by descending `(clock, replica_id)` so ALL replicas converge to the exact same `text()` regardless of op delivery order.",
+  "test_names": [
+    "test_concurrent_inserts_converge",
+    "test_out_of_order_and_idempotence",
+    "test_concurrent_delete_and_insert",
+    "test_randomized_multi_replica_convergence"
+  ],
+  "pytest_timeout_s": 15.0
+}

@@ -5,6 +5,7 @@ import { parseCommand, type ParsedCommand } from "../utils/commands";
 export const CommandBar: React.FC<{ onCommand: (cmd: ParsedCommand) => void }> = ({ onCommand }) => {
   const [input, setInput] = useState("");
   const selectedModel = useHudStore((s) => s.selectedModel);
+  const selectedPack = useHudStore((s) => s.selectedPack);
   const selectedEffort = useHudStore((s) => s.selectedEffort);
   const hudMode = useHudStore((s) => s.hudMode);
   const runState = useHudStore((s) => s.runState);
@@ -15,7 +16,7 @@ export const CommandBar: React.FC<{ onCommand: (cmd: ParsedCommand) => void }> =
   const placeholder =
     hudMode === "static-replay"
       ? "/replay <slug> · /speed 2 · /run (opens Run Locally)"
-      : `/run model=${selectedModel} effort=${selectedEffort}`;
+      : `/run pack=${selectedPack} model=${selectedModel} effort=${selectedEffort}`;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();

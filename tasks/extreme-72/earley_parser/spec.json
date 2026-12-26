@@ -1,0 +1,16 @@
+{
+  "task_id": "earley_parser",
+  "title": "Earley CFG parser (left-rec & epsilon)",
+  "tag": "EARLEY-CFG",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "def earley_parse(grammar: dict[str, list[list[str]]], start: str, tokens: list[str]) -> bool: ...",
+  "prompt": "Implement a complete Earley chart parser `earley_parse(grammar, start, tokens) -> bool` in solution.py.\n- `grammar` maps non-terminal string -> list of productions (each production is a list of symbol strings; `[]` is an epsilon/empty production). Any symbol not a key in `grammar` is a terminal.\n- MUST correctly handle **left-recursive grammars**, **right-recursive grammars**, **nullable/epsilon productions** (Aycock-Horspool Leo/nullable fix so `A -> eps` followed by `S -> A B` never misses completions!), and **ambiguous grammars** without infinite loops.",
+  "test_names": [
+    "test_left_recursive_arithmetic",
+    "test_nullable_and_epsilon_chains",
+    "test_ambiguous_grammar_no_hang",
+    "test_rejects_invalid_strings"
+  ],
+  "pytest_timeout_s": 15.0
+}

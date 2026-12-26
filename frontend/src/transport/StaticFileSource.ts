@@ -62,7 +62,7 @@ export class StaticFileSource implements DataSource {
     return idx.replays;
   }
 
-  async getBench(): Promise<BenchData> {
+  async getBench(_packId?: string): Promise<BenchData> {
     return fetchStaticJson<BenchData>("/replays/bench.json");
   }
 

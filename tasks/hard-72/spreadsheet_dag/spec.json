@@ -1,0 +1,16 @@
+{
+  "task_id": "spreadsheet_dag",
+  "title": "Reactive spreadsheet DAG engine",
+  "tag": "SHEET-DAG",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "class Spreadsheet:\n    def set_cell(self, cell: str, raw: str | int | float) -> None: ...\n    def get_value(self, cell: str) -> float | str: ...\n    def recalc_count(self) -> int: ...",
+  "prompt": "Implement a reactive spreadsheet engine `Spreadsheet` in solution.py.\n- Cells are named `A1`..`Z99` (case-insensitive, normalized uppercase). Unset cells evaluate to `0.0`.\n- `set_cell(cell, raw)`: if `raw` is int/float or numeric string, stores constant float; if `raw` starts with `'='`, parses formula supporting cell refs (`A1`), ranges inside `SUM(A1:B3)`, `AVG(...)`, `MIN(...)`, `MAX(...)`, parentheses, and `+ - * /`.\n- Must track dependency graph and incrementally recalculate ONLY affected downstream cells when a cell changes; `recalc_count()` returns the total number of cell formula evaluations performed across the lifetime of the sheet (so changing an unrelated cell must NOT re-evaluate other formula cells!).\n- Cycle detection: any cell in or depending on a cycle evaluates to `'#CYCLE!'`. Division by zero evaluates to `'#DIV/0!'` (and propagates `'#DIV/0!'` to dependents).",
+  "test_names": [
+    "test_formulas_and_ranges",
+    "test_incremental_recalc_only_dirty",
+    "test_cycle_detection_and_recovery",
+    "test_div_zero_propagation"
+  ],
+  "pytest_timeout_s": 15.0
+}

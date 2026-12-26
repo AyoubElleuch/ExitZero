@@ -1,0 +1,16 @@
+{
+  "task_id": "cdcl_sat",
+  "title": "CDCL SAT solver with 1-UIP",
+  "tag": "CDCL-SAT",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "def solve_cdcl(clauses: list[list[int]]) -> dict[int, bool] | None: ...",
+  "prompt": "Implement a Conflict-Driven Clause Learning (CDCL) SAT solver `solve_cdcl(clauses)` in solution.py.\n- Must solve hard structured instances that crush naive DPLL (including PHP(6,5), 4-coloring, and 60-variable structured 3-SAT with learned clauses) well under 2 seconds.\n- Return a valid `dict[int, bool]` satisfying every clause (for all variables present), or `None` if UNSAT.",
+  "test_names": [
+    "test_trivial_and_conflicts",
+    "test_php_6_5_unsat",
+    "test_structured_60_var_sat",
+    "test_xor_chain_conflict_learning"
+  ],
+  "pytest_timeout_s": 15.0
+}

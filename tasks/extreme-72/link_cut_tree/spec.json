@@ -1,0 +1,16 @@
+{
+  "task_id": "link_cut_tree",
+  "title": "Dynamic Link-Cut Tree",
+  "tag": "LCT-TREE",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "class LinkCutTree:\n    def __init__(self, weights: list[int]) -> None: ...\n    def connected(self, u: int, v: int) -> bool: ...\n    def link(self, u: int, v: int) -> bool: ...\n    def cut(self, u: int, v: int) -> bool: ...\n    def update(self, u: int, weight: int) -> None: ...\n    def path_sum(self, u: int, v: int) -> int | None: ...",
+  "prompt": "Implement a Splay-based Dynamic Link-Cut Tree `LinkCutTree(weights)` on `0..n-1` in solution.py.\n- `connected(u, v) -> bool`: True iff `u` and `v` are in the same tree.\n- `link(u, v) -> bool`: adds undirected edge `(u, v)` if not already connected and returns True; returns False if already connected.\n- `cut(u, v) -> bool`: removes undirected edge `(u, v)` if directly adjacent and returns True; returns False otherwise.\n- `update(u, weight)`: sets node `u`'s weight to `weight`.\n- `path_sum(u, v) -> int | None`: returns sum of node weights along the unique path from `u` to `v`, or `None` if disconnected.",
+  "test_names": [
+    "test_link_cut_and_connectivity",
+    "test_path_sum_and_updates",
+    "test_rerooting_and_invalid_cut",
+    "test_dynamic_forest_stress"
+  ],
+  "pytest_timeout_s": 15.0
+}

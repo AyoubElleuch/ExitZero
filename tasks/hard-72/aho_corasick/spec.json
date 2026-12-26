@@ -1,0 +1,16 @@
+{
+  "task_id": "aho_corasick",
+  "title": "Aho-Corasick multi-pattern matcher",
+  "tag": "AHO-CORAS",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "class AhoCorasick:\n    def __init__(self, patterns: list[str]) -> None: ...\n    def search(self, text: str) -> list[tuple[int, int, str]]: ...",
+  "prompt": "Implement an Aho-Corasick multi-pattern string matcher `AhoCorasick` in solution.py.\n- `__init__(patterns)`: builds trie + BFS failure links + dictionary suffix outputs. Ignore empty string patterns and deduplicate identical patterns.\n- `search(text) -> list[tuple[int, int, str]]`: finds ALL overlapping occurrences `(start, end, pattern)` in `text` in linear `O(len(text) + matches)` time, sorted by `(start, end, pattern)`.",
+  "test_names": [
+    "test_overlapping_matches",
+    "test_nested_suffix_patterns",
+    "test_empty_and_duplicate_patterns",
+    "test_large_linear_performance"
+  ],
+  "pytest_timeout_s": 15.0
+}

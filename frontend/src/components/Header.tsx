@@ -1,14 +1,21 @@
 import React from "react";
-import { useHudStore } from "../state/store";
+import { useHudStore, type PackId } from "../state/store";
 import { downloadMarkdownReport } from "../utils/exportReport";
 
 const STAGES = ["live", "spawn", "run", "review", "done"] as const;
+const PACK_TIERS: Array<{ id: PackId; label: string; tone: string; tip: string }> = [
+  { id: "core-72", label: "Default", tone: "tier-default", tip: "Default (core-72): 18 stdlib systems & parsing tasks (72 checks)" },
+  { id: "hard-72", label: "Hard", tone: "tier-hard", tip: "Hard (hard-72): 18 algorithms, compilers & systems tasks (72 checks)" },
+  { id: "extreme-72", label: "Extra Hard", tone: "tier-extreme", tip: "Extra Hard (extreme-72): 18 frontier-breaking CS & systems tasks (72 checks)" },
+];
 
-export const Header: React.FC = () => {
+export const Header: React.FC<{ onSelectPack?: (pack: PackId) => void }> = ({ onSelectPack }) => {
   const hudMode = useHudStore((s) => s.hudMode);
   const streamConnected = useHudStore((s) => s.streamConnected);
   const backendHealthy = useHudStore((s) => s.backendHealthy);
   const runState = useHudStore((s) => s.runState);
+  const selectedPack = useHudStore((s) => s.selectedPack);
+  const setSelectedPack = useHudStore((s) => s.setSelectedPack);
   const recordedAtUtc = useHudStore((s) => s.recordedAtUtc);
   const replayEffectiveRate = useHudStore((s) => s.replayEffectiveRate);
   const replaySpeed = useHudStore((s) => s.replaySpeed);
@@ -53,6 +60,8 @@ export const Header: React.FC = () => {
   const currentStage = runState.stage;
   const stageIdx = STAGES.indexOf(currentStage as (typeof STAGES)[number]);
   const isCancelled = runState.status === "cancelled" || runState.status === "failed";
+  const packLocked = hudMode !== "live" || (runState.run_id !== null && runState.status === "running");
+  const activePackId = (runState.config?.pack_id as PackId | undefined) || selectedPack;
 
   return (
     <header className="hud-header">
@@ -76,6 +85,27 @@ export const Header: React.FC = () => {
           <span style={{ fontWeight: 400, opacity: 0.72, fontSize: 9, letterSpacing: "0.03em" }}>
             {badgeSub}
           </span>
+        </div>
+
+        <div className="tier-group" role="group" aria-label="Benchmark difficulty">
+          {PACK_TIERS.map((tier) => {
+            const active = activePackId === tier.id;
+            return (
+              <button
+                key={tier.id}
+                type="button"
+                className={`tier-btn ${tier.tone} ${active ? "active" : ""}`}
+                disabled={packLocked}
+                title={tier.tip}
+                onClick={() => {
+                  setSelectedPack(tier.id);
+                  onSelectPack?.(tier.id);
+                }}
+              >
+                {tier.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 

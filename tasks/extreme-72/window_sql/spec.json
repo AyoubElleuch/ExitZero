@@ -1,0 +1,16 @@
+{
+  "task_id": "window_sql",
+  "title": "Analytical SQL window functions",
+  "tag": "SQL-WINDOW",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "def eval_window_query(rows: list[dict], specs: list[dict]) -> list[dict]: ...",
+  "prompt": "Implement an analytical SQL window-function evaluator `eval_window_query(rows, specs) -> list[dict]` in solution.py.\n- Returns a new list of row dicts (preserving original row order unless mutated copies) with each computed window column added.\n- Each spec dict in `specs`: `{'as': str, 'func': str, 'col': str | None, 'offset': int (default 1), 'default': object (default None), 'partition_by': list[str], 'order_by': list[tuple[str, str]], 'frame': tuple[int | None, int | None] | None}`.\n- Supported `func`:\n  - `'ROW_NUMBER'`: 1, 2, 3, ... within partition.\n  - `'RANK'`: 1, 1, 3 (gaps on ties by `order_by` keys).\n  - `'DENSE_RANK'`: 1, 1, 2 (no gaps on ties).\n  - `'LAG'` / `'LEAD'`: value of `col` at `idx - offset` / `idx + offset` within ordered partition, else `default`.\n  - `'SUM'` / `'AVG'`: computed over the `ROWS` frame `(lo_rel, hi_rel)` relative to current row (`None` means `UNBOUNDED PRECEDING` / `UNBOUNDED FOLLOWING`; default frame when `order_by` is present and `frame` is None is `(None, 0)` i.e. running total up to current row; when `order_by` is empty and `frame` is None, `(None, None)` i.e. whole partition).",
+  "test_names": [
+    "test_row_number_rank_dense_rank",
+    "test_lag_and_lead_with_defaults",
+    "test_running_and_sliding_frame_sum_avg",
+    "test_multiple_windows_preserve_row_order"
+  ],
+  "pytest_timeout_s": 15.0
+}

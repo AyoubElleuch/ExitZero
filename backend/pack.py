@@ -64,6 +64,24 @@ def _validate_test_file_ast(test_file: Path, expected_names: list[str]) -> None:
         raise ValueError(f"{test_file}: test names {found} do not match spec.test_names {expected_names}")
 
 
+PACK_ORDER: tuple[str, ...] = ("core-72", "hard-72", "extreme-72")
+
+
+def list_available_packs(tasks_dir: Optional[Path] = None) -> list[TaskPack]:
+    """Discover and load all valid task packs under tasks/, ordered by difficulty."""
+    root = tasks_dir or (PROJECT_ROOT / "tasks")
+    if not root.exists():
+        return []
+    found_ids: list[str] = []
+    for pid in PACK_ORDER:
+        if (root / pid / "pack.json").exists():
+            found_ids.append(pid)
+    for child in sorted(root.iterdir()):
+        if child.is_dir() and child.name not in found_ids and (child / "pack.json").exists():
+            found_ids.append(child.name)
+    return [load_pack(pid, tasks_dir=root) for pid in found_ids]
+
+
 def load_pack(pack_id: str, tasks_dir: Optional[Path] = None) -> TaskPack:
     """Load and validate a task pack from tasks/<pack_id>/."""
     root = tasks_dir or (PROJECT_ROOT / "tasks")

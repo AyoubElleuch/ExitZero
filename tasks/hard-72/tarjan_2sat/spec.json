@@ -1,0 +1,16 @@
+{
+  "task_id": "tarjan_2sat",
+  "title": "Tarjan SCC & 2-SAT solver",
+  "tag": "2-SAT-SCC",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "def tarjan_scc(n: int, edges: list[tuple[int, int]]) -> list[list[int]]: ...\ndef solve_2sat(n_vars: int, clauses: list[tuple[int, int]]) -> dict[int, bool] | None: ...",
+  "prompt": "Implement iterative Tarjan Strongly Connected Components and a linear-time 2-SAT solver in solution.py.\n- tarjan_scc(n, edges): directed graph on vertices `0..n-1`. Return list of SCCs (each a sorted list of vertices) in reverse topological order (sinks first), using an ITERATIVE algorithm so deep graphs (n=5000 chain) do NOT hit Python's recursion limit.\n- solve_2sat(n_vars, clauses): variables `1..n_vars`, each clause `(a, b)` means `(a OR b)` where negative int `-v` is `NOT v`. Return a satisfying `dict[int, bool]` for all `1..n_vars`, or `None` if UNSAT.",
+  "test_names": [
+    "test_tarjan_scc_basic",
+    "test_tarjan_deep_iterative",
+    "test_2sat_satisfiable",
+    "test_2sat_unsatisfiable"
+  ],
+  "pytest_timeout_s": 15.0
+}

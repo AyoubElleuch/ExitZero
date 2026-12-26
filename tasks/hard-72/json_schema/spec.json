@@ -1,0 +1,16 @@
+{
+  "task_id": "json_schema",
+  "title": "JSON Schema validator with $ref",
+  "tag": "JSON-SCHEM",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "def validate_schema(instance: object, schema: dict) -> list[str]: ...",
+  "prompt": "Implement a JSON Schema validator `validate_schema(instance, schema) -> list[str]` in solution.py returning a list of error strings (empty list `[]` means valid).\n- Supported keywords: `type` (`'object'`, `'array'`, `'string'`, `'integer'`, `'number'`, `'boolean'`, `'null'`; NOTE: in JSON Schema `bool` is NOT an `integer` or `number`!), `properties`, `required`, `additionalProperties` (bool or schema), `items` (schema), `minItems`/`maxItems`, `minLength`/`maxLength`, `minimum`/`maximum`, `enum`, `allOf`, `anyOf`, `oneOf`, `not`, and local `$ref` (`'#/$defs/Name'`).\n- Must support recursive `$ref` (e.g. linked list / tree node referencing itself).",
+  "test_names": [
+    "test_types_and_bool_distinction",
+    "test_object_array_constraints",
+    "test_combinators_all_any_one_not",
+    "test_recursive_local_ref"
+  ],
+  "pytest_timeout_s": 15.0
+}

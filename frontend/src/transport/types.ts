@@ -269,6 +269,7 @@ export interface UserPreferencesData {
   favorite_models: string[];
   settings: {
     selected_model?: string;
+    selected_pack?: "core-72" | "hard-72" | "extreme-72";
     selected_effort?: "low" | "high" | "max";
     max_output_tokens?: number;
     prompt_sig?: boolean;
@@ -286,6 +287,7 @@ export interface DataSource {
   saveUserPreferences?(patch: Partial<{
     favorite_models: string[];
     selected_model: string;
+    selected_pack: "core-72" | "hard-72" | "extreme-72";
     selected_effort: "low" | "high" | "max";
     max_output_tokens: number;
     prompt_sig: boolean;
@@ -296,7 +298,7 @@ export interface DataSource {
   saveReportToDisk?(runId: string, markdown: string): Promise<{ saved: boolean; path: string }>;
   getProvidersStatus(force?: boolean): Promise<ProvidersStatus>;
   listRuns(): Promise<RunListItem[]>;
-  getBench(): Promise<BenchData>;
+  getBench(packId?: string): Promise<BenchData>;
   getRunEvents(runId: string, afterSeq?: number): Promise<{ events: RunEnvelope[]; last_seq: number; terminal: boolean }>;
   getOverviewInspector(runId: string): Promise<OverviewInspector>;
   getTaskInspector(runId: string, taskId: string): Promise<TaskInspector>;

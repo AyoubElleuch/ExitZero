@@ -1,0 +1,16 @@
+{
+  "task_id": "mvcc_ssi",
+  "title": "Serializable Snapshot Isolation (SSI)",
+  "tag": "MVCC-SSI",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "class SSIDB:\n    def begin(self) -> int: ...\n    def read(self, tx: int, key: str) -> object | None: ...\n    def write(self, tx: int, key: str, value: object) -> None: ...\n    def commit(self, tx: int) -> bool: ...\n    def abort(self, tx: int) -> None: ...",
+  "prompt": "Implement an MVCC database with **Serializable Snapshot Isolation (SSI)** `SSIDB` in solution.py.\n- Each transaction reads from its consistent start snapshot (plus its own uncommitted writes).\n- Write-write conflict (first-committer-wins): if another tx committed a write to a key this tx wrote after this tx began, `commit(tx)` MUST return `False` (aborting `tx`).\n- **Write-skew / SSI anomaly prevention**: detect `rw`-antidependencies (`T1` reads key `k`, concurrent `T2` writes `k`) and abort on commit if a dangerous structure / `rw`-cycle exists (e.g., classic two-account write skew where T1 reads X & writes Y while T2 reads Y & writes X \u2014 first committer succeeds, second MUST abort and return `False`!).\n- Safe concurrent transactions (disjoint read/write sets, or read-only snapshots) MUST commit successfully (`True`).",
+  "test_names": [
+    "test_snapshot_isolation_reads",
+    "test_write_write_conflict",
+    "test_write_skew_aborted_by_ssi",
+    "test_three_tx_cycle_and_safe_concurrency"
+  ],
+  "pytest_timeout_s": 15.0
+}

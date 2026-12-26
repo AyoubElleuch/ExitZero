@@ -1,0 +1,16 @@
+{
+  "task_id": "three_way_merge",
+  "title": "3-way diff merge with conflicts",
+  "tag": "MERGE-3WAY",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "def merge3(base: list[str], ours: list[str], theirs: list[str]) -> tuple[bool, list[str]]: ...",
+  "prompt": "Implement a 3-way line merge algorithm `merge3(base, ours, theirs) -> (clean, merged_lines)` in solution.py.\n- `clean` is `True` if there are no conflicts, `False` otherwise.\n- Non-overlapping edits from `ours` and `theirs` are cleanly combined.\n- Identical edits made by BOTH `ours` and `theirs` to the same region converge cleanly (NO conflict!).\n- True overlapping different edits emit exact conflict markers:\n  `'<<<<<<< ours'`, then `ours` lines, `'======='`, then `theirs` lines, `'>>>>>>> theirs'`.",
+  "test_names": [
+    "test_non_overlapping_clean_merge",
+    "test_identical_changes_converge",
+    "test_true_conflict_markers",
+    "test_insertions_and_deletions_merge"
+  ],
+  "pytest_timeout_s": 15.0
+}

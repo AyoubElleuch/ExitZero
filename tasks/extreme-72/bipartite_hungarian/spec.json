@@ -1,0 +1,16 @@
+{
+  "task_id": "bipartite_hungarian",
+  "title": "Hungarian min-weight assignment",
+  "tag": "HUNGARIAN",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "def hungarian(cost_matrix: list[list[int | float]]) -> tuple[float, list[tuple[int, int]]]: ...",
+  "prompt": "Implement the O(n^3) Hungarian (Kuhn-Munkres) minimum-weight bipartite assignment algorithm `hungarian(cost_matrix)` in solution.py.\n- Handles square AND rectangular `R x C` matrices (matches `min(R, C)` pairs), positive/zero/negative costs, and returns `(total_cost, pairs)` where `pairs` is sorted by row index `[(r, c), ...]`.\n- Must run in O(n^3) so a 60x60 matrix finishes well under 1 second.",
+  "test_names": [
+    "test_square_and_negative_costs",
+    "test_rectangular_matrices",
+    "test_empty_and_single",
+    "test_60x60_performance_and_optimality"
+  ],
+  "pytest_timeout_s": 15.0
+}

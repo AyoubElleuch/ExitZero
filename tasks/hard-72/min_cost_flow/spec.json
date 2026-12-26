@@ -1,0 +1,16 @@
+{
+  "task_id": "min_cost_flow",
+  "title": "Min-cost max-flow solver",
+  "tag": "MINCOSTFLW",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "def min_cost_max_flow(n: int, edges: list[tuple[int, int, int, int]], source: int, sink: int) -> tuple[int, int]: ...",
+  "prompt": "Implement minimum-cost maximum-flow `min_cost_max_flow(n, edges, source, sink) -> (max_flow, min_cost)` in solution.py.\n- `edges`: list of `(u, v, capacity, cost_per_unit)` on vertices `0..n-1`. Parallel edges and negative edge costs (with no negative-cost cycles) MUST be supported.\n- Return `(total_flow, total_cost)` achieving the maximum possible flow from `source` to `sink` at the minimum possible total cost.",
+  "test_names": [
+    "test_classic_network",
+    "test_parallel_and_zero_cap_edges",
+    "test_negative_cost_edges",
+    "test_bipartite_min_cost_matching"
+  ],
+  "pytest_timeout_s": 15.0
+}

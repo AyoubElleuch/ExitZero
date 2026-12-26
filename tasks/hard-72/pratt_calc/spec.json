@@ -1,0 +1,16 @@
+{
+  "task_id": "pratt_calc",
+  "title": "Pratt expression evaluator",
+  "tag": "PRATT-EXPR",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "def eval_expr(source: str, env: dict[str, float] | None = None) -> float: ...",
+  "prompt": "Implement a Pratt / recursive-descent expression evaluator `eval_expr(source, env=None)` in solution.py WITHOUT using Python's `eval` or `exec`.\n- Supports numeric literals (int/float), variables from `env`, `let x = e1 in e2` (right-associative, lexically scoped), ternary `cond ? a : b` (short-circuiting, right-associative; nonzero is truthy), logical `||` and `&&` (short-circuiting, returning 1.0 or 0.0), comparisons `==`, `!=`, `<`, `<=`, `>`, `>=` (returning 1.0/0.0), `+`, `-`, `*`, `/`, `%`, unary `-`/`!`, right-associative `**`, and built-in calls `min(...)`, `max(...)`, `abs(x)`, `clamp(x, lo, hi)`.\n- Precedence (lowest to highest): `let`, `?:`, `||`, `&&`, comparisons, `+-`, `*/%`, unary `-`/`!`, `**`, calls/atoms.\n- Note on unary minus + power: `-2 ** 2 == -4.0`, `2 ** -3 == 0.125`, `2 ** 3 ** 2 == 512.0`.\n- Raise ValueError on syntax errors, unknown variables/functions, wrong arity, or division by zero (unless skipped by short-circuiting!).",
+  "test_names": [
+    "test_precedence_and_power",
+    "test_short_circuit_and_ternary",
+    "test_let_scoping_and_builtins",
+    "test_errors_and_div_zero"
+  ],
+  "pytest_timeout_s": 15.0
+}

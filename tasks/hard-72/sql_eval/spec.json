@@ -1,0 +1,16 @@
+{
+  "task_id": "sql_eval",
+  "title": "In-memory SQL query engine",
+  "tag": "SQL-MINI",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "def run_sql(query: str, tables: dict[str, list[dict]]) -> list[dict]: ...",
+  "prompt": "Implement an in-memory SQL query engine `run_sql(query, tables) -> list[dict]` in solution.py.\n- Clauses (case-insensitive keywords): `SELECT <cols> FROM <t1> [INNER|LEFT JOIN <t2> ON <t1.c1 = t2.c2>] [WHERE <cond>] [GROUP BY <col,...>] [HAVING <cond>] [ORDER BY <col> [ASC|DESC], ...] [LIMIT <n>] [OFFSET <m>]`.\n- Supports `AS alias`, `COUNT(*)`, `COUNT(col)`, `SUM(col)`, `AVG(col)`, `MIN(col)`, `MAX(col)`, comparisons (`=`, `!=`, `<`, `<=`, `>`, `>=`), `AND`, `OR`, `IS NULL`, `IS NOT NULL`, string literals `'...'`, and numeric literals.\n- `LEFT JOIN` fills unmatched right columns with `None`.\n- Output keys use alias if `AS` is given, else the column/expression name as written.",
+  "test_names": [
+    "test_select_where_order_limit",
+    "test_inner_and_left_join",
+    "test_group_by_aggregates_and_having",
+    "test_null_handling_and_aliases"
+  ],
+  "pytest_timeout_s": 15.0
+}

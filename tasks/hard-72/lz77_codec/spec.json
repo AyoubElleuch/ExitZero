@@ -1,0 +1,16 @@
+{
+  "task_id": "lz77_codec",
+  "title": "LZ77 sliding-window codec",
+  "tag": "LZ77-CODEC",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "def lz77_compress(data: bytes, window_size: int = 4096, lookahead: int = 64) -> list[tuple[int, int, int | None]]: ...\ndef lz77_decompress(tokens: list[tuple[int, int, int | None]]) -> bytes: ...",
+  "prompt": "Implement an LZ77 sliding-window compressor and decompressor in solution.py.\n- Tokens are `(distance, length, next_byte)` where `distance >= 0`, `length >= 0`, and `next_byte` is `int` (`0..255`) or `None` (if match reaches end of input).\n- MUST support overlapping RLE-style copies where `0 < distance < length` (e.g. `distance=1, length=10` repeats the previous byte 10 times).\n- lz77_decompress must validate tokens and raise ValueError if `distance < 0`, `length < 0`, `distance > current_output_len`, `length > 0 and distance == 0`, or invalid `next_byte`.\n- Compression on repetitive data (e.g. `b'ABCD' * 200`) must achieve strong compression (`len(tokens) < 25`).",
+  "test_names": [
+    "test_roundtrip_text_and_binary",
+    "test_overlapping_rle_copy",
+    "test_compression_ratio",
+    "test_invalid_tokens_rejected"
+  ],
+  "pytest_timeout_s": 15.0
+}

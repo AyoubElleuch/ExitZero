@@ -1,0 +1,16 @@
+{
+  "task_id": "cron_tz_rrule",
+  "title": "RFC 5545 RRULE generator",
+  "tag": "RRULE-5545",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "from datetime import datetime\ndef expand_rrule(rrule: str, dtstart: datetime, limit: int = 100) -> list[datetime]: ...",
+  "prompt": "Implement an RFC 5545 RRULE expander `expand_rrule(rrule, dtstart, limit=100)` in solution.py.\n- Parse semicolon-separated `KEY=VALUE` pairs (optional leading `RRULE:`). Supported keys: `FREQ` (`DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY`), `INTERVAL` (default 1, >=1), `COUNT`, `UNTIL` (`YYYYMMDDTHHMMSS` or `YYYYMMDD`), `BYDAY` (e.g. `MO,WE,FR` or ordinal `2TU`, `-1FR` for MONTHLY/YEARLY), `BYMONTHDAY` (positive or negative e.g. `-1` = last day of month), `BYMONTH` (1..12).\n- Raise ValueError on missing/invalid `FREQ`, `INTERVAL <= 0`, or both `COUNT` and `UNTIL` invalid syntax.\n- Yield datetimes preserving `dtstart`'s time-of-day, in chronological order, all `>= dtstart`, capped by `COUNT`, `UNTIL` (inclusive), and `limit`.\n- Must correctly handle leap years (Feb 29) and skip non-existent dates (e.g. `BYMONTHDAY=31` skips Feb/Apr/Jun/Sep/Nov).",
+  "test_names": [
+    "test_daily_and_weekly_byday",
+    "test_monthly_ordinal_byday_and_neg_day",
+    "test_yearly_leap_and_until",
+    "test_validation_errors"
+  ],
+  "pytest_timeout_s": 15.0
+}

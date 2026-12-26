@@ -1,0 +1,16 @@
+{
+  "task_id": "type_infer_hm",
+  "title": "Hindley-Milner Algorithm W",
+  "tag": "HM-INFER",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "def infer_type(expr: str) -> str: ...",
+  "prompt": "Implement Hindley-Milner type inference (Algorithm W) `infer_type(expr: str) -> str` in solution.py.\n- Expression syntax:\n  - Int literals (`42` -> `int`), bool literals (`true`/`false` -> `bool`), variables\n  - Lambdas: `fun x -> body`\n  - Application: `f x` (left-associative, highest precedence)\n  - Polymorphic let: `let x = e1 in e2` (MUST generalize `e1`'s type so `let id = fun x -> x in (id 1, id true)` succeeds!)\n  - Conditionals: `if c then t else f`\n  - Pairs: `(e1, e2)` -> `(T1, T2)`\n- Canonicalize free type variables in left-to-right appearance order as `'a`, `'b`, `'c`, ...\n- Format function arrows right-associatively: `a -> b -> c`, parenthesizing left arrow `(a -> b) -> c`.\n- Raise ValueError on type mismatch, unbound variable, or **infinite type (occurs check)** like `fun x -> x x`.",
+  "test_names": [
+    "test_identity_and_higher_order",
+    "test_let_polymorphism",
+    "test_conditionals_and_pairs",
+    "test_occurs_check_and_type_errors"
+  ],
+  "pytest_timeout_s": 15.0
+}

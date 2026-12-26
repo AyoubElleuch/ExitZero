@@ -1,0 +1,16 @@
+{
+  "task_id": "sat_dpll",
+  "title": "CNF SAT solver (DPLL)",
+  "tag": "SAT-DPLL",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "def solve_sat(clauses: list[list[int]]) -> dict[int, bool] | None: ...",
+  "prompt": "Implement a DPLL CNF Boolean satisfiability solver in solution.py.\n- Input `clauses`: list of clauses, each a list of non-zero integers (`+v` = var `v` is True, `-v` = var `v` is False). An empty clause `[]` is immediately unsatisfiable; an empty clause list `[]` is satisfiable (`{}`).\n- Must implement unit propagation and pure-literal elimination (or equivalent pruning) so medium instances (e.g., pigeonhole PHP(4,3), 3-coloring, 3-SAT with 30 vars) solve well within 1 second.\n- Return a `dict[int, bool]` assigning every variable appearing in `clauses` such that every clause has at least one True literal, or `None` if UNSAT.",
+  "test_names": [
+    "test_basic_sat_and_unsat",
+    "test_unit_propagation_chain",
+    "test_pigeonhole_unsat",
+    "test_graph_coloring_sat"
+  ],
+  "pytest_timeout_s": 15.0
+}

@@ -92,8 +92,8 @@ export class LiveApiSource implements LiveDataSource {
     return res.runs;
   }
 
-  async getBench(): Promise<BenchData> {
-    return fetchJson<BenchData>("/api/bench");
+  async getBench(packId = "core-72"): Promise<BenchData> {
+    return fetchJson<BenchData>(`/api/bench?pack_id=${encodeURIComponent(packId)}`);
   }
 
   async getRunEvents(runId: string, afterSeq = 0) {

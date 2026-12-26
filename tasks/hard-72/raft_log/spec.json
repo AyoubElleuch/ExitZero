@@ -1,0 +1,16 @@
+{
+  "task_id": "raft_log",
+  "title": "Raft replicated log & snapshots",
+  "tag": "RAFT-LOG",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "class RaftLog:\n    def __init__(self) -> None: ...\n    def append_local(self, term: int, cmd: object) -> int: ...\n    def append_entries(self, prev_idx: int, prev_term: int, entries: list[tuple[int, object]], leader_commit: int) -> bool: ...\n    def install_snapshot(self, last_included_idx: int, last_included_term: int) -> None: ...\n    def term_at(self, idx: int) -> int | None: ...\n    def commit_index(self) -> int: ...\n    def last_index(self) -> int: ...",
+  "prompt": "Implement a 1-indexed Raft replicated log `RaftLog` in solution.py supporting log matching, conflict truncation, commit advancement, and snapshot compaction.\n- Index 0 has term 0 (initial snapshot base: `snap_idx=0, snap_term=0`).\n- `append_local(term, cmd) -> int`: appends `(term, cmd)` and returns its 1-based index.\n- `append_entries(prev_idx, prev_term, entries, leader_commit) -> bool`: returns False if `prev_idx > last_index()` or `term_at(prev_idx) != prev_term` (when `prev_idx >= snap_idx`). Otherwise, merges `entries` starting at `prev_idx + 1`: if an existing entry conflicts (different term), truncate that entry and everything after it, then append remaining new entries. Do NOT truncate if entries are a prefix of an already-matching longer log! Update `commit_index = max(commit_index, min(leader_commit, last_new_entry_idx_or_prev_idx))` \u2014 specifically `min(leader_commit, prev_idx + len(entries))` if `leader_commit > commit_index`.\n- `install_snapshot(last_included_idx, last_included_term)`: compacts log up to `last_included_idx`; if `last_included_idx <= snap_idx`, no-op. Preserves suffix entries strictly after `last_included_idx` ONLY if `term_at(last_included_idx) == last_included_term`; otherwise discards all entries. Advances `commit_index = max(commit_index, last_included_idx)`.\n- `term_at(idx)` returns None for compacted indices `< snap_idx` or `> last_index()`, and `snap_term` for `idx == snap_idx`.",
+  "test_names": [
+    "test_log_matching_and_append",
+    "test_conflict_truncation",
+    "test_stale_prefix_no_truncation",
+    "test_snapshot_compaction"
+  ],
+  "pytest_timeout_s": 15.0
+}

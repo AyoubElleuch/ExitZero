@@ -20,6 +20,8 @@ export interface SelectedInspector {
   checkIndex?: number;
 }
 
+export type PackId = "core-72" | "hard-72" | "extreme-72";
+
 export interface HudStore {
   // Transport & mode
   hudMode: HudMode;
@@ -50,6 +52,7 @@ export interface HudStore {
 
   // User-selected run settings (for next /run)
   favoriteModels: string[];
+  selectedPack: PackId;
   selectedModel: string;
   selectedEffort: "low" | "high" | "max";
   maxOutputTokens: number;
@@ -81,6 +84,7 @@ export interface HudStore {
   resetRunState: () => void;
   setReplayMeta: (patch: Partial<Pick<HudStore, "replayPlaying" | "replayClockMs" | "replayDurationMs" | "replaySpeed" | "replayEffectiveRate" | "replaySlug" | "recordedAtUtc" | "activeRunId">>) => void;
   setFavoriteModels: (ids: string[]) => void;
+  setSelectedPack: (pack: PackId) => void;
   setSelectedModel: (model: string) => void;
   setSelectedEffort: (effort: "low" | "high" | "max") => void;
   setMaxOutputTokens: (n: number) => void;
@@ -122,6 +126,7 @@ export const useHudStore = create<HudStore>((set) => ({
   benchData: null,
 
   favoriteModels: [],
+  selectedPack: "core-72",
   selectedModel: "deepseek/deepseek-v4.1-flash-1214:floor",
   selectedEffort: "low",
   maxOutputTokens: 4096,
@@ -175,6 +180,7 @@ export const useHudStore = create<HudStore>((set) => ({
   resetRunState: () => set({ runState: initialState(), lastEventPulse: null }),
   setReplayMeta: (patch) => set((s) => ({ ...s, ...patch })),
   setFavoriteModels: (favoriteModels) => set({ favoriteModels }),
+  setSelectedPack: (selectedPack) => set({ selectedPack }),
   setSelectedModel: (selectedModel) => set({ selectedModel }),
   setSelectedEffort: (selectedEffort) => set({ selectedEffort }),
   setMaxOutputTokens: (maxOutputTokens) => set({ maxOutputTokens }),

@@ -1,0 +1,26 @@
+{
+  "pack_id": "extreme-72",
+  "version": "1.0.0",
+  "title": "Extra Hard 72 \u2014 frontier-breaking CS & systems",
+  "check_count": 72,
+  "tasks": [
+    "closure_vm",
+    "cdcl_sat",
+    "simplex_rat",
+    "persistent_rbt",
+    "three_way_merge",
+    "regex_backref",
+    "crdt_rga",
+    "type_infer_hm",
+    "earley_parser",
+    "suffix_automaton",
+    "mvcc_ssi",
+    "bipartite_hungarian",
+    "css_selector",
+    "fft_bigint",
+    "link_cut_tree",
+    "datalog_eval",
+    "tls_asn1_der",
+    "window_sql"
+  ]
+}

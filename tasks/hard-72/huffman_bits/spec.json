@@ -1,0 +1,16 @@
+{
+  "task_id": "huffman_bits",
+  "title": "Canonical Huffman bit codec",
+  "tag": "HUFFMAN",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "def huffman_encode(data: bytes) -> bytes: ...\ndef huffman_decode(blob: bytes) -> bytes: ...",
+  "prompt": "Implement a self-contained Canonical Huffman compressor `huffman_encode(data: bytes) -> bytes` and decompressor `huffman_decode(blob: bytes) -> bytes` in solution.py.\n- Must handle empty input `b''`, single-symbol input `b'A' * 100`, all 256 byte values, and arbitrary binary data losslessly.\n- On skewed data (e.g. `b'A'*500 + b'B'*200 + b'C'*50 + b'D'*10`), `len(huffman_encode(data))` MUST be strictly less than `len(data) * 0.4`.\n- `huffman_decode` must raise ValueError on corrupted/truncated input.",
+  "test_names": [
+    "test_empty_and_single_symbol",
+    "test_skewed_compression_ratio",
+    "test_all_256_bytes_roundtrip",
+    "test_corrupted_blob_rejected"
+  ],
+  "pytest_timeout_s": 15.0
+}

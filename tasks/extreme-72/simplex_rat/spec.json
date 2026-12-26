@@ -1,0 +1,16 @@
+{
+  "task_id": "simplex_rat",
+  "title": "Exact rational two-phase Simplex",
+  "tag": "SIMPLEX-Q",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "from fractions import Fraction\ndef solve_lp(c: list[int | Fraction], constraints: list[tuple[list[int | Fraction], str, int | Fraction]]) -> tuple[str, Fraction | None, list[Fraction] | None]: ...",
+  "prompt": "Implement an exact arbitrary-precision two-phase Simplex solver `solve_lp(c, constraints)` in solution.py using `fractions.Fraction`.\n- Maximize `c . x` subject to `x >= 0` and each `(a, op, b)` in `constraints`, where `op` is `'<=', '>=', '='` and `a . x <op> b`.\n- Use Bland's anti-cycling rule so degenerate LPs never cycle.\n- Return `(status, optimal_value, x)`: `('optimal', Fraction, list[Fraction])`, `('infeasible', None, None)`, or `('unbounded', None, None)`.",
+  "test_names": [
+    "test_standard_maximization",
+    "test_two_phase_ge_and_eq",
+    "test_infeasible_and_unbounded",
+    "test_degenerate_anti_cycling"
+  ],
+  "pytest_timeout_s": 15.0
+}

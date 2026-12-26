@@ -1,0 +1,16 @@
+{
+  "task_id": "myers_diff",
+  "title": "Myers minimal edit-script diff",
+  "tag": "MYERS-DIFF",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "def myers_diff(a: list[str], b: list[str]) -> list[tuple[str, str]]: ...\ndef apply_diff(a: list[str], script: list[tuple[str, str]]) -> list[str]: ...",
+  "prompt": "Implement the Myers O((N+M)D) minimal edit-script diff algorithm in solution.py.\n- myers_diff(a, b) returns a list of `(op, item)` tuples where `op` is `'equal'`, `'delete'`, or `'insert'`.\n- The number of non-'equal' operations MUST equal the true minimum edit distance (Levenshtein with insert/delete only, no substitution).\n- apply_diff(a, script) applies the script to `a` and returns the reconstructed list `b`, raising ValueError if any `'equal'` or `'delete'` item does not match `a` or if `a` is not fully consumed.\n- Must handle empty lists, identical lists, completely disjoint lists, and sequences of length >= 250 with small edit distance quickly.",
+  "test_names": [
+    "test_minimal_edit_distance",
+    "test_empty_and_identical",
+    "test_roundtrip_and_invalid_patch",
+    "test_large_near_identical_speed"
+  ],
+  "pytest_timeout_s": 15.0
+}

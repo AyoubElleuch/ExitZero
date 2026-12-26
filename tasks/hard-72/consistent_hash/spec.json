@@ -1,0 +1,16 @@
+{
+  "task_id": "consistent_hash",
+  "title": "Weighted consistent hash ring",
+  "tag": "HASH-RING",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "class HashRing:\n    def __init__(self, vnodes: int = 100) -> None: ...\n    def add_node(self, node: str, weight: int = 1) -> None: ...\n    def remove_node(self, node: str) -> None: ...\n    def get_nodes(self, key: str, count: int = 1) -> list[str]: ...",
+  "prompt": "Implement a deterministic weighted consistent hashing ring `HashRing` in solution.py using SHA-256.\n- `add_node(node, weight=1)`: raises ValueError if `weight <= 0`. Places `vnodes * weight` virtual nodes on the 64-bit hash ring (using SHA-256 of `f'{node}#{i}'` for `i in range(vnodes * weight)`). Re-adding an existing node updates its weight cleanly.\n- `remove_node(node)`: removes all virtual nodes for `node` (no-op if absent).\n- `get_nodes(key, count=1) -> list[str]`: returns up to `count` DISTINCT physical nodes walking clockwise from `hash(key)` (wrapping around the ring). Returns `[]` if ring is empty or `count <= 0`.\n- Must guarantee minimal key movement when adding/removing a node and proportional load distribution matching node weights.",
+  "test_names": [
+    "test_distinct_replicas_and_wrap",
+    "test_minimal_disruption_on_add",
+    "test_weighted_distribution",
+    "test_remove_and_edge_cases"
+  ],
+  "pytest_timeout_s": 15.0
+}

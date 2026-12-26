@@ -1,0 +1,16 @@
+{
+  "task_id": "datalog_eval",
+  "title": "Stratified Datalog fixpoint engine",
+  "tag": "DATALOG",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "def eval_datalog(facts: list[tuple[str, tuple]], rules: list[tuple[tuple[str, tuple[str, ...]], list[tuple[bool, str, tuple[str, ...]]]]]) -> dict[str, set[tuple]]: ...",
+  "prompt": "Implement a stratified bottom-up Datalog engine `eval_datalog(facts, rules)` in solution.py.\n- `facts`: list of `(pred, tuple_of_consts)`.\n- `rules`: list of `(head, body)` where `head = (pred, (arg1, ...))` and `body` is a list of `(is_positive: bool, pred, (arg1, ...))`.\n- Arguments starting with uppercase or `'?'` (e.g. `'X'`, `'Y'`, `'?x'`) are variables; lowercase/other strings/ints are constants.\n- Must compute stratification layers so negative literals (`is_positive=False`) are evaluated ONLY after the negated predicate's full fixpoint is complete.\n- Raise ValueError if there is a **cycle through negation** (unstratifiable program).",
+  "test_names": [
+    "test_transitive_closure",
+    "test_stratified_negation_unreachable",
+    "test_multi_stratum_pipeline",
+    "test_negative_cycle_rejected"
+  ],
+  "pytest_timeout_s": 15.0
+}

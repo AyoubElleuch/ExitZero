@@ -1,0 +1,16 @@
+{
+  "task_id": "regex_backref",
+  "title": "Regex engine with captures & backrefs",
+  "tag": "REGEX-CAP",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "def rx_match(pattern: str, text: str) -> list[str | None] | None: ...",
+  "prompt": "Implement a regex engine `rx_match(pattern, text) -> list[str | None] | None` in solution.py WITHOUT using Python's `re` module.\n- Returns `[group0, group1, ...]` for a full match of `text`, or `None` if no match.\n- Must support: literals, `.`, `(...)` capturing groups, `(?:...)` non-capturing groups, backreferences `\\1`..`\\9`, alternation `|`, greedy quantifiers `*`, `+`, `?`, **lazy quantifiers `*?`, `+?`, `??`**, positive lookahead `(?=...)`, and negative lookahead `(?!...)`.",
+  "test_names": [
+    "test_capturing_and_backreferences",
+    "test_lazy_vs_greedy_quantifiers",
+    "test_lookahead_pos_and_neg",
+    "test_non_capturing_and_unmatched_groups"
+  ],
+  "pytest_timeout_s": 15.0
+}

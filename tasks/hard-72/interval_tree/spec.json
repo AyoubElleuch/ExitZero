@@ -1,0 +1,16 @@
+{
+  "task_id": "interval_tree",
+  "title": "Augmented AVL interval tree",
+  "tag": "INTV-TREE",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "class IntervalTree:\n    def insert(self, lo: int, hi: int, label: str = '') -> None: ...\n    def delete(self, lo: int, hi: int, label: str = '') -> bool: ...\n    def overlap(self, lo: int, hi: int) -> list[tuple[int, int, str]]: ...\n    def stab(self, point: int) -> list[tuple[int, int, str]]: ...",
+  "prompt": "Implement an augmented balanced interval tree (AVL with `max_hi` subtree augmentation) in solution.py.\n- Intervals are closed `[lo, hi]` with `lo <= hi` (raise ValueError if `lo > hi`).\n- `insert(lo, hi, label='')`: inserts `(lo, hi, label)` (duplicates allowed).\n- `delete(lo, hi, label='') -> bool`: removes one matching `(lo, hi, label)` entry and rebalances/updates `max_hi`, returning True if found else False.\n- `overlap(lo, hi)`: returns all intervals intersecting `[lo, hi]` (`a.lo <= hi and b.lo <= a.hi`), sorted by `(lo, hi, label)`.\n- `stab(point)`: shorthand for `overlap(point, point)`.",
+  "test_names": [
+    "test_insert_overlap_and_stab",
+    "test_delete_updates_max_hi",
+    "test_duplicates_and_validation",
+    "test_stress_against_bruteforce"
+  ],
+  "pytest_timeout_s": 15.0
+}

@@ -4,10 +4,17 @@ import { formatDurationMs, formatUsd } from "../utils/format";
 
 export const BenchPanel: React.FC<{ onLoadReplay?: (runId: string) => void }> = ({ onLoadReplay }) => {
   const bench = useHudStore((s) => s.benchData);
+  const selectedPack = useHudStore((s) => s.selectedPack);
   const cycleIdxRef = useRef<Record<string, number>>({});
 
   const models = bench?.models || [];
   const totalRuns = models.reduce((acc, m) => acc + m.n_runs, 0);
+  const packLabel =
+    (bench?.pack_id || selectedPack) === "extreme-72"
+      ? "EXTRA HARD"
+      : (bench?.pack_id || selectedPack) === "hard-72"
+        ? "HARD"
+        : "DEFAULT";
 
   const handleModelClick = (model: string, runIds: string[]) => {
     if (!runIds.length || !onLoadReplay) return;
@@ -19,7 +26,7 @@ export const BenchPanel: React.FC<{ onLoadReplay?: (runId: string) => void }> = 
   return (
     <section className="bottom-panel">
       <div className="panel-header">
-        <span className="panel-title">bench</span>
+        <span className="panel-title">bench · {packLabel}</span>
         <span className="panel-meta">
           {models.length} MODELS · {totalRuns} HEATS
         </span>

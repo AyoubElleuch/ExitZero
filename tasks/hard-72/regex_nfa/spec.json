@@ -1,0 +1,16 @@
+{
+  "task_id": "regex_nfa",
+  "title": "Thompson NFA regex engine",
+  "tag": "REGEX-NFA",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "def nfa_fullmatch(pattern: str, text: str) -> bool: ...\ndef nfa_search(pattern: str, text: str) -> tuple[int, int] | None: ...",
+  "prompt": "Implement a Thompson NFA regex engine in solution.py WITHOUT using Python's `re` module for matching.\n- Supported syntax: literals, `.` (any char except '\\n'), `*`, `+`, `?`, alternation `|`, grouping `(...)`, character classes `[abc]`, ranges `[a-z]`, negated classes `[^a-z]`, and backslash escapes (`\\.`, `\\*`, `\\+`, `\\?`, `\\(`, `\\)`, `\\[`, `\\]`, `\\|`, `\\\\`, `\\d`, `\\w`, `\\s`).\n- Raise ValueError on invalid patterns (unmatched parens/brackets, leading quantifier `*`/`+`/`?`, trailing backslash).\n- nfa_fullmatch(pattern, text) -> bool: True iff the entire `text` matches `pattern`. Must run in polynomial time (no catastrophic backtracking on `(a+)+b` against `'a'*35 + 'c'`).\n- nfa_search(pattern, text) -> tuple[int, int] | None: return `(start, end)` of the leftmost-longest match in `text`, or None if no match.",
+  "test_names": [
+    "test_operators_and_classes",
+    "test_escapes_and_errors",
+    "test_leftmost_longest_search",
+    "test_no_catastrophic_backtracking"
+  ],
+  "pytest_timeout_s": 15.0
+}

@@ -1,0 +1,26 @@
+{
+  "pack_id": "hard-72",
+  "version": "1.0.0",
+  "title": "Hard 72 \u2014 algorithms, compilers & systems",
+  "check_count": 72,
+  "tasks": [
+    "regex_nfa",
+    "myers_diff",
+    "bplus_tree",
+    "sat_dpll",
+    "cron_tz_rrule",
+    "tarjan_2sat",
+    "lz77_codec",
+    "pratt_calc",
+    "spreadsheet_dag",
+    "http11_parser",
+    "consistent_hash",
+    "raft_log",
+    "interval_tree",
+    "json_schema",
+    "min_cost_flow",
+    "aho_corasick",
+    "huffman_bits",
+    "sql_eval"
+  ]
+}

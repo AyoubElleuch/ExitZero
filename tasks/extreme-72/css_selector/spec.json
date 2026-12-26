@@ -1,0 +1,16 @@
+{
+  "task_id": "css_selector",
+  "title": "CSS selector matcher & specificity",
+  "tag": "CSS-MATCH",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "def query_selector_all(root: dict, selector: str) -> list[dict]: ...\ndef selector_specificity(selector: str) -> tuple[int, int, int]: ...",
+  "prompt": "Implement a CSS selector matcher and specificity calculator in solution.py.\n- DOM node dict: `{'tag': str, 'id': str | None, 'classes': list[str], 'attrs': dict[str, str], 'children': list[dict]}`.\n- Supported selectors: tag, `*`, `#id`, `.class`, `[attr]`, `[attr=val]`, `[attr^=val]`, `[attr$=val]`, `[attr*=val]`, combinators (` ` descendant, `>` child, `+` adjacent sibling, `~` general sibling), selector lists `,`, `:first-child`, `:last-child`, `:nth-child(odd|even|An+B)`, and `:not(simple_selector)`.\n- `query_selector_all(root, selector)` returns matching nodes in pre-order DFS document order (deduplicated, preserving node identity).\n- `selector_specificity(selector) -> (a, b, c)`: returns `(ids, classes+attrs+pseudos, tags)` for a single complex selector (remember `:not(X)` contributes `X`'s specificity, `*` contributes `(0,0,0)`).",
+  "test_names": [
+    "test_basic_and_attribute_selectors",
+    "test_combinators_child_and_siblings",
+    "test_nth_child_and_not_pseudo",
+    "test_specificity_calculation"
+  ],
+  "pytest_timeout_s": 15.0
+}

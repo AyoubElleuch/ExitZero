@@ -1,0 +1,16 @@
+{
+  "task_id": "closure_vm",
+  "title": "Lexical closure & upvalue VM",
+  "tag": "CLOSURE-VM",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "def run_program(source: str) -> int: ...",
+  "prompt": "Implement a mini lexically-scoped functional language interpreter/VM `run_program(source: str) -> int` in solution.py.\n- Syntax (semicolon-separated statements, value of program is last expression):\n  - `let x = expr;` (mutable local variable)\n  - `x = expr;` (reassignment \u2014 MUST mutate captured upvalues in outer closures!)\n  - `fn(a, b) { stmt; ...; expr }` (first-class closure capturing lexical scope by reference)\n  - `if (cond) { ... } else { ... }` (nonzero is truthy)\n  - `while (cond) { ... }` (loop; note: closures created inside a loop sharing the same `let` vs inner `let` must follow lexical scope!)\n  - Integer literals, `+`, `-`, `*`, `/`, `%`, `==`, `!=`, `<`, `<=`, `>`, `>=`, unary `-`, calls `f(args...)`, parens.\n- Must support mutual/self recursion (`let f = fn(n) { ... f(n-1) ... };`), returning closures that mutate closed-over counters (`make_counter()`), and nested 3-level closures.\n- Raise ValueError on syntax errors or undefined variables.",
+  "test_names": [
+    "test_mutable_upvalue_counters",
+    "test_nested_closures_and_shadowing",
+    "test_recursion_and_higher_order",
+    "test_while_loop_closure_capture"
+  ],
+  "pytest_timeout_s": 15.0
+}

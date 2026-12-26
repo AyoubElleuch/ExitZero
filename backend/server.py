@@ -24,7 +24,7 @@ from backend.inspectors import (
 )
 from backend.manager import EngineManager
 from backend.models_cfg import load_models_config
-from backend.pack import load_pack
+from backend.pack import list_available_packs, load_pack
 from backend.recorder import read_events, write_json_atomic
 from backend.state import fold_events
 from backend.ws import WsHub, handle_run_ws
@@ -43,6 +43,7 @@ class UserPreferencesIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     favorite_models: Optional[list[str]] = None
     selected_model: Optional[str] = None
+    selected_pack: Optional[str] = None
     selected_effort: Optional[Literal["low", "high", "max"]] = None
     max_output_tokens: Optional[int] = Field(default=None, ge=1024, le=16384)
     prompt_sig: Optional[bool] = None
@@ -160,7 +161,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     @app.get("/api/config")
     async def api_config() -> dict[str, Any]:
-        pack = load_pack("core-72", tasks_dir=cfg_settings.tasks_dir)
+        packs = list_available_packs(tasks_dir=cfg_settings.tasks_dir)
         models_out: dict[str, Any] = {}
         pricing_source = "fallback_snapshot"
         for mid in registry.model_ids:
@@ -205,6 +206,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                         for tid in pack.task_ids
                     ],
                 }
+                for pack in packs
             ],
             "defaults": {
                 "effort": "low",
@@ -243,7 +245,9 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     @app.post("/api/runs", status_code=202)
     async def api_start_run(req: StartRunRequest) -> dict[str, Any]:
-        if req.pack_id != "core-72":
+        try:
+            load_pack(req.pack_id, tasks_dir=cfg_settings.tasks_dir)
+        except FileNotFoundError:
             raise HTTPException(status_code=422, detail=f"Unknown pack_id: {req.pack_id}")
         if not registry.has_model(req.model):
             raise HTTPException(status_code=422, detail=f"Model not in allowlist: {req.model}")
@@ -338,20 +342,32 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     @app.get("/api/runs/{run_id}/inspector/tasks/{task_id}")
     async def api_inspector_task(run_id: str, task_id: str) -> dict[str, Any]:
         rdir = _validate_run_dir(cfg_settings.runs_dir, run_id)
-        pack = load_pack("core-72", tasks_dir=cfg_settings.tasks_dir)
+        run_pack_id = "core-72"
+        mpath = rdir / "manifest.json"
+        if mpath.exists():
+            try:
+                m = json.loads(mpath.read_text(encoding="utf-8"))
+                if isinstance(m, dict) and m.get("pack_id"):
+                    run_pack_id = str(m["pack_id"])
+            except Exception:
+                pass
+        pack = load_pack(run_pack_id, tasks_dir=cfg_settings.tasks_dir)
         if task_id not in pack.tasks:
             raise HTTPException(status_code=404, detail="task_not_found")
         return build_task_inspector(rdir, task_id)
 
     @app.get("/api/bench")
-    async def api_bench() -> dict[str, Any]:
-        pack = load_pack("core-72", tasks_dir=cfg_settings.tasks_dir)
+    async def api_bench(pack_id: str = Query("core-72")) -> dict[str, Any]:
+        try:
+            pack = load_pack(pack_id, tasks_dir=cfg_settings.tasks_dir)
+        except FileNotFoundError:
+            raise HTTPException(status_code=422, detail=f"Unknown pack_id: {pack_id}")
         run_dirs = (
             [d for d in cfg_settings.runs_dir.iterdir() if d.is_dir()]
             if cfg_settings.runs_dir.exists()
             else []
         )
-        return build_bench_summary(run_dirs, pack_hash=pack.pack_hash)
+        return build_bench_summary(run_dirs, pack_id=pack.pack_id, pack_hash=pack.pack_hash)
 
     def _prefs_paths() -> tuple[Path, Path]:
         prefs_dir = cfg_settings.data_dir / "preferences"
@@ -396,7 +412,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                 existing_settings = json.loads(set_path.read_text(encoding="utf-8"))
             except Exception:
                 existing_settings = {}
-        for k in ("selected_model", "selected_effort", "max_output_tokens", "prompt_sig", "prompt_trace", "low_fx"):
+        for k in ("selected_model", "selected_pack", "selected_effort", "max_output_tokens", "prompt_sig", "prompt_trace", "low_fx"):
             val = getattr(req, k)
             if val is not None:
                 existing_settings[k] = val

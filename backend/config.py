@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import re
 from pathlib import Path
 from typing import Literal, Optional
 
@@ -34,6 +36,11 @@ class Settings(BaseSettings):
     executor_model: Optional[str] = Field(default=None, alias="EXECUTOR_MODEL")
     orchestrator_model: Optional[str] = Field(default=None, alias="ORCHESTRATOR_MODEL")
     run_budget_usd: float = Field(default=2.0, alias="RUN_BUDGET_USD", gt=0.0)
+    openrouter_budget_usd: Optional[float] = Field(default=None, alias="OPENROUTER_BUDGET_USD")
+    openai_budget_usd: Optional[float] = Field(default=None, alias="OPENAI_BUDGET_USD")
+    gemini_budget_usd: Optional[float] = Field(default=None, alias="GEMINI_BUDGET_USD")
+    anthropic_budget_usd: Optional[float] = Field(default=None, alias="ANTHROPIC_BUDGET_USD")
+    custom_budget_usd: Optional[float] = Field(default=None, alias="CUSTOM_BUDGET_USD")
     port: int = Field(default=8741, alias="PORT", ge=1, le=65535)
     env: Literal["production", "development"] = Field(default="production", alias="ENV")
     host: Literal["127.0.0.1"] = "127.0.0.1"
@@ -100,3 +107,51 @@ class Settings(BaseSettings):
         if provider == "custom":
             return bool(self.custom_api_base_url)
         return False
+
+
+def mask_secret(val: Optional[str]) -> Optional[str]:
+    """Return a non-sensitive masked preview of an API key."""
+    if not val:
+        return None
+    s = val.strip()
+    if not s:
+        return None
+    if len(s) <= 8:
+        return "••••••••"
+    return f"{s[:5]}••••{s[-4:]}"
+
+
+_ENV_LINE_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
+
+
+def update_env_file(env_path: Path, updates: dict[str, Optional[str]]) -> None:
+    """Atomically update or remove keys in a local .env file while preserving comments and other keys."""
+    lines: list[str] = []
+    if env_path.exists():
+        lines = env_path.read_text(encoding="utf-8").splitlines()
+
+    handled: set[str] = set()
+    new_lines: list[str] = []
+
+    for line in lines:
+        m = _ENV_LINE_RE.match(line)
+        if m and m.group(1) in updates:
+            key = m.group(1)
+            handled.add(key)
+            val = updates[key]
+            if val is not None and val.strip() != "":
+                clean = val.strip().replace("\r", "").replace("\n", "")
+                new_lines.append(f"{key}={clean}")
+            # If None or "", omit the line to clear it
+        else:
+            new_lines.append(line)
+
+    for key, val in updates.items():
+        if key not in handled and val is not None and val.strip() != "":
+            clean = val.strip().replace("\r", "").replace("\n", "")
+            new_lines.append(f"{key}={clean}")
+
+    content = "\n".join(new_lines).rstrip("\n") + "\n" if new_lines else ""
+    tmp = env_path.with_suffix(".env.tmp")
+    tmp.write_text(content, encoding="utf-8")
+    os.replace(tmp, env_path)

@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from backend.config import Settings
+from backend.config import Settings, mask_secret, update_env_file
 from backend.engine import RunConfig
 from backend.inspectors import (
     build_bench_summary,
@@ -57,6 +57,21 @@ class SaveReportIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     run_id: str
     markdown: str = Field(max_length=500_000)
+
+
+class ApiKeysUpdateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    openrouter_api_key: Optional[str] = Field(default=None, max_length=512)
+    openai_api_key: Optional[str] = Field(default=None, max_length=512)
+    openai_base_url: Optional[str] = Field(default=None, max_length=512)
+    gemini_api_key: Optional[str] = Field(default=None, max_length=512)
+    anthropic_api_key: Optional[str] = Field(default=None, max_length=512)
+    custom_api_base_url: Optional[str] = Field(default=None, max_length=512)
+    custom_api_key: Optional[str] = Field(default=None, max_length=512)
+    custom_provider_name: Optional[str] = Field(default=None, max_length=64)
+    # Per-provider dollar limits: None=unchanged, 0=unlimited/clear, >0=set limit
+    provider_budgets: Optional[dict[str, Optional[float]]] = None
+    reset_spend_providers: Optional[list[str]] = None
 
 
 class StartRunRequest(BaseModel):
@@ -267,6 +282,21 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         if req.orchestrator_model is not None and not registry.has_model(req.orchestrator_model):
             raise HTTPException(status_code=422, detail=f"Unknown orchestrator_model: {req.orchestrator_model}")
 
+        effective_budget = req.budget_usd
+        prov_usage = _compute_provider_spend().get(prof.provider)
+        if prov_usage and prov_usage.get("limit_usd") is not None and prov_usage["limit_usd"] > 0:
+            remaining = round(prov_usage["limit_usd"] - prov_usage["spent_usd"], 6)
+            if remaining <= 0.0001:
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        f"{prof.provider.title()} spending limit reached "
+                        f"(${prov_usage['spent_usd']:.4f} / ${prov_usage['limit_usd']:.2f}). "
+                        f"Raise or reset it in Settings -> API Keys."
+                    ),
+                )
+            effective_budget = min(effective_budget, remaining)
+
         rcfg = RunConfig(
             pack_id=req.pack_id,
             executor_model=req.model,
@@ -275,7 +305,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             concurrency_cap=req.concurrency_cap,
             effort=req.effort,
             max_output_tokens=req.max_output_tokens,
-            budget_usd=req.budget_usd,
+            budget_usd=effective_budget,
             llm_review=req.llm_review,
             cache_ttl=req.cache_ttl,
             prompt_options=req.prompt_options.model_dump(),
@@ -474,6 +504,237 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         out_path.relative_to(reports_dir.resolve())
         out_path.write_text(req.markdown, encoding="utf-8")
         return {"saved": True, "path": f"data/reports/{out_path.name}"}
+
+    _PROVIDER_BUDGET_MAP: dict[str, tuple[str, str]] = {
+        "openrouter": ("OPENROUTER_BUDGET_USD", "openrouter_budget_usd"),
+        "openai": ("OPENAI_BUDGET_USD", "openai_budget_usd"),
+        "google": ("GEMINI_BUDGET_USD", "gemini_budget_usd"),
+        "anthropic": ("ANTHROPIC_BUDGET_USD", "anthropic_budget_usd"),
+        "custom": ("CUSTOM_BUDGET_USD", "custom_budget_usd"),
+    }
+
+    def _spend_meta_path() -> Path:
+        prefs_dir = cfg_settings.data_dir / "preferences"
+        prefs_dir.mkdir(parents=True, exist_ok=True)
+        return prefs_dir / "spend.json"
+
+    def _load_spend_resets() -> dict[str, str]:
+        spath = _spend_meta_path()
+        if not spath.exists():
+            return {}
+        try:
+            raw = json.loads(spath.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                by_p = raw.get("by_provider")
+                if isinstance(by_p, dict):
+                    return {str(k): str(v) for k, v in by_p.items() if isinstance(v, str)}
+        except Exception:
+            pass
+        return {}
+
+    def _provider_from_model_id(model_id: str) -> str:
+        if model_id.startswith("openai::"):
+            return "openai"
+        if model_id.startswith("google::"):
+            return "google"
+        if model_id.startswith("anthropic::"):
+            return "anthropic"
+        if model_id.startswith("custom::"):
+            return "custom"
+        return "openrouter"
+
+    def _effective_provider_limit(prov: str) -> Optional[float]:
+        _env_name, attr_name = _PROVIDER_BUDGET_MAP[prov]
+        explicit = getattr(cfg_settings, attr_name, None)
+        if explicit is not None:
+            return float(explicit) if explicit > 0 else None
+        # Fallback: if the provider is configured and RUN_BUDGET_USD is set in .env, reflect it
+        if cfg_settings.is_provider_configured(prov) and cfg_settings.run_budget_usd:
+            return float(cfg_settings.run_budget_usd)
+        return None
+
+    def _compute_provider_spend() -> dict[str, dict[str, Any]]:
+        resets = _load_spend_resets()
+        spent_by: dict[str, float] = {p: 0.0 for p in _PROVIDER_BUDGET_MAP}
+        runs_by: dict[str, int] = {p: 0 for p in _PROVIDER_BUDGET_MAP}
+
+        if cfg_settings.runs_dir.exists():
+            for rdir in cfg_settings.runs_dir.iterdir():
+                if not rdir.is_dir():
+                    continue
+                mpath = rdir / "manifest.json"
+                if not mpath.exists():
+                    continue
+                try:
+                    m = json.loads(mpath.read_text(encoding="utf-8"))
+                    exec_model = str((m.get("models") or {}).get("executor") or "")
+                    prov = _provider_from_model_id(exec_model)
+                    started = str(m.get("started_at") or "")
+                    reset_at = resets.get(prov)
+                    if reset_at and started and started < reset_at:
+                        continue
+                    cost = float((m.get("totals") or {}).get("cost_usd") or 0.0)
+                    if cost > 0:
+                        spent_by[prov] += cost
+                    runs_by[prov] += 1
+                except Exception:
+                    continue
+
+        out: dict[str, dict[str, Any]] = {}
+        for prov in _PROVIDER_BUDGET_MAP:
+            limit = _effective_provider_limit(prov)
+            spent = round(spent_by[prov], 6)
+            pct = min(100.0, (spent / limit) * 100.0) if (limit and limit > 0) else 0.0
+            out[prov] = {
+                "spent_usd": spent,
+                "limit_usd": limit,
+                "remaining_usd": round(max(0.0, limit - spent), 6) if limit is not None else None,
+                "percent": round(pct, 2),
+                "runs_counted": runs_by[prov],
+            }
+        return out
+
+    def _api_keys_snapshot() -> dict[str, Any]:
+        gem_key = cfg_settings.gemini_api_key or cfg_settings.google_api_key
+        usage_by = _compute_provider_spend()
+        return {
+            "env_file": ".env",
+            "providers": {
+                "openrouter": {
+                    "configured": bool(cfg_settings.openrouter_api_key),
+                    "masked": mask_secret(cfg_settings.openrouter_api_key),
+                    "usage": usage_by["openrouter"],
+                },
+                "openai": {
+                    "configured": bool(cfg_settings.openai_api_key),
+                    "masked": mask_secret(cfg_settings.openai_api_key),
+                    "base_url": cfg_settings.openai_base_url or "https://api.openai.com/v1",
+                    "usage": usage_by["openai"],
+                },
+                "google": {
+                    "configured": bool(gem_key),
+                    "masked": mask_secret(gem_key),
+                    "usage": usage_by["google"],
+                },
+                "anthropic": {
+                    "configured": bool(cfg_settings.anthropic_api_key),
+                    "masked": mask_secret(cfg_settings.anthropic_api_key),
+                    "usage": usage_by["anthropic"],
+                },
+                "custom": {
+                    "configured": bool(cfg_settings.custom_api_base_url),
+                    "base_url": cfg_settings.custom_api_base_url or "",
+                    "provider_name": cfg_settings.custom_provider_name or "Private",
+                    "has_key": bool(cfg_settings.custom_api_key),
+                    "masked": mask_secret(cfg_settings.custom_api_key),
+                    "usage": usage_by["custom"],
+                },
+            },
+        }
+
+    @app.get("/api/user-data/api-keys")
+    async def api_get_api_keys() -> dict[str, Any]:
+        return _api_keys_snapshot()
+
+    @app.post("/api/user-data/api-keys")
+    async def api_save_api_keys(req: ApiKeysUpdateIn) -> dict[str, Any]:
+        import os
+        from backend.recorder import utc_now_iso_ms
+
+        env_updates: dict[str, Optional[str]] = {}
+
+        def _apply_secret(field_val: Optional[str], env_name: str, attr_name: str) -> None:
+            if field_val is None:
+                return
+            cleaned = field_val.strip()
+            env_updates[env_name] = cleaned if cleaned else None
+            setattr(cfg_settings, attr_name, cleaned or None)
+            if cleaned:
+                os.environ[env_name] = cleaned
+            else:
+                os.environ.pop(env_name, None)
+
+        _apply_secret(req.openrouter_api_key, "OPENROUTER_API_KEY", "openrouter_api_key")
+        _apply_secret(req.openai_api_key, "OPENAI_API_KEY", "openai_api_key")
+        if req.gemini_api_key is not None:
+            _apply_secret(req.gemini_api_key, "GEMINI_API_KEY", "gemini_api_key")
+            if req.gemini_api_key.strip() == "":
+                env_updates["GOOGLE_API_KEY"] = None
+                cfg_settings.google_api_key = None
+                os.environ.pop("GOOGLE_API_KEY", None)
+        _apply_secret(req.anthropic_api_key, "ANTHROPIC_API_KEY", "anthropic_api_key")
+        _apply_secret(req.custom_api_key, "CUSTOM_API_KEY", "custom_api_key")
+
+        if req.openai_base_url is not None:
+            cleaned = req.openai_base_url.strip()
+            effective = cleaned or "https://api.openai.com/v1"
+            env_updates["OPENAI_BASE_URL"] = cleaned if cleaned and cleaned != "https://api.openai.com/v1" else None
+            cfg_settings.openai_base_url = effective
+            if env_updates["OPENAI_BASE_URL"]:
+                os.environ["OPENAI_BASE_URL"] = effective
+            else:
+                os.environ.pop("OPENAI_BASE_URL", None)
+
+        if req.custom_api_base_url is not None:
+            cleaned = req.custom_api_base_url.strip()
+            env_updates["CUSTOM_API_BASE_URL"] = cleaned or None
+            cfg_settings.custom_api_base_url = cleaned or None
+            if cleaned:
+                os.environ["CUSTOM_API_BASE_URL"] = cleaned
+            else:
+                os.environ.pop("CUSTOM_API_BASE_URL", None)
+
+        if req.custom_provider_name is not None:
+            cleaned = req.custom_provider_name.strip() or "Private"
+            env_updates["CUSTOM_PROVIDER_NAME"] = cleaned if cleaned != "Private" else None
+            cfg_settings.custom_provider_name = cleaned
+            if env_updates["CUSTOM_PROVIDER_NAME"]:
+                os.environ["CUSTOM_PROVIDER_NAME"] = cleaned
+            else:
+                os.environ.pop("CUSTOM_PROVIDER_NAME", None)
+
+        if req.provider_budgets:
+            for prov, val in req.provider_budgets.items():
+                if prov not in _PROVIDER_BUDGET_MAP:
+                    continue
+                env_name, attr_name = _PROVIDER_BUDGET_MAP[prov]
+                if val is None or val <= 0:
+                    # 0 means explicitly unlimited (store 0 so RUN_BUDGET_USD fallback doesn't override)
+                    env_updates[env_name] = "0"
+                    setattr(cfg_settings, attr_name, 0.0)
+                    os.environ[env_name] = "0"
+                else:
+                    val_str = f"{float(val):.2f}"
+                    env_updates[env_name] = val_str
+                    setattr(cfg_settings, attr_name, float(val_str))
+                    os.environ[env_name] = val_str
+
+        if req.reset_spend_providers:
+            resets = _load_spend_resets()
+            now_iso = utc_now_iso_ms()
+            for prov in req.reset_spend_providers:
+                if prov in _PROVIDER_BUDGET_MAP:
+                    resets[prov] = now_iso
+            write_json_atomic(_spend_meta_path(), {"by_provider": resets})
+
+        if env_updates:
+            update_env_file(cfg_settings.project_root / ".env", env_updates)
+
+        # Invalidate cached provider status and re-discover models for all newly configured providers
+        manager._status_cache = None
+        manager._last_manual_check_at = 0.0
+        try:
+            await registry.refresh_live_pricing(timeout_s=8.0)
+        except Exception:
+            pass
+
+        snap = _api_keys_snapshot()
+        return {
+            "saved": True,
+            **snap,
+            "configured_providers": registry.configured_providers(),
+            "catalog_count": len(registry.list_catalog_models()),
+        }
 
     @app.websocket("/ws/runs/{run_id}")
     async def ws_run_stream(websocket: WebSocket, run_id: str, after_seq: int = 0) -> None:

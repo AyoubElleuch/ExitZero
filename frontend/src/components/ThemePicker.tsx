@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { DEFAULT_LAYOUT, useHudStore, type ThemeId } from "../state/store";
 import type { CustomThemeItem } from "../transport/types";
 import { applyThemeToDocument } from "../utils/customThemes";
+import { ApiKeysModal } from "./ApiKeysModal";
 import { CustomThemeModal } from "./CustomThemeModal";
 
 interface ThemeDef {
@@ -48,6 +49,7 @@ export const THEMES: ThemeDef[] = [
 export const ThemePicker: React.FC = () => {
   const theme = useHudStore((s) => s.theme);
   const customThemes = useHudStore((s) => s.customThemes);
+  const appConfig = useHudStore((s) => s.appConfig);
   const setTheme = useHudStore((s) => s.setTheme);
   const upsertCustomTheme = useHudStore((s) => s.upsertCustomTheme);
   const deleteCustomTheme = useHudStore((s) => s.deleteCustomTheme);
@@ -58,6 +60,7 @@ export const ThemePicker: React.FC = () => {
 
   const [open, setOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [apiKeysOpen, setApiKeysOpen] = useState(false);
   const [editorState, setEditorState] = useState<{
     open: boolean;
     editing: CustomThemeItem | null;
@@ -309,7 +312,25 @@ export const ThemePicker: React.FC = () => {
               </div>
             )}
 
-            {/* 2. Panel Layout */}
+            {/* 2. API Keys */}
+            <button
+              type="button"
+              className="settings-row settings-accordion"
+              onClick={() => {
+                setOpen(false);
+                setApiKeysOpen(true);
+              }}
+            >
+              <span className="settings-label">API Keys</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <span className="ak-count-badge">
+                  {(appConfig?.providers || []).filter((p) => p.configured).length} active
+                </span>
+                <span style={{ fontSize: 10, color: "var(--text-secondary)" }}>▸</span>
+              </span>
+            </button>
+
+            {/* 3. Panel Layout */}
             <div className="settings-row">
               <span className="settings-label">Panel Layout</span>
               <button
@@ -359,6 +380,8 @@ export const ThemePicker: React.FC = () => {
           onCancel={handleCancelEditor}
         />
       )}
+
+      {apiKeysOpen && <ApiKeysModal onClose={() => setApiKeysOpen(false)} />}
     </>
   );
 };

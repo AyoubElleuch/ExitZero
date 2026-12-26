@@ -379,8 +379,19 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
                 </div>
               )}
 
-              {totalMatches === 0 && (
-                <div className="mp-empty">No OpenRouter models match "{query}"</div>
+              {allItems.length === 0 && (
+                <div style={{ padding: "6px 8px", display: "flex", flexDirection: "column", gap: 8 }}>
+                  {[78, 64, 84, 70, 58].map((pct, i) => (
+                    <div key={i} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      <div className="ez-skel" style={{ width: `${pct}%`, height: 11 }} />
+                      <div className="ez-skel" style={{ width: `${pct * 0.65}%`, height: 8 }} />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {allItems.length > 0 && totalMatches === 0 && (
+                <div className="mp-empty">No models match "{query}"</div>
               )}
             </div>
 

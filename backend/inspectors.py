@@ -352,7 +352,7 @@ def build_bench_summary(
     generated_from: str = "local_recorded_runs",
 ) -> dict[str, Any]:
     """Aggregate completed multi-lane runs for pack_id grouped by executor_model."""
-    grouped: dict[str, list[dict[str, Any]]] = {}
+    grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
     resolved_pack_hash = pack_hash
 
     for rdir in sorted(run_dirs, reverse=True):
@@ -376,7 +376,8 @@ def build_bench_summary(
         model_id = (manifest.get("models") or {}).get("executor")
         if not model_id:
             continue
-        grouped.setdefault(model_id, []).append(
+        effort = str(cfg.get("effort") or "low")
+        grouped.setdefault((model_id, effort), []).append(
             {
                 "run_id": manifest.get("run_id") or rdir.name,
                 "started_at": manifest.get("started_at") or "",
@@ -392,7 +393,7 @@ def build_bench_summary(
 
     pack = load_pack(pack_id, tasks_dir=PROJECT_ROOT / "tasks")
     models_out: list[dict[str, Any]] = []
-    for model_id, runs in grouped.items():
+    for (model_id, effort), runs in grouped.items():
         runs.sort(key=lambda r: r["started_at"], reverse=True)
         n = len(runs)
         med_checks = statistics.median(r["checks_passed"] for r in runs)
@@ -410,10 +411,12 @@ def build_bench_summary(
             ok_count = sum(1 for r in runs if (r["tasks"].get(tid) or {}).get("verified") is True)
             matrix.append({"task_id": tid, "pass_rate": round(ok_count / n, 3)})
 
-        short = model_id.split("/")[-1][:18]
+        base_short = model_id.split("/")[-1].split("::")[-1][:18]
+        short = f"{base_short} ({effort})"
         models_out.append(
             {
                 "model": model_id,
+                "effort": effort,
                 "short_label": short,
                 "n_runs": n,
                 "median_checks_passed": med_checks,

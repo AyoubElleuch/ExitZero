@@ -21,9 +21,12 @@ export const RunPicker: React.FC<RunPickerProps> = ({ runs, value, onSelect, onR
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
   const activeRun = runs.find((r) => (r.slug || r.run_id) === value);
-  const triggerLabel = activeRun
-    ? activeRun.label || `${activeRun.run_id} (${activeRun.checks_passed}/72)`
-    : value || "Select replay";
+  const formatRunName = (r: RunListItem) => {
+    const base = r.label || (r.executor_model ? r.executor_model.split("/").pop()?.split("::").pop() || r.executor_model : r.run_id);
+    const eff = r.effort ? ` (${r.effort})` : "";
+    return `${base}${eff}`;
+  };
+  const triggerLabel = activeRun ? formatRunName(activeRun) : value || "Select replay";
 
   const openMenu = () => {
     if (triggerRef.current) {
@@ -96,9 +99,12 @@ export const RunPicker: React.FC<RunPickerProps> = ({ runs, value, onSelect, onR
                 const isSelected = key === value;
                 const perfect = r.checks_passed >= 72;
                 const isIncomplete = r.status !== "completed";
-                const shortModel = r.executor_model
-                  ? r.executor_model.split("/").pop() || r.executor_model
-                  : r.label || r.run_id;
+                const tierTag =
+                  r.pack_id === "extreme-72"
+                    ? "EXTRA HARD"
+                    : r.pack_id === "hard-72"
+                      ? "HARD"
+                      : null;
 
                 return (
                   <div
@@ -111,7 +117,12 @@ export const RunPicker: React.FC<RunPickerProps> = ({ runs, value, onSelect, onR
                   >
                     <div className="mp-row-main">
                       <div className="mp-row-top">
-                        <span className="mp-row-label">{r.label || shortModel}</span>
+                        <span className="mp-row-label">{formatRunName(r)}</span>
+                        {tierTag && (
+                          <span className={`mp-prov-badge ${r.pack_id === "extreme-72" ? "prov-ant" : "prov-or"}`}>
+                            {tierTag}
+                          </span>
+                        )}
                         {isIncomplete && (
                           <span className="rp-status-tag">{r.status}</span>
                         )}

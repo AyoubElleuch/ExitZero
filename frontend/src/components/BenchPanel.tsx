@@ -1,5 +1,6 @@
 import React, { useRef } from "react";
 import { useHudStore } from "../state/store";
+import { downloadBenchCsv, downloadBenchMarkdown } from "../utils/exportReport";
 import { formatDurationMs, formatUsd } from "../utils/format";
 
 export const BenchPanel: React.FC<{
@@ -30,9 +31,31 @@ export const BenchPanel: React.FC<{
     <section className="bottom-panel">
       <div className="panel-header">
         <span className="panel-title">bench · {packLabel}</span>
-        <span className="panel-meta">
-          {models.length} MODELS · {totalRuns} HEATS
-        </span>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <span className="panel-meta">
+            {models.length}M · {totalRuns}H
+          </span>
+          {bench && models.length > 0 && (
+            <div className="pill-row">
+              <button
+                type="button"
+                className="pill-btn sm"
+                onClick={() => downloadBenchMarkdown(bench)}
+                title={`Export ${packLabel} bench comparison as Markdown (.md)`}
+              >
+                ↓ MD
+              </button>
+              <button
+                type="button"
+                className="pill-btn sm"
+                onClick={() => downloadBenchCsv(bench)}
+                title={`Export ${packLabel} bench comparison as CSV (.csv)`}
+              >
+                ↓ CSV
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {models.length === 0 ? (
@@ -41,14 +64,15 @@ export const BenchPanel: React.FC<{
         </div>
       ) : (
         <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
-          {models.slice(0, 5).map((row) => {
+          {models.slice(0, 6).map((row) => {
             const pct = Math.min(100, (row.median_checks_passed / 72) * 100);
+            const rowKey = `${row.model}:${row.effort || "low"}`;
             return (
               <div
-                key={row.model}
-                onClick={() => handleModelClick(row.model, row.run_ids)}
+                key={rowKey}
+                onClick={() => handleModelClick(rowKey, row.run_ids)}
                 style={{ cursor: "pointer", padding: "3px 4px", borderRadius: 3, background: "var(--bg-inset)", border: "1px solid var(--border-hairline)" }}
-                title={`${row.model} · n=${row.n_runs} · mean ${formatUsd(row.mean_cost_usd)} · median ${formatDurationMs(
+                title={`${row.model} (${row.effort || "low"}) · n=${row.n_runs} · mean ${formatUsd(row.mean_cost_usd)} · median ${formatDurationMs(
                   row.median_wall_time_ms
                 )} · click to replay heat`}
               >

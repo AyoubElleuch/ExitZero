@@ -17,6 +17,7 @@ export const InspectorDrawer: React.FC<{ dataSource: DataSource }> = ({ dataSour
 
   const [taskData, setTaskData] = useState<TaskInspector | null>(null);
   const [overviewData, setOverviewData] = useState<OverviewInspector | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
   const [tab, setTab] = useState<TaskTab>("code");
   const [attIdx, setAttIdx] = useState<number>(0);
   const [err, setErr] = useState<string | null>(null);
@@ -27,18 +28,23 @@ export const InspectorDrawer: React.FC<{ dataSource: DataSource }> = ({ dataSour
     if (!selected || !runKey) return;
     let cancelled = false;
     setErr(null);
+    setTaskData(null);
+    setOverviewData(null);
+    setLoading(true);
 
-    const load = async () => {
+    const load = async (isPoll = false) => {
       try {
         if (selected.kind === "task" && selected.taskId) {
           const data = await dataSource.getTaskInspector(runKey, selected.taskId);
           if (!cancelled) {
             setTaskData(data);
             setOverviewData(null);
-            if (selected.attempt && selected.attempt >= 1 && selected.attempt <= data.attempts.length) {
-              setAttIdx(selected.attempt - 1);
-            } else {
-              setAttIdx(Math.max(0, data.attempts.length - 1));
+            if (!isPoll) {
+              if (selected.attempt && selected.attempt >= 1 && selected.attempt <= data.attempts.length) {
+                setAttIdx(selected.attempt - 1);
+              } else {
+                setAttIdx(Math.max(0, data.attempts.length - 1));
+              }
             }
           }
         } else {
@@ -50,15 +56,17 @@ export const InspectorDrawer: React.FC<{ dataSource: DataSource }> = ({ dataSour
         }
       } catch (e) {
         if (!cancelled) setErr(String(e));
+      } finally {
+        if (!cancelled && !isPoll) setLoading(false);
       }
     };
 
-    load();
+    load(false);
 
     // Poll every 1s only when inspecting an active live run
     let timer: number | null = null;
     if (hudMode === "live" && runState.status === "running") {
-      timer = window.setInterval(load, 1000);
+      timer = window.setInterval(() => load(true), 1000);
     }
     return () => {
       cancelled = true;
@@ -143,7 +151,44 @@ export const InspectorDrawer: React.FC<{ dataSource: DataSource }> = ({ dataSour
         <div className="inspector-body">
           {err && <div style={{ color: "var(--red)", marginBottom: 10 }}>{err}</div>}
 
-          {selected.kind === "task" && effectiveTask && (
+          {loading && !err && selected.kind === "task" && (
+            <div>
+              <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
+                <div className="ez-skel" style={{ width: 92, height: 12 }} />
+                <div className="ez-skel" style={{ width: 84, height: 12 }} />
+                <div className="ez-skel" style={{ width: 64, height: 12 }} />
+                <div className="ez-skel" style={{ width: 110, height: 12 }} />
+              </div>
+              <div className="ez-skel-block">
+                {[58, 86, 74, 92, 46, 82, 68, 95, 52, 78, 63, 40].map((pct, i) => (
+                  <div key={i} className="ez-skel" style={{ width: `${pct}%`, height: 10 }} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {loading && !err && selected.kind === "overview" && (
+            <div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 14 }}>
+                <div className="ez-skel" style={{ width: "55%", height: 12 }} />
+                <div className="ez-skel" style={{ width: "42%", height: 12 }} />
+              </div>
+              <div className="ez-skel-block">
+                {[70, 62, 78, 54, 68, 72, 60, 66].map((pct, i) => (
+                  <div key={i} className="ez-skel-row">
+                    <div className="ez-skel" style={{ width: `${pct * 0.5}%`, height: 10 }} />
+                    <div className="ez-skel" style={{ width: "24%", height: 10 }} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!loading && selected.kind === "task" && !effectiveTask && !err && (
+            <div style={{ color: "var(--text-dim)" }}>No recorded data for this task yet.</div>
+          )}
+
+          {!loading && selected.kind === "task" && effectiveTask && (
             <>
               {!activeAttempt ? (
                 <div style={{ color: "var(--text-dim)" }}>No completed attempt yet at this timestamp.</div>
@@ -223,7 +268,7 @@ export const InspectorDrawer: React.FC<{ dataSource: DataSource }> = ({ dataSour
             </>
           )}
 
-          {selected.kind === "overview" && (
+          {!loading && selected.kind === "overview" && (
             <div>
               <div style={{ marginBottom: 12, fontSize: 10, color: "var(--text-secondary)" }}>
                 <div>Wall time: <strong>{formatDurationMs(runState.wall_time_ms ?? runState.t_ms)}</strong> · Sum tasks: <strong>{formatDurationMs(runState.sum_task_durations_ms)}</strong></div>

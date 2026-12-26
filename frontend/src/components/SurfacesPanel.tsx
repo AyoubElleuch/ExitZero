@@ -40,25 +40,36 @@ export const SurfacesPanel: React.FC<{ onRefresh?: () => Promise<void> }> = ({ o
       </div>
 
       <div style={{ flex: 1, overflowY: "auto" }}>
-        {surfaces.map((sf) => {
-          const shortDetail =
-            sf.latency_ms !== null && sf.latency_ms > 0
-              ? `${sf.latency_ms}ms`
-              : sf.status === "ok"
-                ? sf.detail.split("·")[0].split("(")[0].trim()
-                : sf.status;
-          return (
-            <div key={sf.id} className="surface-row" title={sf.detail}>
-              <span style={{ display: "inline-flex", alignItems: "center", color: "var(--text-primary)" }}>
-                <span className={`status-dot ${sf.status}`} />
-                {sf.label}
-              </span>
-              <span style={{ color: "var(--text-dim)", fontSize: 9, maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {shortDetail}
-              </span>
-            </div>
-          );
-        })}
+        {!providersStatus && hudMode === "live" ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            {[62, 54, 58, 48].map((pct, i) => (
+              <div key={i} className="ez-skel-row">
+                <div className="ez-skel" style={{ width: `${pct}%`, height: 10 }} />
+                <div className="ez-skel" style={{ width: 42, height: 9 }} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          surfaces.map((sf) => {
+            const shortDetail =
+              sf.latency_ms !== null && sf.latency_ms > 0
+                ? `${sf.latency_ms}ms`
+                : sf.status === "ok"
+                  ? sf.detail.split("·")[0].split("(")[0].trim()
+                  : sf.status;
+            return (
+              <div key={sf.id} className="surface-row" title={sf.detail}>
+                <span style={{ display: "inline-flex", alignItems: "center", color: "var(--text-primary)" }}>
+                  <span className={`status-dot ${sf.status}`} />
+                  {sf.label}
+                </span>
+                <span style={{ color: "var(--text-dim)", fontSize: 9, maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {shortDetail}
+                </span>
+              </div>
+            );
+          })
+        )}
       </div>
     </section>
   );

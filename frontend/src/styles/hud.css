@@ -596,6 +596,42 @@
   width: 420px;
 }
 
+/* Subtle obsidian skeleton shimmer */
+@keyframes ezShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.ez-skel {
+  border-radius: 3px;
+  background: linear-gradient(90deg, #131822 25%, #1d2534 50%, #131822 75%);
+  background-size: 200% 100%;
+  animation: ezShimmer 1.35s ease-in-out infinite;
+}
+
+.ez-skel-block {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ez-skel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(30, 36, 48, 0.45);
+}
+
+.ez-skel-row:last-child {
+  border-bottom: none;
+}
+
 .pill-btn.sm {
   height: 22px;
   padding: 0 7px;

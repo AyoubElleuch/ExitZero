@@ -99,6 +99,7 @@ export interface RunListItem {
 
 export interface BenchModelRow {
   model: string;
+  effort?: "low" | "high" | "max";
   short_label: string;
   n_runs: number;
   median_checks_passed: number;

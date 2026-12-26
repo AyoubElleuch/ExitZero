@@ -25,7 +25,7 @@ from backend.inspectors import (
 from backend.manager import EngineManager
 from backend.models_cfg import load_models_config
 from backend.pack import load_pack
-from backend.recorder import read_events
+from backend.recorder import read_events, write_json_atomic
 from backend.state import fold_events
 from backend.ws import WsHub, handle_run_ws
 
@@ -37,6 +37,23 @@ class PromptOptionsIn(BaseModel):
     spec: Literal[True] = True
     sig: bool = True
     trace: bool = True
+
+
+class UserPreferencesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    favorite_models: Optional[list[str]] = None
+    selected_model: Optional[str] = None
+    selected_effort: Optional[Literal["low", "high", "max"]] = None
+    max_output_tokens: Optional[int] = Field(default=None, ge=1024, le=16384)
+    prompt_sig: Optional[bool] = None
+    prompt_trace: Optional[bool] = None
+    low_fx: Optional[bool] = None
+
+
+class SaveReportIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    run_id: str
+    markdown: str = Field(max_length=500_000)
 
 
 class StartRunRequest(BaseModel):
@@ -198,6 +215,18 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             },
         }
 
+    @app.get("/api/models/catalog")
+    async def api_models_catalog(refresh: bool = False) -> dict[str, Any]:
+        if refresh or not registry._all_openrouter:
+            try:
+                await registry.refresh_live_pricing(timeout_s=8.0)
+            except Exception:
+                pass
+        return {
+            "count": len(registry.list_catalog_models()),
+            "models": registry.list_catalog_models(),
+        }
+
     @app.get("/api/providers/status")
     async def api_providers_status() -> dict[str, Any]:
         return await manager.get_providers_status(force=False)
@@ -323,6 +352,76 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             else []
         )
         return build_bench_summary(run_dirs, pack_hash=pack.pack_hash)
+
+    def _prefs_paths() -> tuple[Path, Path]:
+        prefs_dir = cfg_settings.data_dir / "preferences"
+        prefs_dir.mkdir(parents=True, exist_ok=True)
+        return prefs_dir / "favorites.json", prefs_dir / "settings.json"
+
+    @app.get("/api/user-data/preferences")
+    async def api_get_user_prefs() -> dict[str, Any]:
+        fav_path, set_path = _prefs_paths()
+        favorites: list[str] = []
+        settings_obj: dict[str, Any] = {}
+        if fav_path.exists():
+            try:
+                raw = json.loads(fav_path.read_text(encoding="utf-8"))
+                if isinstance(raw, dict) and isinstance(raw.get("favorite_models"), list):
+                    favorites = [str(x) for x in raw["favorite_models"] if isinstance(x, str)]
+            except Exception:
+                favorites = []
+        if set_path.exists():
+            try:
+                raw = json.loads(set_path.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    settings_obj = raw
+            except Exception:
+                settings_obj = {}
+        return {
+            "favorite_models": favorites,
+            "settings": settings_obj,
+            "data_dir": "data/preferences/",
+        }
+
+    @app.post("/api/user-data/preferences")
+    async def api_save_user_prefs(req: UserPreferencesIn) -> dict[str, Any]:
+        fav_path, set_path = _prefs_paths()
+        if req.favorite_models is not None:
+            clean_favs = list(dict.fromkeys(str(x).strip() for x in req.favorite_models if str(x).strip()))
+            write_json_atomic(fav_path, {"favorite_models": clean_favs})
+
+        existing_settings: dict[str, Any] = {}
+        if set_path.exists():
+            try:
+                existing_settings = json.loads(set_path.read_text(encoding="utf-8"))
+            except Exception:
+                existing_settings = {}
+        for k in ("selected_model", "selected_effort", "max_output_tokens", "prompt_sig", "prompt_trace", "low_fx"):
+            val = getattr(req, k)
+            if val is not None:
+                existing_settings[k] = val
+        write_json_atomic(set_path, existing_settings)
+        return await api_get_user_prefs()
+
+    @app.post("/api/user-data/reset")
+    async def api_reset_user_prefs(body: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=400, detail="body_must_be_object")
+        fav_path, set_path = _prefs_paths()
+        for p in (fav_path, set_path):
+            if p.exists():
+                p.unlink()
+        return {"reset": True, "favorite_models": [], "settings": {}}
+
+    @app.post("/api/user-data/reports")
+    async def api_save_report(req: SaveReportIn) -> dict[str, Any]:
+        safe_id = re.sub(r"[^A-Za-z0-9._-]", "_", req.run_id)[:64] or "run"
+        reports_dir = cfg_settings.data_dir / "reports"
+        reports_dir.mkdir(parents=True, exist_ok=True)
+        out_path = (reports_dir / f"exitzero-report-{safe_id}.md").resolve()
+        out_path.relative_to(reports_dir.resolve())
+        out_path.write_text(req.markdown, encoding="utf-8")
+        return {"saved": True, "path": f"data/reports/{out_path.name}"}
 
     @app.websocket("/ws/runs/{run_id}")
     async def ws_run_stream(websocket: WebSocket, run_id: str, after_seq: int = 0) -> None:

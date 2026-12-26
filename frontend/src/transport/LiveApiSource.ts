@@ -2,6 +2,7 @@ import type { RunEnvelope } from "../state/types";
 import type {
   AppConfig,
   BenchData,
+  CatalogModelItem,
   LiveDataSource,
   LiveStreamCallbacks,
   OverviewInspector,
@@ -9,6 +10,7 @@ import type {
   RunListItem,
   StartRunPayload,
   TaskInspector,
+  UserPreferencesData,
 } from "./types";
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -37,6 +39,41 @@ export class LiveApiSource implements LiveDataSource {
 
   async getConfig(): Promise<AppConfig> {
     return fetchJson<AppConfig>("/api/config");
+  }
+
+  async getModelsCatalog(refresh = false): Promise<CatalogModelItem[]> {
+    const res = await fetchJson<{ count: number; models: CatalogModelItem[] }>(
+      `/api/models/catalog${refresh ? "?refresh=true" : ""}`
+    );
+    return res.models;
+  }
+
+  async getUserPreferences(): Promise<UserPreferencesData> {
+    return fetchJson<UserPreferencesData>("/api/user-data/preferences");
+  }
+
+  async saveUserPreferences(patch: Record<string, unknown>): Promise<UserPreferencesData> {
+    return fetchJson<UserPreferencesData>("/api/user-data/preferences", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+  }
+
+  async resetUserPreferences(): Promise<{ reset: boolean }> {
+    return fetchJson<{ reset: boolean }>("/api/user-data/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+  }
+
+  async saveReportToDisk(runId: string, markdown: string): Promise<{ saved: boolean; path: string }> {
+    return fetchJson<{ saved: boolean; path: string }>("/api/user-data/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ run_id: runId, markdown }),
+    });
   }
 
   async getProvidersStatus(force = false): Promise<ProvidersStatus> {

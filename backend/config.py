@@ -46,6 +46,10 @@ class Settings(BaseSettings):
         return self.project_root / "runs"
 
     @property
+    def data_dir(self) -> Path:
+        return self.project_root / "data"
+
+    @property
     def frontend_dir(self) -> Path:
         return self.project_root / "frontend"
 

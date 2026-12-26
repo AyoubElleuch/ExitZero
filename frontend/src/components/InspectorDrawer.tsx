@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useHudStore } from "../state/store";
 import type { DataSource, OverviewInspector, TaskInspector } from "../transport/types";
 import { formatDurationMs, formatUsd } from "../utils/format";
+import { downloadMarkdownReport } from "../utils/exportReport";
 import { filterInspectorAtTime } from "../utils/inspectorFilter";
 
 type TaskTab = "code" | "diff" | "pytest" | "prompt" | "review";
@@ -91,6 +92,15 @@ export const InspectorDrawer: React.FC<{ dataSource: DataSource }> = ({ dataSour
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            {runState.run_id && (
+              <button
+                className="pill-btn active"
+                onClick={() => downloadMarkdownReport(runState)}
+                title="Download clean Markdown report (.md)"
+              >
+                ↓ REPORT (.md)
+              </button>
+            )}
             {runKey && (
               <a
                 href={dataSource.getEventsDownloadUrl(runKey)}

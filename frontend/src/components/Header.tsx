@@ -1,5 +1,6 @@
 import React from "react";
 import { useHudStore } from "../state/store";
+import { downloadMarkdownReport } from "../utils/exportReport";
 import { formatContext } from "../utils/format";
 
 const STAGES = ["live", "spawn", "run", "review", "done"] as const;
@@ -11,6 +12,7 @@ export const Header: React.FC = () => {
   const pythonVersion = useHudStore((s) => s.pythonVersion);
   const runState = useHudStore((s) => s.runState);
   const appConfig = useHudStore((s) => s.appConfig);
+  const catalogModels = useHudStore((s) => s.catalogModels);
   const selectedModel = useHudStore((s) => s.selectedModel);
   const recordedAtUtc = useHudStore((s) => s.recordedAtUtc);
   const replayEffectiveRate = useHudStore((s) => s.replayEffectiveRate);
@@ -21,8 +23,10 @@ export const Header: React.FC = () => {
   const setRunLocallyOpen = useHudStore((s) => s.setRunLocallyOpen);
 
   const activeModelId = runState.config?.models.executor || selectedModel;
-  const modelMeta = appConfig?.models[activeModelId];
-  const ctxLabel = formatContext(modelMeta?.context_length);
+  const ctxVal =
+    catalogModels.find((m) => m.id === activeModelId)?.context_length ??
+    appConfig?.models[activeModelId]?.context_length;
+  const ctxLabel = formatContext(ctxVal);
 
   // Honest ModeBadge computation
   let badgeClass = "ready";
@@ -118,6 +122,16 @@ export const Header: React.FC = () => {
             );
           })}
         </div>
+
+        {runState.run_id && (
+          <button
+            className="pill-btn"
+            onClick={() => downloadMarkdownReport(runState)}
+            title="Download clean Markdown summary report (.md)"
+          >
+            ↓ REPORT
+          </button>
+        )}
 
         <button className={`pill-btn ${lowFx ? "active" : ""}`} onClick={toggleLowFx} title="Reduce wire particles for recording">
           {lowFx ? "LOW FX" : "FX"}

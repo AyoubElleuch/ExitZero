@@ -5,6 +5,7 @@ import { CommandBar } from "./components/CommandBar";
 import { Header } from "./components/Header";
 import { InspectorDrawer } from "./components/InspectorDrawer";
 import { MeterPanel } from "./components/MeterPanel";
+import { loadLocalFavorites, saveLocalFavorites } from "./components/ModelPicker";
 import { ModelPanel } from "./components/ModelPanel";
 import { OrchestratorPanel } from "./components/OrchestratorPanel";
 import { PricePanel } from "./components/PricePanel";
@@ -59,13 +60,33 @@ export const App: React.FC = () => {
   const refreshMetadata = useCallback(async () => {
     const store = useHudStore.getState();
     try {
-      const [cfg, runs, bench, prov] = await Promise.all([
+      const [cfg, runs, bench, prov, cat, prefs] = await Promise.all([
         dataSource.getConfig(),
         dataSource.listRuns(),
         dataSource.getBench(),
         dataSource.getProvidersStatus(false),
+        dataSource.getModelsCatalog ? dataSource.getModelsCatalog(false).catch(() => []) : Promise.resolve([]),
+        dataSource.getUserPreferences ? dataSource.getUserPreferences().catch(() => null) : Promise.resolve(null),
       ]);
       store.setAppConfig(cfg);
+      if (cat.length > 0) store.setCatalogModels(cat);
+      // Hydrate favorites & settings from disk (data/preferences/) + localStorage dual-sync
+      const localFavs = loadLocalFavorites();
+      if (prefs) {
+        const mergedFavs = Array.from(new Set([...(prefs.favorite_models || []), ...localFavs]));
+        store.setFavoriteModels(mergedFavs);
+        saveLocalFavorites(mergedFavs);
+        if (mergedFavs.length !== (prefs.favorite_models || []).length && dataSource.saveUserPreferences) {
+          dataSource.saveUserPreferences({ favorite_models: mergedFavs }).catch(() => {});
+        }
+        if (prefs.settings?.selected_model) store.setSelectedModel(prefs.settings.selected_model);
+        if (prefs.settings?.selected_effort) store.setSelectedEffort(prefs.settings.selected_effort);
+        if (prefs.settings?.max_output_tokens) store.setMaxOutputTokens(prefs.settings.max_output_tokens);
+        if (typeof prefs.settings?.prompt_sig === "boolean") store.setPromptSig(prefs.settings.prompt_sig);
+        if (typeof prefs.settings?.prompt_trace === "boolean") store.setPromptTrace(prefs.settings.prompt_trace);
+      } else {
+        store.setFavoriteModels(localFavs);
+      }
       store.setRunsList(runs);
       store.setBenchData(bench);
       store.setProvidersStatus(prov);

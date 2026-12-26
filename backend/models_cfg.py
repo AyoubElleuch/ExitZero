@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,6 +12,8 @@ from typing import Any, Optional
 import httpx
 
 from backend.config import PROJECT_ROOT, Settings
+
+_OPENROUTER_ID_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._:-]+$")
 
 
 @dataclass(frozen=True)
@@ -43,6 +46,7 @@ class ModelRegistry:
             (self._config_dir / "pricing_fallback.json").read_text(encoding="utf-8")
         )
         self._live_pricing: dict[str, dict[str, Any]] = {}
+        self._all_openrouter: dict[str, dict[str, Any]] = {}
         self._live_fetched_at: Optional[float] = None
 
     @property
@@ -66,11 +70,63 @@ class ModelRegistry:
         return list(self._models_raw["models"].keys())
 
     def has_model(self, model_id: str) -> bool:
-        return model_id in self._models_raw["models"]
+        if model_id in self._models_raw["models"]:
+            return True
+        if not _OPENROUTER_ID_RE.match(model_id):
+            return False
+        base_id = model_id.split(":")[0]
+        return model_id in self._all_openrouter or base_id in self._all_openrouter
+
+    def list_catalog_models(self) -> list[dict[str, Any]]:
+        """Return curated models + full live OpenRouter catalog for the searchable picker."""
+        items: dict[str, dict[str, Any]] = {}
+        for mid in self.model_ids:
+            prof = self.resolve_profile(mid)
+            items[mid] = {
+                "id": mid,
+                "label": prof.label,
+                "short_label": prof.short_label,
+                "provider": prof.provider,
+                "context_length": prof.context_length,
+                "pricing": self.get_pricing(mid),
+                "curated": True,
+            }
+        for mid, entry in self._all_openrouter.items():
+            if mid not in items:
+                items[mid] = {
+                    "id": mid,
+                    "label": entry["name"],
+                    "short_label": mid.split("/")[-1][:18],
+                    "provider": "openrouter",
+                    "context_length": entry["context_length"],
+                    "pricing": entry["pricing"],
+                    "curated": False,
+                }
+        return list(items.values())
 
     def resolve_profile(self, model_id: str) -> ModelProfile:
         if model_id not in self._models_raw["models"]:
-            raise ValueError(f"Unknown model_id (not in config/models.json allowlist): {model_id!r}")
+            base_id = model_id.split(":")[0]
+            live_entry = self._all_openrouter.get(model_id) or self._all_openrouter.get(base_id)
+            if not live_entry or not _OPENROUTER_ID_RE.match(model_id):
+                raise ValueError(f"Unknown model_id (not in allowlist or OpenRouter catalog): {model_id!r}")
+            p = self._models_raw["providers"]["openrouter"]
+            return ModelProfile(
+                model_id=model_id,
+                provider="openrouter",
+                label=str(live_entry.get("name") or model_id),
+                short_label=model_id.split("/")[-1][:18],
+                base_url=str(p["base_url"]).rstrip("/"),
+                api_key_env=str(p["api_key_env"]),
+                max_token_param=str(p.get("max_token_param", "max_tokens")),
+                effort_style=str(p.get("effort_style", "top_level")),
+                omit_sampling=bool(p.get("omit_sampling", True)),
+                extra_body=dict(p.get("extra_body") or {}),
+                supports_cache_ttl=bool(p.get("supports_cache_ttl", False)),
+                context_length=int(live_entry.get("context_length") or 128000),
+                allowed_efforts=("low", "high", "max"),
+                omit_effort_if_unsupported=True,
+            )
         m = self._models_raw["models"][model_id]
         prov_name = m["provider"]
         p = self._models_raw["providers"][prov_name]
@@ -102,9 +158,12 @@ class ModelRegistry:
         """Return merged pricing entry for model_id (live OpenRouter preferred, else fallback)."""
         if model_id in self._live_pricing:
             return dict(self._live_pricing[model_id])
-        fb_models = self._fallback_raw.get("models") or {}
-        # Strip OpenRouter routing suffix (:floor / :nitro) if base entry exists
         base_id = model_id.split(":")[0]
+        if model_id in self._all_openrouter:
+            return dict(self._all_openrouter[model_id]["pricing"])
+        if base_id in self._all_openrouter:
+            return dict(self._all_openrouter[base_id]["pricing"])
+        fb_models = self._fallback_raw.get("models") or {}
         entry = fb_models.get(model_id) or fb_models.get(base_id) or {}
         return {
             "input_per_m": entry.get("input_per_m"),
@@ -139,6 +198,25 @@ class ModelRegistry:
                 return None
             return round(float(val) * 1_000_000, 8)
 
+        all_or: dict[str, dict[str, Any]] = {}
+        for mid, m in by_id.items():
+            p = m.get("pricing") or {}
+            ctx = int(m["context_length"]) if m.get("context_length") else 128000
+            all_or[mid] = {
+                "name": str(m.get("name") or mid),
+                "context_length": ctx,
+                "pricing": {
+                    "input_per_m": _per_m(p.get("prompt")),
+                    "output_per_m": _per_m(p.get("completion")),
+                    "cache_read_per_m": _per_m(p.get("input_cache_read")),
+                    "cache_write_per_m": _per_m(p.get("input_cache_write")),
+                    "context_length": ctx,
+                    "source": "openrouter_live",
+                },
+            }
+        if all_or:
+            self._all_openrouter = all_or
+
         updated: dict[str, dict[str, Any]] = {}
         for mid in self.model_ids:
             base_id = mid.split(":")[0]
@@ -154,7 +232,7 @@ class ModelRegistry:
                 "context_length": int(m["context_length"]) if m.get("context_length") else None,
                 "source": "openrouter_live",
             }
-        if updated:
+        if updated or all_or:
             self._live_pricing = updated
             self._live_fetched_at = time.time()
             return True

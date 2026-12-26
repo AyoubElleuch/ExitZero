@@ -10,11 +10,14 @@ function logWidth(val: number | null | undefined): number {
 
 export const PricePanel: React.FC = () => {
   const appConfig = useHudStore((s) => s.appConfig);
+  const catalogModels = useHudStore((s) => s.catalogModels);
   const runState = useHudStore((s) => s.runState);
   const selectedModel = useHudStore((s) => s.selectedModel);
 
   const activeModel = runState.config?.models.executor || selectedModel;
-  const pricing = appConfig?.models[activeModel]?.pricing;
+  const pricing =
+    catalogModels.find((m) => m.id === activeModel)?.pricing ??
+    appConfig?.models[activeModel]?.pricing;
 
   const inP = pricing?.input_per_m ?? null;
   const outP = pricing?.output_per_m ?? null;

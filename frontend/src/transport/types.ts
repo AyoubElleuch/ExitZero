@@ -255,9 +255,45 @@ export interface StartRunPayload {
   baseline_run_id?: string | null;
 }
 
+export interface CatalogModelItem {
+  id: string;
+  label: string;
+  short_label: string;
+  provider: string;
+  context_length: number;
+  pricing: PricingEntry | null;
+  curated: boolean;
+}
+
+export interface UserPreferencesData {
+  favorite_models: string[];
+  settings: {
+    selected_model?: string;
+    selected_effort?: "low" | "high" | "max";
+    max_output_tokens?: number;
+    prompt_sig?: boolean;
+    prompt_trace?: boolean;
+    low_fx?: boolean;
+  };
+  data_dir?: string;
+}
+
 export interface DataSource {
   readonly mode: "live" | "static-replay";
   getConfig(): Promise<AppConfig>;
+  getModelsCatalog?(refresh?: boolean): Promise<CatalogModelItem[]>;
+  getUserPreferences?(): Promise<UserPreferencesData>;
+  saveUserPreferences?(patch: Partial<{
+    favorite_models: string[];
+    selected_model: string;
+    selected_effort: "low" | "high" | "max";
+    max_output_tokens: number;
+    prompt_sig: boolean;
+    prompt_trace: boolean;
+    low_fx: boolean;
+  }>): Promise<UserPreferencesData>;
+  resetUserPreferences?(): Promise<{ reset: boolean }>;
+  saveReportToDisk?(runId: string, markdown: string): Promise<{ saved: boolean; path: string }>;
   getProvidersStatus(force?: boolean): Promise<ProvidersStatus>;
   listRuns(): Promise<RunListItem[]>;
   getBench(): Promise<BenchData>;

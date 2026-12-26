@@ -3,6 +3,7 @@ import { IS_STATIC_REPLAY } from "../config";
 import type {
   AppConfig,
   BenchData,
+  CatalogModelItem,
   ProvidersStatus,
   RunListItem,
 } from "../transport/types";
@@ -42,11 +43,13 @@ export interface HudStore {
 
   // Config & catalog
   appConfig: AppConfig | null;
+  catalogModels: CatalogModelItem[];
   providersStatus: ProvidersStatus | null;
   runsList: RunListItem[];
   benchData: BenchData | null;
 
   // User-selected run settings (for next /run)
+  favoriteModels: string[];
   selectedModel: string;
   selectedEffort: "low" | "high" | "max";
   maxOutputTokens: number;
@@ -66,6 +69,7 @@ export interface HudStore {
 
   // Actions
   setAppConfig: (cfg: AppConfig) => void;
+  setCatalogModels: (models: CatalogModelItem[]) => void;
   setProvidersStatus: (st: ProvidersStatus) => void;
   setRunsList: (runs: RunListItem[]) => void;
   setBenchData: (bench: BenchData) => void;
@@ -76,6 +80,7 @@ export interface HudStore {
   applyIncomingEvent: (ev: RunEnvelope) => void;
   resetRunState: () => void;
   setReplayMeta: (patch: Partial<Pick<HudStore, "replayPlaying" | "replayClockMs" | "replayDurationMs" | "replaySpeed" | "replayEffectiveRate" | "replaySlug" | "recordedAtUtc" | "activeRunId">>) => void;
+  setFavoriteModels: (ids: string[]) => void;
   setSelectedModel: (model: string) => void;
   setSelectedEffort: (effort: "low" | "high" | "max") => void;
   setMaxOutputTokens: (n: number) => void;
@@ -111,10 +116,12 @@ export const useHudStore = create<HudStore>((set) => ({
   lastEventPulse: null,
 
   appConfig: null,
+  catalogModels: [],
   providersStatus: null,
   runsList: [],
   benchData: null,
 
+  favoriteModels: [],
   selectedModel: "deepseek/deepseek-v4.1-flash-1214:floor",
   selectedEffort: "low",
   maxOutputTokens: 4096,
@@ -138,6 +145,7 @@ export const useHudStore = create<HudStore>((set) => ({
       maxOutputTokens: s.appConfig ? s.maxOutputTokens : cfg.defaults.max_output_tokens,
       budgetUsd: s.appConfig ? s.budgetUsd : cfg.defaults.budget_usd,
     })),
+  setCatalogModels: (catalogModels) => set({ catalogModels }),
   setProvidersStatus: (providersStatus) => set({ providersStatus }),
   setRunsList: (runsList) => set({ runsList }),
   setBenchData: (benchData) => set({ benchData }),
@@ -166,6 +174,7 @@ export const useHudStore = create<HudStore>((set) => ({
     }),
   resetRunState: () => set({ runState: initialState(), lastEventPulse: null }),
   setReplayMeta: (patch) => set((s) => ({ ...s, ...patch })),
+  setFavoriteModels: (favoriteModels) => set({ favoriteModels }),
   setSelectedModel: (selectedModel) => set({ selectedModel }),
   setSelectedEffort: (selectedEffort) => set({ selectedEffort }),
   setMaxOutputTokens: (maxOutputTokens) => set({ maxOutputTokens }),

@@ -1,0 +1,7 @@
+{
+  "buildCommand": "VITE_APP_MODE=static-replay npm --prefix frontend run build:static",
+  "outputDirectory": "frontend/dist-static",
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

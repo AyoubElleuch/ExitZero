@@ -1,0 +1,14 @@
+{
+  "name": "exitzero",
+  "private": true,
+  "version": "1.0.0",
+  "description": "ExitZero — 10-lane parallel LLM code swarm verified by real pytest execution",
+  "scripts": {
+    "start": "node scripts/start.mjs",
+    "dev": "node scripts/dev.mjs",
+    "stop": "node scripts/stop.mjs",
+    "build": "npm --prefix frontend run build",
+    "build:static": "node -e \"process.env.VITE_APP_MODE='static-replay'; require('child_process').execSync('npm --prefix frontend run build:static', {stdio:'inherit'})\"",
+    "test:frontend": "npm --prefix frontend run test"
+  }
+}

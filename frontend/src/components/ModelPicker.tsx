@@ -6,15 +6,14 @@ import type { CatalogModelItem } from "../transport/types";
 import { formatContext } from "../utils/format";
 import { ModelLogo } from "./ModelLogo";
 
-const PINNED_MODEL_ID = "deepseek/deepseek-v4.1-flash-1214:floor";
 export const FAV_STORAGE_KEY = "exitzero_favorite_models_v1";
 
-const PROVIDER_META: Record<string, { short: string; label: string; cls: string }> = {
-  openrouter: { short: "OR", label: "OpenRouter", cls: "prov-or" },
-  openai: { short: "OAI", label: "OpenAI", cls: "prov-oai" },
-  google: { short: "GEM", label: "Google", cls: "prov-gem" },
-  anthropic: { short: "ANT", label: "Anthropic", cls: "prov-ant" },
-  custom: { short: "PRIV", label: "Private", cls: "prov-priv" },
+const PROVIDER_META: Record<string, { label: string; logoId: string }> = {
+  openrouter: { label: "OpenRouter", logoId: "openrouter" },
+  openai: { label: "OpenAI", logoId: "openai" },
+  google: { label: "Google", logoId: "gemini" },
+  anthropic: { label: "Anthropic", logoId: "anthropic" },
+  custom: { label: "Private", logoId: "ollama" },
 };
 
 const DIRECT_OR_SLUG_RE = /^((openai|google|anthropic|custom)::[A-Za-z0-9._:/-]+|[A-Za-z0-9._-]+\/[A-Za-z0-9._:-]+)$/;
@@ -171,7 +170,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
     return order.filter((id) => present.has(id));
   }, [allItems, appConfig]);
 
-  const { pinnedItem, favItems, restItems, totalMatches } = useMemo(() => {
+  const { favItems, restItems, totalMatches } = useMemo(() => {
     const q = query.trim().toLowerCase();
     const scoped =
       providerFilter === "all"
@@ -186,12 +185,10 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
         )
       : scoped;
 
-    const pinned = matches.find((m) => m.id === PINNED_MODEL_ID) || null;
     const favs: CatalogModelItem[] = [];
     const rest: CatalogModelItem[] = [];
 
     for (const m of matches) {
-      if (m.id === PINNED_MODEL_ID) continue;
       if (favSet.has(m.id)) favs.push(m);
       else rest.push(m);
     }
@@ -203,7 +200,6 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
     });
 
     return {
-      pinnedItem: pinned,
       favItems: favs,
       restItems: rest,
       totalMatches: matches.length,
@@ -222,7 +218,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
     setOpen(false);
   };
 
-  const renderRow = (m: CatalogModelItem, isPinned = false) => {
+  const renderRow = (m: CatalogModelItem) => {
     const isSelected = m.id === value;
     const isFav = favSet.has(m.id);
     const inP = m.pricing?.input_per_m;
@@ -231,7 +227,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
       inP !== null && inP !== undefined && outP !== null && outP !== undefined
         ? `$${inP}/$${outP}`
         : "direct";
-    const pmeta = PROVIDER_META[m.provider] || { short: m.provider.slice(0, 4).toUpperCase(), label: m.provider, cls: "prov-priv" };
+    const pmeta = PROVIDER_META[m.provider] || { label: m.provider, logoId: "ollama" };
 
     return (
       <div
@@ -243,10 +239,9 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
           <div className="mp-row-top">
             <ModelLogo modelId={m.id} label={m.label} size={15} />
             <span className="mp-row-label">{m.label}</span>
-            <span className={`mp-prov-badge ${pmeta.cls}`} title={`Provider: ${pmeta.label}`}>
-              {pmeta.short}
+            <span className="mp-prov-logo" title={`Provider: ${pmeta.label}`}>
+              <ModelLogo modelId={pmeta.logoId} size={12} />
             </span>
-            {isPinned && <span className="mp-pin-badge">PINNED</span>}
           </div>
           <div className="mp-row-sub">
             <span className="mp-row-id">{m.id}</span>
@@ -363,20 +358,18 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
                 </div>
               )}
 
-              {pinnedItem && renderRow(pinnedItem, true)}
-
               {favItems.length > 0 && (
                 <>
                   <div className="mp-section-label">FAVORITES</div>
-                  {favItems.map((m) => renderRow(m, false))}
+                  {favItems.map((m) => renderRow(m))}
                 </>
               )}
 
-              {(pinnedItem || favItems.length > 0) && restItems.length > 0 && (
+              {favItems.length > 0 && restItems.length > 0 && (
                 <div className="mp-separator" />
               )}
 
-              {restItems.slice(0, 120).map((m) => renderRow(m, false))}
+              {restItems.slice(0, 120).map((m) => renderRow(m))}
 
               {restItems.length > 120 && (
                 <div className="mp-more-hint">

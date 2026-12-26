@@ -1221,6 +1221,19 @@
   background: var(--bg-panel-alt);
 }
 
+.mp-prov-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 3px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-hairline);
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
 .mp-row-sub {
   display: flex;
   align-items: center;

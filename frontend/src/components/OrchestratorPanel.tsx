@@ -2,18 +2,9 @@ import React, { useEffect, useRef } from "react";
 import { selectHudKpis } from "../state/selectors";
 import { useHudStore } from "../state/store";
 
-const PHASE_COLORS: Record<string, string> = {
-  generating: "#2E7CF6",
-  testing: "#60A5FA",
-  repairing: "#F5A623",
-  reviewing: "#26D07C",
-  done: "#26D07C",
-  failed: "#FF4D5E",
-  idle: "#1A202C",
-};
-
 export const OrchestratorPanel: React.FC = () => {
   const runState = useHudStore((s) => s.runState);
+  const theme = useHudStore((s) => s.theme);
   const openOverviewInspector = useHudStore((s) => s.openOverviewInspector);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -35,6 +26,13 @@ export const OrchestratorPanel: React.FC = () => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
+      const cs = getComputedStyle(document.documentElement);
+      const emptyColor = cs.getPropertyValue("--dot-empty").trim() || "#171C26";
+      const blueColor = cs.getPropertyValue("--blue").trim() || "#2E7CF6";
+      const greenColor = cs.getPropertyValue("--emerald").trim() || "#26D07C";
+      const amberColor = cs.getPropertyValue("--amber").trim() || "#F5A623";
+      const redColor = cs.getPropertyValue("--red").trim() || "#FF4D5E";
+
       const cols = 48;
       const rows = 10;
       const cellW = w / cols;
@@ -47,14 +45,17 @@ export const OrchestratorPanel: React.FC = () => {
         const segs = runState.lane_segments[lid] || [];
         for (let c = 0; c < cols; c++) {
           const bucketT = ((c + 0.5) / cols) * horizon;
-          let color = "#171C26";
+          let color = emptyColor;
           if (bucketT <= Math.max(runState.t_ms, runState.wall_time_ms ?? 0)) {
             for (const seg of segs) {
               const endT = seg.to_t_ms ?? horizon;
               if (bucketT >= seg.from_t_ms && bucketT <= endT) {
-                if (seg.status === "done") color = PHASE_COLORS.done;
-                else if (seg.status === "failed") color = PHASE_COLORS.failed;
-                else color = PHASE_COLORS[seg.phase] || PHASE_COLORS.idle;
+                if (seg.status === "done") color = greenColor;
+                else if (seg.status === "failed") color = redColor;
+                else if (seg.phase === "repairing") color = amberColor;
+                else if (seg.phase === "reviewing") color = greenColor;
+                else if (seg.phase === "generating" || seg.phase === "testing") color = blueColor;
+                else color = emptyColor;
                 break;
               }
             }
@@ -71,7 +72,7 @@ export const OrchestratorPanel: React.FC = () => {
     const ro = new ResizeObserver(renderDots);
     ro.observe(wrap);
     return () => ro.disconnect();
-  }, [runState.lane_segments, runState.t_ms, runState.wall_time_ms]);
+  }, [runState.lane_segments, runState.t_ms, runState.wall_time_ms, theme]);
 
   const orchLabel = runState.config?.llm_review
     ? runState.config.models.orchestrator?.split("/").pop() || "llm triage"

@@ -4,16 +4,16 @@ import type { AttemptState, LaneState } from "../state/types";
 
 const MiniHex: React.FC<{ status: "dim" | "inflight" | "passed" | "failed" }> = ({ status }) => {
   let fill = "transparent";
-  let stroke = "#2B3446";
+  let stroke = "var(--border-strong)";
   if (status === "inflight") {
-    fill = "rgba(46,124,246,0.28)";
-    stroke = "#2E7CF6";
+    fill = "var(--blue-soft)";
+    stroke = "var(--blue)";
   } else if (status === "passed") {
-    fill = "#26D07C";
-    stroke = "#26D07C";
+    fill = "var(--emerald)";
+    stroke = "var(--emerald)";
   } else if (status === "failed") {
-    fill = "#FF4D5E";
-    stroke = "#FF4D5E";
+    fill = "var(--red)";
+    stroke = "var(--red)";
   }
   return (
     <svg width="16" height="16" viewBox="0 0 20 20">

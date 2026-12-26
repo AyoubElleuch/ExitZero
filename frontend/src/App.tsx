@@ -294,6 +294,14 @@ export const App: React.FC = () => {
         }
         stopSubscriptions();
         store.setHudMode("live");
+        store.setReplayMeta({
+          replayPlaying: false,
+          replayClockMs: 0,
+          replayDurationMs: 0,
+          replaySlug: null,
+          recordedAtUtc: null,
+          activeRunId: null,
+        });
         store.resetRunState();
         return;
       }
@@ -555,6 +563,14 @@ export const App: React.FC = () => {
                 stopSubscriptions();
                 const s = useHudStore.getState();
                 s.setHudMode("live");
+                s.setReplayMeta({
+                  replayPlaying: false,
+                  replayClockMs: 0,
+                  replayDurationMs: 0,
+                  replaySlug: null,
+                  recordedAtUtc: null,
+                  activeRunId: null,
+                });
                 s.resetRunState();
               }
             : undefined

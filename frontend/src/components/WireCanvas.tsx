@@ -115,6 +115,7 @@ export const WireCanvas: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const lastPulseSeqRef = useRef<number>(0);
+  const lastRunKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -178,12 +179,24 @@ export const WireCanvas: React.FC = () => {
 
       const laneCount = lanes.length;
 
-      const isPausedDisconnected = hudMode === "live" && runState.status === "running" && !streamConnected;
+      // Clear leftover particles immediately when leaving a replay or switching runs
+      const runKey = runState.run_id ? `${hudMode}:${runState.run_id}` : null;
+      if (runKey !== lastRunKeyRef.current) {
+        lastRunKeyRef.current = runKey;
+        particlesRef.current = [];
+        lastPulseSeqRef.current = 0;
+      }
+
+      const isIdle = runState.run_id === null;
+      const isPausedDisconnected =
+        !isIdle && hudMode === "live" && runState.status === "running" && !streamConnected;
       const activeCallsByLane = new Set<number>();
-      for (const ac of Object.values(runState.active_calls)) {
-        if (ac.worker_id) {
-          const idx = parseInt(ac.worker_id.replace("exec-", ""), 10) - 1;
-          if (idx >= 0 && idx < laneCount) activeCallsByLane.add(idx);
+      if (!isIdle) {
+        for (const ac of Object.values(runState.active_calls)) {
+          if (ac.worker_id) {
+            const idx = parseInt(ac.worker_id.replace("exec-", ""), 10) - 1;
+            if (idx >= 0 && idx < laneCount) activeCallsByLane.add(idx);
+          }
         }
       }
 

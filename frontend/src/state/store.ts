@@ -12,6 +12,32 @@ import type { RunEnvelope, RunState } from "./types";
 
 export type HudMode = "live" | "replay" | "static-replay";
 export type MeterTab = "COST" | "CHECKS" | "WALL" | "TOKENS";
+export type ThemeId = "obsidian" | "alabaster" | "espresso" | "fog" | "phosphor";
+
+const THEME_STORAGE_KEY = "exitzero_theme_v1";
+
+function loadSavedTheme(): ThemeId {
+  try {
+    const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (raw === "obsidian" || raw === "alabaster" || raw === "espresso" || raw === "fog" || raw === "phosphor") {
+      document.documentElement.setAttribute("data-theme", raw);
+      return raw;
+    }
+  } catch {
+    // ignore
+  }
+  document.documentElement.setAttribute("data-theme", "obsidian");
+  return "obsidian";
+}
+
+function saveTheme(t: ThemeId): void {
+  document.documentElement.setAttribute("data-theme", t);
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, t);
+  } catch {
+    // ignore
+  }
+}
 
 export interface HudLayoutSizes {
   bottomH: number;
@@ -121,6 +147,7 @@ export interface HudStore {
   cacheTtl: "5m" | "1h";
 
   // UI state
+  theme: ThemeId;
   layout: HudLayoutSizes;
   hoveredTaskId: string | null;
   selectedInspector: SelectedInspector | null;
@@ -150,6 +177,7 @@ export interface HudStore {
   setMaxOutputTokens: (n: number) => void;
   setPromptSig: (v: boolean) => void;
   setPromptTrace: (v: boolean) => void;
+  setTheme: (theme: ThemeId) => void;
   setLayoutPatch: (patch: Partial<HudLayoutSizes>) => void;
   resetLayout: () => void;
   setHoveredTaskId: (taskId: string | null) => void;
@@ -197,6 +225,7 @@ export const useHudStore = create<HudStore>((set) => ({
   promptTrace: true,
   cacheTtl: "5m",
 
+  theme: loadSavedTheme(),
   layout: loadSavedLayout(),
   hoveredTaskId: null,
   selectedInspector: null,
@@ -249,6 +278,10 @@ export const useHudStore = create<HudStore>((set) => ({
   setMaxOutputTokens: (maxOutputTokens) => set({ maxOutputTokens }),
   setPromptSig: (promptSig) => set({ promptSig }),
   setPromptTrace: (promptTrace) => set({ promptTrace }),
+  setTheme: (theme) => {
+    saveTheme(theme);
+    set({ theme });
+  },
   setLayoutPatch: (patch) =>
     set((s) => {
       const next = { ...s.layout, ...patch };

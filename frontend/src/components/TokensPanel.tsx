@@ -33,11 +33,11 @@ export const TokensPanel: React.FC = () => {
         }}
       >
         {cells.map((call, idx) => {
-          let bg = "#161B24";
+          let bg = "var(--dot-empty)";
           if (call) {
-            if (!call.ok) bg = "#FF4D5E";
-            else if (call.purpose === "repair") bg = "#F5A623";
-            else bg = "#2E7CF6";
+            if (!call.ok) bg = "var(--red)";
+            else if (call.purpose === "repair") bg = "var(--amber)";
+            else bg = "var(--blue)";
           }
           const alpha = call ? Math.max(0.35, Math.min(1, call.output_tokens / 1800)) : 1;
           return (

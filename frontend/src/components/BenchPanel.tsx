@@ -1,0 +1,75 @@
+import React, { useRef } from "react";
+import { useHudStore } from "../state/store";
+import { formatDurationMs, formatUsd } from "../utils/format";
+
+export const BenchPanel: React.FC<{ onLoadReplay?: (runId: string) => void }> = ({ onLoadReplay }) => {
+  const bench = useHudStore((s) => s.benchData);
+  const cycleIdxRef = useRef<Record<string, number>>({});
+
+  const models = bench?.models || [];
+  const totalRuns = models.reduce((acc, m) => acc + m.n_runs, 0);
+
+  const handleModelClick = (model: string, runIds: string[]) => {
+    if (!runIds.length || !onLoadReplay) return;
+    const idx = cycleIdxRef.current[model] ?? 0;
+    onLoadReplay(runIds[idx % runIds.length]);
+    cycleIdxRef.current[model] = (idx + 1) % runIds.length;
+  };
+
+  return (
+    <section className="bottom-panel">
+      <div className="panel-header">
+        <span className="panel-title">bench</span>
+        <span className="panel-meta">
+          {models.length} MODELS · {totalRuns} HEATS
+        </span>
+      </div>
+
+      {models.length === 0 ? (
+        <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: "var(--text-dim)" }}>
+          No recorded heats yet — run /run or load a replay
+        </div>
+      ) : (
+        <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
+          {models.slice(0, 5).map((row) => {
+            const pct = Math.min(100, (row.median_checks_passed / 72) * 100);
+            return (
+              <div
+                key={row.model}
+                onClick={() => handleModelClick(row.model, row.run_ids)}
+                style={{ cursor: "pointer", padding: "3px 4px", borderRadius: 3, background: "var(--bg-inset)", border: "1px solid var(--border-hairline)" }}
+                title={`${row.model} · n=${row.n_runs} · mean ${formatUsd(row.mean_cost_usd)} · median ${formatDurationMs(
+                  row.median_wall_time_ms
+                )} · click to replay heat`}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, marginBottom: 3 }}>
+                  <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{row.short_label}</span>
+                  <span style={{ color: "var(--emerald)" }}>
+                    {row.median_checks_passed}/72 <span style={{ color: "var(--text-dim)" }}>(n={row.n_runs})</span>
+                  </span>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(18, 1fr)", gap: 2, marginBottom: 3 }}>
+                  {row.task_pass_matrix.map((cell) => (
+                    <div
+                      key={cell.task_id}
+                      title={`${cell.task_id}: ${Math.round(cell.pass_rate * 100)}%`}
+                      style={{
+                        height: 6,
+                        borderRadius: 1,
+                        background: cell.pass_rate > 0 ? "#26D07C" : "#FF4D5E",
+                        opacity: cell.pass_rate > 0 ? 0.35 + cell.pass_rate * 0.65 : 0.45,
+                      }}
+                    />
+                  ))}
+                </div>
+                <div className="bar-track" style={{ height: 4 }}>
+                  <div className="bar-fill" style={{ width: `${pct}%`, background: "var(--emerald)" }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+};

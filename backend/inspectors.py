@@ -1,0 +1,436 @@
+"""Shared inspector and bench summary builders (used by both live FastAPI and static export)."""
+
+from __future__ import annotations
+
+import difflib
+import json
+import statistics
+from pathlib import Path
+from typing import Any, Optional
+
+from backend.config import PROJECT_ROOT
+from backend.pack import load_pack
+from backend.prompts import SYSTEM_PROMPT_TEMPLATE
+from backend.recorder import read_events
+from backend.state import fold_events, r8
+
+HEAD_CAP = 6 * 1024
+TAIL_CAP = 18 * 1024
+
+
+def truncate_head_tail(text: str, head: int = HEAD_CAP, tail: int = TAIL_CAP) -> str:
+    """Cap long strings to head + tail with an explicit byte-count marker."""
+    raw = text.encode("utf-8")
+    if len(raw) <= head + tail:
+        return text
+    h_str = raw[:head].decode("utf-8", errors="ignore")
+    t_str = raw[-tail:].decode("utf-8", errors="ignore")
+    omitted = len(raw) - head - tail
+    return f"{h_str}\n... [truncated {omitted} bytes] ...\n{t_str}"
+
+
+def _unified_diff(prev_code: str, cur_code: str, attempt: int) -> str:
+    prev_label = "(empty)" if attempt == 1 else f"attempt_{attempt - 1}/solution.py"
+    cur_label = f"attempt_{attempt}/solution.py"
+    lines = list(
+        difflib.unified_diff(
+            prev_code.splitlines(keepends=True),
+            cur_code.splitlines(keepends=True),
+            fromfile=prev_label,
+            tofile=cur_label,
+        )
+    )
+    return "".join(lines)
+
+
+def _load_json_if_exists(path: Path) -> Optional[Any]:
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def _load_text_if_exists(path: Path) -> str:
+    if not path.exists():
+        return ""
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def build_task_inspector(run_dir: Path, task_id: str) -> dict[str, Any]:
+    """Assemble canonical TaskInspector JSON for a single task from disk artifacts + WAL."""
+    manifest = _load_json_if_exists(run_dir / "manifest.json") or {}
+    events = read_events(run_dir)
+    state = fold_events(events)
+
+    pack_id = manifest.get("pack_id") or (state.get("config") or {}).get("pack_id") or "core-72"
+    pack = load_pack(pack_id, tasks_dir=PROJECT_ROOT / "tasks")
+    if task_id not in pack.tasks:
+        raise KeyError(f"Unknown task_id: {task_id}")
+    spec = pack.tasks[task_id]
+
+    check_indices = [c["index"] for c in state["checks"] if c["task_id"] == task_id]
+    if not check_indices:
+        pos = pack.task_ids.index(task_id)
+        check_indices = [pos * 4 + j for j in range(4)]
+
+    # Index events by (attempt) for this task
+    llm_by_att: dict[int, dict[str, Any]] = {}
+    code_by_att: dict[int, dict[str, Any]] = {}
+    pytest_by_att: dict[int, dict[str, Any]] = {}
+    att_fin_by_att: dict[int, dict[str, Any]] = {}
+    for ev in events:
+        t = ev["type"]
+        d = ev["data"]
+        if d.get("task_id") != task_id:
+            continue
+        att = int(d.get("attempt") or 0)
+        if t == "llm_call_finished" and att > 0:
+            llm_by_att[att] = d
+        elif t == "code_generated" and att > 0:
+            code_by_att[att] = d
+        elif t == "pytest_finished" and d.get("suite") == "attempt" and att > 0:
+            pytest_by_att[att] = d
+        elif t == "attempt_finished" and att > 0:
+            att_fin_by_att[att] = d
+
+    task_state = state["tasks"].get(task_id) or {}
+    max_att = max(
+        [0, int(task_state.get("attempts_used") or 0), int(task_state.get("current_attempt") or 0)]
+        + list(llm_by_att.keys())
+        + list(code_by_att.keys())
+        + list(att_fin_by_att.keys())
+    )
+
+    attempts_out: list[dict[str, Any]] = []
+    prev_code = ""
+    best_attempt: Optional[int] = None
+    best_score = -1
+
+    for k in range(1, max_att + 1):
+        att_dir = run_dir / "artifacts" / "tasks" / task_id / f"attempt_{k}"
+        att_state = state["attempts"].get(f"{task_id}:{k}") or {}
+        llm_d = llm_by_att.get(k) or {}
+        code_d = code_by_att.get(k) or {}
+        py_d = pytest_by_att.get(k) or {}
+        fin_d = att_fin_by_att.get(k)
+
+        code_text = _load_text_if_exists(att_dir / "code.py")
+        prompt_text = _load_text_if_exists(att_dir / "prompt.txt")
+        pytest_text = truncate_head_tail(_load_text_if_exists(att_dir / "pytest_output.txt"))
+        checks_raw = _load_json_if_exists(att_dir / "checks.json") or []
+
+        checks_fmt = []
+        for item in checks_raw:
+            checks_fmt.append(
+                {
+                    "test_name": item.get("test_name"),
+                    "outcome": item.get("outcome") or item.get("status"),
+                    "reason": None if item.get("status") == "passed" else item.get("reason"),
+                    "duration_ms": int(item.get("duration_ms") or 0),
+                    "message": item.get("message"),
+                }
+            )
+
+        diff_str = _unified_diff(prev_code, code_text, k) if code_text else ""
+        if code_text:
+            prev_code = code_text
+
+        passed_c = int(fin_d["passed_count"]) if fin_d else sum(1 for c in checks_raw if c.get("status") == "passed")
+        failed_c = int(fin_d["failed_count"]) if fin_d else max(0, 4 - passed_c)
+        if passed_c >= best_score:
+            best_score = passed_c
+            best_attempt = k
+
+        cfg_eff = (manifest.get("config") or {}).get("effort", "low")
+        cfg_model = (manifest.get("models") or {}).get("executor", "")
+
+        attempts_out.append(
+            {
+                "attempt": k,
+                "worker_id": att_state.get("worker_id") or llm_d.get("worker_id") or code_d.get("worker_id"),
+                "model": llm_d.get("model") or cfg_model,
+                "effort": cfg_eff,
+                "status": "completed" if fin_d is not None else "in_progress",
+                "outcome": fin_d["outcome"] if fin_d else None,
+                "passed_count": passed_c,
+                "failed_count": failed_c,
+                "checks": checks_fmt,
+                "code": code_text,
+                "code_sha256": code_d.get("sha256"),
+                "diff_from_prev": diff_str,
+                "pytest_output": pytest_text,
+                "pytest_exit_code": py_d.get("exit_code"),
+                "timed_out": bool(py_d.get("timed_out", False)),
+                "pytest_duration_ms": py_d.get("duration_ms"),
+                "prompt": prompt_text,
+                "system_prompt": SYSTEM_PROMPT_TEMPLATE,
+                "tokens": llm_d.get("tokens") or {"input": 0, "output": 0, "cached_input": 0, "reasoning": 0},
+                "cost_usd": r8(llm_d.get("cost_usd") or 0.0),
+                "cost_source": llm_d.get("cost_source") or "unavailable",
+                "latency_ms": llm_d.get("latency_ms"),
+                "ttft_ms": llm_d.get("ttft_ms"),
+                "provider_request_id": llm_d.get("provider_request_id"),
+                "finish_reason": llm_d.get("finish_reason"),
+                "http_retries": int(llm_d.get("http_retries") or 0),
+                "param_fallbacks": list(llm_d.get("param_fallbacks") or []),
+                "ast_guard": {
+                    "passed": bool(code_d.get("ast_guard_passed", True)),
+                    "errors": list(code_d.get("ast_guard_errors") or []),
+                },
+                "extract_method": code_d.get("extract_method"),
+                "started_t_ms": att_state.get("started_t_ms"),
+                "ended_t_ms": att_state.get("ended_t_ms"),
+                "duration_ms": fin_d.get("duration_ms") if fin_d else att_state.get("duration_ms"),
+            }
+        )
+
+    rev_art = _load_json_if_exists(run_dir / "artifacts" / "review" / f"{task_id}.json")
+    review_out: Optional[dict[str, Any]] = None
+    if isinstance(rev_art, dict):
+        rev_out_txt = _load_text_if_exists(run_dir / "review_sandbox" / task_id / "output.txt")
+        review_out = {
+            "clean_room_ok": bool(rev_art.get("clean_room_ok")),
+            "clean_room_passed": int(rev_art.get("clean_room_passed") or 0),
+            "exit_code": rev_art.get("exit_code"),
+            "timed_out": bool(rev_art.get("timed_out", False)),
+            "duration_ms": int(rev_art.get("duration_ms") or 0),
+            "checks": [
+                {
+                    "test_name": r.get("test_name"),
+                    "outcome": r.get("outcome") or r.get("status"),
+                    "duration_ms": int(r.get("duration_ms") or 0),
+                }
+                for r in (rev_art.get("results") or [])
+            ],
+            "output": truncate_head_tail(rev_out_txt or str(rev_art.get("output_tail") or "")),
+        }
+
+    return {
+        "schema_version": 1,
+        "run_id": manifest.get("run_id") or state.get("run_id") or run_dir.name,
+        "task_id": task_id,
+        "tag": spec.tag,
+        "title": spec.title,
+        "signature": spec.signature,
+        "spec_prompt": spec.prompt,
+        "test_names": list(spec.test_names),
+        "check_indices": check_indices,
+        "attempts": attempts_out,
+        "best_attempt": best_attempt,
+        "review": review_out,
+        "totals": {
+            "cost_usd": r8(task_state.get("total_cost_usd") or 0.0),
+            "tokens_total": int(task_state.get("total_tokens") or 0),
+            "duration_ms": int(task_state.get("duration_ms") or 0),
+            "attempts_used": int(task_state.get("attempts_used") or len(attempts_out)),
+        },
+    }
+
+
+def build_overview_inspector(run_dir: Path) -> dict[str, Any]:
+    """Assemble canonical OverviewInspector JSON from disk manifest + WAL."""
+    manifest = _load_json_if_exists(run_dir / "manifest.json") or {}
+    events = read_events(run_dir)
+    state = fold_events(events)
+
+    budget_events: list[dict[str, Any]] = []
+    throttle_count = 0
+    total_throttled_ms = 0
+    by_scope: dict[str, int] = {}
+    call_starts: dict[str, int] = {}
+    llm_calls: list[dict[str, Any]] = []
+    workers_by_task: dict[str, list[str]] = {}
+    review_completed_data: Optional[dict[str, Any]] = None
+
+    for ev in events:
+        t = ev["type"]
+        d = ev["data"]
+        if t == "budget_exceeded":
+            budget_events.append({"t_ms": ev["t_ms"], **d})
+        elif t == "llm_throttled":
+            throttle_count += 1
+            total_throttled_ms += int(d.get("retry_after_ms") or 0)
+            sc = str(d.get("scope") or "unknown")
+            by_scope[sc] = by_scope.get(sc, 0) + 1
+        elif t == "llm_call_started":
+            call_starts[d["call_id"]] = int(ev["t_ms"])
+        elif t == "llm_call_finished":
+            cid = d["call_id"]
+            tok = d["tokens"]
+            llm_calls.append(
+                {
+                    "call_id": cid,
+                    "worker_id": d.get("worker_id"),
+                    "task_id": d.get("task_id"),
+                    "attempt": d.get("attempt"),
+                    "purpose": d.get("purpose"),
+                    "model": d.get("model"),
+                    "input_tokens": tok["input"],
+                    "output_tokens": tok["output"],
+                    "cached_input_tokens": tok["cached_input"],
+                    "cost_usd": r8(d["cost_usd"]),
+                    "cost_source": d["cost_source"],
+                    "latency_ms": d["latency_ms"],
+                    "ttft_ms": d.get("ttft_ms"),
+                    "provider_request_id": d.get("provider_request_id"),
+                    "started_t_ms": call_starts.get(cid, max(0, int(ev["t_ms"]) - int(d["latency_ms"]))),
+                    "ended_t_ms": int(ev["t_ms"]),
+                }
+            )
+        elif t == "task_assigned":
+            tid = d["task_id"]
+            wid = d["worker_id"]
+            workers_by_task.setdefault(tid, [])
+            if wid not in workers_by_task[tid]:
+                workers_by_task[tid].append(wid)
+        elif t == "review_completed":
+            review_completed_data = d
+
+    tasks_summary = []
+    for tid, tinfo in state["tasks"].items():
+        tasks_summary.append(
+            {
+                "task_id": tid,
+                "tag": tinfo["tag"],
+                "title": tinfo["title"],
+                "verified": bool(tinfo["verified"]),
+                "attempts_used": int(tinfo["attempts_used"]),
+                "best_attempt": int(tinfo["attempts_used"]) if tinfo["attempts_used"] > 0 else None,
+                "final_passed_count": int(tinfo["last_passed_count"]),
+                "cost_usd": r8(tinfo["total_cost_usd"]),
+                "duration_ms": tinfo["duration_ms"],
+                "worker_ids": workers_by_task.get(tid, []),
+            }
+        )
+
+    passed_c = sum(1 for c in state["checks"] if c["status"] == "passed")
+    failed_c = sum(1 for c in state["checks"] if c["status"] == "failed")
+    prov = manifest.get("provenance") or {}
+
+    return {
+        "schema_version": 1,
+        "run_id": manifest.get("run_id") or state.get("run_id") or run_dir.name,
+        "status": state["status"],
+        "stage": state["stage"],
+        "started_at": manifest.get("started_at"),
+        "ended_at": manifest.get("ended_at"),
+        "wall_time_ms": state["wall_time_ms"],
+        "sum_task_durations_ms": state["sum_task_durations_ms"],
+        "manifest": manifest,
+        "plan": state["plan"],
+        "review_summary": review_completed_data,
+        "budget_events": budget_events,
+        "throttle_summary": {
+            "throttle_count": throttle_count,
+            "total_throttled_ms": total_throttled_ms,
+            "by_scope": by_scope,
+        },
+        "tasks_summary": tasks_summary,
+        "checks_summary": {
+            "passed": passed_c,
+            "failed": failed_c,
+            "total": len(state["checks"]),
+        },
+        "cost": state["cost"],
+        "llm_calls": llm_calls,
+        "provenance": {
+            "events_sha256_raw_prefix": prov.get("events_sha256_raw_prefix"),
+            "exported_events_sha256": prov.get("exported_events_sha256"),
+            "event_count": len(events),
+            "scrubbed_for_public": bool(prov.get("scrubbed_for_public", False)),
+            "scrub_stats": None,
+        },
+    }
+
+
+def build_bench_summary(
+    run_dirs: list[Path],
+    pack_hash: Optional[str] = None,
+    generated_from: str = "local_recorded_runs",
+) -> dict[str, Any]:
+    """Aggregate completed multi-lane core-72 runs grouped by executor_model."""
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    resolved_pack_hash = pack_hash
+
+    for rdir in sorted(run_dirs, reverse=True):
+        manifest = _load_json_if_exists(rdir / "manifest.json")
+        if not isinstance(manifest, dict):
+            continue
+        if manifest.get("pack_id") != "core-72":
+            continue
+        if manifest.get("status") != "completed":
+            continue
+        cfg = manifest.get("config") or {}
+        if int(cfg.get("lane_count") or 10) == 1:
+            continue  # Exclude 1-lane baselines from multi-lane bench bars
+        if pack_hash and manifest.get("pack_hash") != pack_hash:
+            continue
+        if resolved_pack_hash is None:
+            resolved_pack_hash = manifest.get("pack_hash")
+
+        tot = manifest.get("totals") or {}
+        summary = _load_json_if_exists(rdir / "summary.json") or {}
+        model_id = (manifest.get("models") or {}).get("executor")
+        if not model_id:
+            continue
+        grouped.setdefault(model_id, []).append(
+            {
+                "run_id": manifest.get("run_id") or rdir.name,
+                "started_at": manifest.get("started_at") or "",
+                "checks_passed": int(tot.get("checks_passed") or 0),
+                "tasks_verified": int(tot.get("tasks_verified") or 0),
+                "task_count": int(tot.get("task_count") or 18),
+                "first_pass_tasks": int(tot.get("first_pass_tasks") or 0),
+                "cost_usd": float(tot.get("cost_usd") or 0.0),
+                "wall_time_ms": int(tot.get("wall_time_ms") or manifest.get("wall_time_ms") or 0),
+                "tasks": summary.get("tasks") or {},
+            }
+        )
+
+    pack = load_pack("core-72", tasks_dir=PROJECT_ROOT / "tasks")
+    models_out: list[dict[str, Any]] = []
+    for model_id, runs in grouped.items():
+        runs.sort(key=lambda r: r["started_at"], reverse=True)
+        n = len(runs)
+        med_checks = statistics.median(r["checks_passed"] for r in runs)
+        mean_checks = round(sum(r["checks_passed"] for r in runs) / n, 2)
+        med_tasks = statistics.median(r["tasks_verified"] for r in runs)
+        mean_cost = r8(sum(r["cost_usd"] for r in runs) / n)
+        med_wall = int(round(statistics.median(r["wall_time_ms"] for r in runs)))
+        mean_fp = round(
+            sum((r["first_pass_tasks"] / max(1, r["task_count"])) * 100.0 for r in runs) / n,
+            1,
+        )
+
+        matrix = []
+        for tid in pack.task_ids:
+            ok_count = sum(1 for r in runs if (r["tasks"].get(tid) or {}).get("verified") is True)
+            matrix.append({"task_id": tid, "pass_rate": round(ok_count / n, 3)})
+
+        short = model_id.split("/")[-1][:18]
+        models_out.append(
+            {
+                "model": model_id,
+                "short_label": short,
+                "n_runs": n,
+                "median_checks_passed": med_checks,
+                "mean_checks_passed": mean_checks,
+                "median_tasks_verified": med_tasks,
+                "mean_cost_usd": mean_cost,
+                "median_wall_time_ms": med_wall,
+                "mean_first_pass_pct": mean_fp,
+                "task_pass_matrix": matrix,
+                "run_ids": [r["run_id"] for r in runs],
+                "latest_run_id": runs[0]["run_id"],
+            }
+        )
+
+    models_out.sort(key=lambda m: (-m["median_checks_passed"], m["mean_cost_usd"]))
+    return {
+        "pack_id": "core-72",
+        "pack_hash": resolved_pack_hash or pack.pack_hash,
+        "generated_from": generated_from,
+        "models": models_out,
+    }

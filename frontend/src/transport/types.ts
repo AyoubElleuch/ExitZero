@@ -1,0 +1,283 @@
+import type { RunEnvelope } from "../state/types";
+
+export interface PricingEntry {
+  input_per_m: number | null;
+  output_per_m: number | null;
+  cache_read_per_m: number | null;
+  cache_write_per_m: number | null;
+  context_length: number | null;
+  source: string;
+}
+
+export interface ModelCatalogEntry {
+  label: string;
+  short_label: string;
+  provider: string;
+  context_length: number;
+  allowed_efforts: Array<"low" | "high" | "max">;
+  key_configured: boolean;
+  pricing: PricingEntry | null;
+}
+
+export interface PackTaskMeta {
+  task_id: string;
+  title: string;
+  tag: string;
+  difficulty: number;
+  test_names: string[];
+}
+
+export interface PackInfo {
+  pack_id: string;
+  version: string;
+  title: string;
+  pack_hash?: string;
+  task_count: number;
+  check_count: number;
+  tasks: PackTaskMeta[];
+}
+
+export interface AppConfig {
+  default_executor_model: string;
+  default_orchestrator_model: string;
+  models: Record<string, ModelCatalogEntry>;
+  pricing_source: string;
+  pricing_fetched_at: string | null;
+  packs: PackInfo[];
+  defaults: {
+    effort: "low" | "high" | "max";
+    max_output_tokens: number;
+    budget_usd: number;
+    concurrency_cap: number;
+    lane_count: number;
+  };
+}
+
+export interface SurfaceHealth {
+  id: string;
+  label: string;
+  status: "ok" | "degraded" | "no_key" | "gated" | "unavailable";
+  detail: string;
+  latency_ms: number | null;
+}
+
+export interface ProvidersStatus {
+  checked_at: string;
+  surfaces: SurfaceHealth[];
+}
+
+export interface RunListItem {
+  run_id: string;
+  slug?: string;
+  label?: string;
+  status: string;
+  pack_id: string;
+  pack_hash: string;
+  executor_model: string;
+  effort: "low" | "high" | "max";
+  max_output_tokens?: number;
+  started_at: string | null;
+  ended_at: string | null;
+  wall_time_ms: number | null;
+  checks_passed: number;
+  check_count: number;
+  tasks_verified: number;
+  task_count: number;
+  cost_usd: number;
+  retries_used: number;
+  retry_success_tasks: number;
+  lane_count: number;
+  is_active: boolean;
+}
+
+export interface BenchModelRow {
+  model: string;
+  short_label: string;
+  n_runs: number;
+  median_checks_passed: number;
+  mean_checks_passed: number;
+  median_tasks_verified: number;
+  mean_cost_usd: number;
+  median_wall_time_ms: number;
+  mean_first_pass_pct: number;
+  task_pass_matrix: Array<{ task_id: string; pass_rate: number }>;
+  run_ids: string[];
+  latest_run_id: string;
+}
+
+export interface BenchData {
+  pack_id: string;
+  pack_hash: string;
+  generated_from: string;
+  models: BenchModelRow[];
+}
+
+export interface TaskAttemptInspector {
+  attempt: number;
+  worker_id: string | null;
+  model: string;
+  effort: string;
+  status: "completed" | "in_progress";
+  outcome: string | null;
+  passed_count: number;
+  failed_count: number;
+  checks: Array<{
+    test_name: string;
+    outcome: string;
+    reason: string | null;
+    duration_ms: number;
+    message: string | null;
+  }>;
+  code: string;
+  code_sha256: string | null;
+  diff_from_prev: string;
+  pytest_output: string;
+  pytest_exit_code: number | null;
+  timed_out: boolean;
+  pytest_duration_ms: number | null;
+  prompt: string;
+  system_prompt: string;
+  tokens: { input: number; output: number; cached_input: number; reasoning: number };
+  cost_usd: number;
+  cost_source: string;
+  latency_ms: number | null;
+  ttft_ms: number | null;
+  provider_request_id: string | null;
+  finish_reason: string | null;
+  http_retries: number;
+  param_fallbacks: string[];
+  ast_guard: { passed: boolean; errors: string[] };
+  extract_method: string | null;
+  started_t_ms: number | null;
+  ended_t_ms: number | null;
+  duration_ms: number | null;
+}
+
+export interface TaskInspector {
+  schema_version: number;
+  run_id: string;
+  task_id: string;
+  tag: string;
+  title: string;
+  signature: string;
+  spec_prompt: string;
+  test_names: string[];
+  check_indices: number[];
+  attempts: TaskAttemptInspector[];
+  best_attempt: number | null;
+  review: {
+    clean_room_ok: boolean;
+    clean_room_passed: number;
+    exit_code: number | null;
+    timed_out: boolean;
+    duration_ms: number;
+    checks: Array<{ test_name: string; outcome: string; duration_ms: number }>;
+    output: string;
+  } | null;
+  totals: {
+    cost_usd: number;
+    tokens_total: number;
+    duration_ms: number;
+    attempts_used: number;
+  };
+}
+
+export interface OverviewInspector {
+  schema_version: number;
+  run_id: string;
+  status: string;
+  stage: string;
+  started_at: string | null;
+  ended_at: string | null;
+  wall_time_ms: number | null;
+  sum_task_durations_ms: number;
+  manifest: Record<string, unknown>;
+  plan: Record<string, unknown> | null;
+  review_summary: Record<string, unknown> | null;
+  budget_events: Array<Record<string, unknown>>;
+  throttle_summary: {
+    throttle_count: number;
+    total_throttled_ms: number;
+    by_scope: Record<string, number>;
+  };
+  tasks_summary: Array<{
+    task_id: string;
+    tag: string;
+    title: string;
+    verified: boolean;
+    attempts_used: number;
+    best_attempt: number | null;
+    final_passed_count: number;
+    cost_usd: number;
+    duration_ms: number | null;
+    worker_ids: string[];
+  }>;
+  checks_summary: { passed: number; failed: number; total: number };
+  cost: Record<string, unknown>;
+  llm_calls: Array<{
+    call_id: string;
+    worker_id: string | null;
+    task_id: string | null;
+    attempt: number;
+    purpose: string;
+    model: string;
+    input_tokens: number;
+    output_tokens: number;
+    cached_input_tokens: number;
+    cost_usd: number;
+    cost_source: string;
+    latency_ms: number;
+    ttft_ms: number | null;
+    provider_request_id: string | null;
+    started_t_ms: number;
+    ended_t_ms: number;
+  }>;
+  provenance: {
+    events_sha256_raw_prefix: string | null;
+    exported_events_sha256: string | null;
+    event_count: number;
+    scrubbed_for_public: boolean;
+    scrub_stats: Record<string, unknown> | null;
+  };
+}
+
+export interface StartRunPayload {
+  pack_id: string;
+  model: string;
+  effort: "low" | "high" | "max";
+  max_output_tokens: number;
+  budget_usd: number;
+  concurrency_cap: number;
+  llm_review: boolean;
+  orchestrator_model?: string | null;
+  cache_ttl: "5m" | "1h";
+  prompt_options: { spec: true; sig: boolean; trace: boolean };
+  baseline_run_id?: string | null;
+}
+
+export interface DataSource {
+  readonly mode: "live" | "static-replay";
+  getConfig(): Promise<AppConfig>;
+  getProvidersStatus(force?: boolean): Promise<ProvidersStatus>;
+  listRuns(): Promise<RunListItem[]>;
+  getBench(): Promise<BenchData>;
+  getRunEvents(runId: string, afterSeq?: number): Promise<{ events: RunEnvelope[]; last_seq: number; terminal: boolean }>;
+  getOverviewInspector(runId: string): Promise<OverviewInspector>;
+  getTaskInspector(runId: string, taskId: string): Promise<TaskInspector>;
+  getEventsDownloadUrl(runId: string): string;
+}
+
+export interface LiveStreamCallbacks {
+  onEvent: (ev: RunEnvelope) => void;
+  onConnected: () => void;
+  onDisconnected: () => void;
+  onTerminal: (status: string) => void;
+}
+
+export interface LiveDataSource extends DataSource {
+  readonly mode: "live";
+  getHealth(): Promise<{ ok: boolean; python_version: string; platform: string; active_run_id: string | null }>;
+  startRun(payload: StartRunPayload): Promise<{ run_id: string; ws_path: string }>;
+  cancelRun(runId: string): Promise<{ cancelled: boolean; run_id: string }>;
+  subscribeRun(runId: string, afterSeq: number, cb: LiveStreamCallbacks): () => void;
+}

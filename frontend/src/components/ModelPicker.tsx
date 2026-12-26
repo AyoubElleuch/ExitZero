@@ -4,6 +4,7 @@ import { IS_STATIC_REPLAY } from "../config";
 import { useHudStore } from "../state/store";
 import type { CatalogModelItem } from "../transport/types";
 import { formatContext } from "../utils/format";
+import { ModelLogo } from "./ModelLogo";
 
 const PINNED_MODEL_ID = "deepseek/deepseek-v4.1-flash-1214:floor";
 export const FAV_STORAGE_KEY = "exitzero_favorite_models_v1";
@@ -240,10 +241,11 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
       >
         <div className="mp-row-main">
           <div className="mp-row-top">
+            <ModelLogo modelId={m.id} label={m.label} size={15} />
+            <span className="mp-row-label">{m.label}</span>
             <span className={`mp-prov-badge ${pmeta.cls}`} title={`Provider: ${pmeta.label}`}>
               {pmeta.short}
             </span>
-            <span className="mp-row-label">{m.label}</span>
             {isPinned && <span className="mp-pin-badge">PINNED</span>}
           </div>
           <div className="mp-row-sub">
@@ -282,7 +284,10 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
         onClick={() => (open ? setOpen(false) : openMenu())}
         title={value}
       >
-        <span className="mp-trigger-text">{activeItem?.label || value}</span>
+        <span className="mp-trigger-left">
+          <ModelLogo modelId={value} label={activeItem?.label} size={15} />
+          <span className="mp-trigger-text">{activeItem?.label || value}</span>
+        </span>
         <span className="mp-trigger-caret">▾</span>
       </button>
 

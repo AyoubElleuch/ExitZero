@@ -1272,3 +1272,23 @@
   font-size: 10px;
   color: var(--text-dim);
 }
+
+.model-logo-svg,
+.model-logo-img {
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+  object-fit: contain;
+}
+
+:root[data-theme="alabaster"] .model-logo-img.mono {
+  filter: invert(0.88);
+}
+
+.mp-trigger-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}

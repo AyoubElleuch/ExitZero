@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { RunListItem } from "../transport/types";
+import { ModelLogo } from "./ModelLogo";
 
 interface RunPickerProps {
   runs: RunListItem[];
@@ -73,7 +74,10 @@ export const RunPicker: React.FC<RunPickerProps> = ({ runs, value, onSelect, onR
         title={triggerLabel}
         aria-label="Select recorded replay"
       >
-        <span className="mp-trigger-text">{triggerLabel}</span>
+        <span className="mp-trigger-left">
+          {activeRun && <ModelLogo modelId={activeRun.executor_model} label={activeRun.label} size={14} />}
+          <span className="mp-trigger-text">{triggerLabel}</span>
+        </span>
         <span className="mp-trigger-caret">{open ? "▴" : "▾"}</span>
       </button>
 
@@ -117,6 +121,7 @@ export const RunPicker: React.FC<RunPickerProps> = ({ runs, value, onSelect, onR
                   >
                     <div className="mp-row-main">
                       <div className="mp-row-top">
+                        <ModelLogo modelId={r.executor_model} label={r.label} size={14} />
                         <span className="mp-row-label">{formatRunName(r)}</span>
                         {tierTag && (
                           <span className={`mp-prov-badge ${r.pack_id === "extreme-72" ? "prov-ant" : "prov-or"}`}>

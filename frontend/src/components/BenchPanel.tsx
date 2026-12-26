@@ -2,6 +2,7 @@ import React, { useRef } from "react";
 import { useHudStore } from "../state/store";
 import { downloadBenchCsv, downloadBenchMarkdown } from "../utils/exportReport";
 import { formatDurationMs, formatUsd } from "../utils/format";
+import { ModelLogo } from "./ModelLogo";
 
 export const BenchPanel: React.FC<{
   onLoadReplay?: (runId: string) => void;
@@ -77,8 +78,11 @@ export const BenchPanel: React.FC<{
                 )} · click to replay heat`}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 9, marginBottom: 3, gap: 6 }}>
-                  <span style={{ color: "var(--text-primary)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {row.short_label}
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 5, minWidth: 0, color: "var(--text-primary)", fontWeight: 600 }}>
+                    <ModelLogo modelId={row.model} label={row.short_label} size={13} />
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {row.short_label}
+                    </span>
                   </span>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
                     <span style={{ color: "var(--emerald)" }}>

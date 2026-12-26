@@ -1,0 +1,43 @@
+name: Bug report
+description: Something is broken
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. npm start
+        2. Select model ...
+        3. Click RUN
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      placeholder: Windows 11 / macOS 15 / Ubuntu 24.04
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Python / Node / browser versions
+      placeholder: Python 3.10.11, Node 20.11, Edge 131
+  - type: input
+    id: model
+    attributes:
+      label: Model / provider (if relevant)
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Terminal output or the HUD run log. **Remove API keys, usernames, and paths before pasting.**
+      render: text

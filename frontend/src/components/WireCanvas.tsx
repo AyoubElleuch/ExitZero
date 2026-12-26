@@ -10,6 +10,22 @@ interface Particle {
   size: number;
 }
 
+interface LaneAnchor {
+  leftX: number;
+  rightX: number;
+  centerY: number;
+}
+
+interface WireGeometry {
+  w: number;
+  h: number;
+  leftSrcX: number;
+  leftSrcY: number;
+  rightDstX: number;
+  rightDstY: number;
+  lanes: LaneAnchor[];
+}
+
 function cubicPoint(
   t: number,
   x0: number,
@@ -32,6 +48,69 @@ function cubicPoint(
   ];
 }
 
+function measureGeometry(canvas: HTMLCanvasElement): WireGeometry {
+  const w = Math.max(1, canvas.clientWidth);
+  const h = Math.max(1, canvas.clientHeight);
+  const cRect = canvas.getBoundingClientRect();
+  const scaleX = cRect.width > 0 ? cRect.width / w : 1;
+  const scaleY = cRect.height > 0 ? cRect.height / h : 1;
+
+  const toLocalX = (clientX: number) => (clientX - cRect.left) / scaleX;
+  const toLocalY = (clientY: number) => (clientY - cRect.top) / scaleY;
+
+  const parent = canvas.parentElement;
+  const mainEl = parent?.parentElement;
+
+  // Anchor left source to the vertical center of the Timeline (Orchestrator) panel
+  let leftSrcY = h * 0.16;
+  const leftPanel = mainEl?.querySelector(".hud-col-left > .panel:first-child");
+  if (leftPanel) {
+    const r = leftPanel.getBoundingClientRect();
+    leftSrcY = toLocalY(r.top + r.height * 0.5);
+  }
+
+  // Anchor right destination to the vertical center of the Checks (Assemble) panel
+  let rightDstY = h * 0.25;
+  const rightPanel = mainEl?.querySelector(".hud-col-right > .panel:first-child");
+  if (rightPanel) {
+    const r = rightPanel.getBoundingClientRect();
+    rightDstY = toLocalY(r.top + r.height * 0.5);
+  }
+
+  // Anchor each wire directly to the exact left/right edge midpoints of each .lane-row DOM element
+  const laneEls = parent ? Array.from(parent.querySelectorAll<HTMLElement>(".lane-row")) : [];
+  const lanes: LaneAnchor[] = [];
+  if (laneEls.length > 0) {
+    for (const el of laneEls) {
+      const r = el.getBoundingClientRect();
+      lanes.push({
+        leftX: toLocalX(r.left),
+        rightX: toLocalX(r.right),
+        centerY: toLocalY(r.top + r.height * 0.5),
+      });
+    }
+  } else {
+    // Fallback if DOM hasn't painted lanes yet
+    const stackH = 10 * 44 + 9 * 6;
+    const topY = (h - stackH) / 2;
+    const stackLeft = (w - 452) / 2;
+    const stackRight = stackLeft + 452;
+    for (let i = 0; i < 10; i++) {
+      lanes.push({ leftX: stackLeft, rightX: stackRight, centerY: topY + i * 50 + 22 });
+    }
+  }
+
+  return {
+    w,
+    h,
+    leftSrcX: 0,
+    leftSrcY,
+    rightDstX: w,
+    rightDstY,
+    lanes,
+  };
+}
+
 export const WireCanvas: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
@@ -43,6 +122,18 @@ export const WireCanvas: React.FC = () => {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
+    let geom: WireGeometry = measureGeometry(canvas);
+    let dirty = true;
+
+    const markDirty = () => {
+      dirty = true;
+    };
+
+    const ro = new ResizeObserver(markDirty);
+    ro.observe(canvas);
+    if (canvas.parentElement) ro.observe(canvas.parentElement);
+    window.addEventListener("resize", markDirty);
+
     let rafId = 0;
     let lastTs = performance.now();
 
@@ -50,38 +141,34 @@ export const WireCanvas: React.FC = () => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
+      if (dirty || geom.lanes.length === 0) {
+        geom = measureGeometry(canvas);
+        dirty = false;
+      }
+
       const store = useHudStore.getState();
       const { runState, lowFx, hudMode, streamConnected, lastEventPulse } = store;
 
-      const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, lowFx ? 1.5 : 2);
-      const w = Math.max(1, Math.round(rect.width));
-      const h = Math.max(1, Math.round(rect.height));
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
+      const { w, h, leftSrcX, leftSrcY, rightDstX, rightDstY, lanes } = geom;
+      const targetW = Math.round(w * dpr);
+      const targetH = Math.round(h * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
       }
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      const laneCount = 10;
-      const stackH = laneCount * 44 + (laneCount - 1) * 6;
-      const topY = (h - stackH) / 2;
-      const stackLeft = (w - 452) / 2;
-      const stackRight = stackLeft + 452;
-
-      const leftSrcX = 0;
-      const leftSrcY = h * 0.24;
-      const rightDstX = w;
-      const rightDstY = h * 0.35;
+      const laneCount = lanes.length;
 
       const isPausedDisconnected = hudMode === "live" && runState.status === "running" && !streamConnected;
       const activeCallsByLane = new Set<number>();
       for (const ac of Object.values(runState.active_calls)) {
         if (ac.worker_id) {
           const idx = parseInt(ac.worker_id.replace("exec-", ""), 10) - 1;
-          if (idx >= 0 && idx < 10) activeCallsByLane.add(idx);
+          if (idx >= 0 && idx < laneCount) activeCallsByLane.add(idx);
         }
       }
 
@@ -94,7 +181,7 @@ export const WireCanvas: React.FC = () => {
         const wIdx = lastEventPulse.workerId
           ? parseInt(lastEventPulse.workerId.replace("exec-", ""), 10) - 1
           : -1;
-        if (wIdx >= 0 && wIdx < 10 && particles.length < maxParticles) {
+        if (wIdx >= 0 && wIdx < laneCount && particles.length < maxParticles) {
           if (lastEventPulse.type === "task_assigned") {
             particles.push({ side: "left", laneIdx: wIdx, t: 0, speed: 0.95, color: "#2E7CF6", size: 3.2 });
           } else if (lastEventPulse.type === "retry_scheduled") {
@@ -107,9 +194,13 @@ export const WireCanvas: React.FC = () => {
         }
       }
 
-      // Draw 10 left wires (orchestrator -> lanes) and 10 right wires (lanes -> assemble)
+      // Draw left wires (timeline -> lanes) and right wires (lanes -> checks)
       for (let i = 0; i < laneCount; i++) {
-        const ly = topY + i * 50 + 22;
+        const anchor = lanes[i];
+        const ly = anchor.centerY;
+        const stackLeft = anchor.leftX;
+        const stackRight = anchor.rightX;
+
         const lane = runState.lanes[i];
         const isRunning = lane?.status === "running" && !isPausedDisconnected;
         const isRepair = lane?.phase === "repairing" && !isPausedDisconnected;
@@ -120,7 +211,6 @@ export const WireCanvas: React.FC = () => {
         const lCx1 = leftSrcX + (stackLeft - leftSrcX) * 0.55;
         const lCx2 = stackLeft - (stackLeft - leftSrcX) * 0.35;
 
-        // Left wire base + glow layers (no shadowBlur!)
         const leftColor = isRepair
           ? "rgba(245, 166, 35,"
           : hasCall || isRunning
@@ -157,7 +247,7 @@ export const WireCanvas: React.FC = () => {
           });
         }
 
-        // Right wire (lane -> assemble)
+        // Right wire (lane -> checks)
         const rCx1 = stackRight + (rightDstX - stackRight) * 0.38;
         const rCx2 = rightDstX - (rightDstX - stackRight) * 0.52;
         const rightColor = isTesting
@@ -205,9 +295,13 @@ export const WireCanvas: React.FC = () => {
           p.t += p.speed * dt;
         }
         if (p.t > 1) continue;
+        const anchor = lanes[p.laneIdx];
+        if (!anchor) continue;
         nextParticles.push(p);
 
-        const ly = topY + p.laneIdx * 50 + 22;
+        const ly = anchor.centerY;
+        const stackLeft = anchor.leftX;
+        const stackRight = anchor.rightX;
         let px: number;
         let py: number;
         if (p.side === "left") {
@@ -237,7 +331,11 @@ export const WireCanvas: React.FC = () => {
     };
 
     rafId = window.requestAnimationFrame(draw);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+      window.removeEventListener("resize", markDirty);
+    };
   }, []);
 
   return <canvas ref={canvasRef} className="wire-canvas-layer" />;

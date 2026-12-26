@@ -26,8 +26,6 @@ export const PricePanel: React.FC = () => {
     inP && cacheP !== null && inP > 0 ? Math.round((1 - cacheP / inP) * 100) : null;
 
   const tok = runState.cost.tokens;
-  const totalTok = Math.max(1, tok.total);
-  const uncachedIn = Math.max(0, tok.input - tok.cached_input);
   const cacheHitPct = tok.input > 0 ? Math.round((tok.cached_input / tok.input) * 100) : 0;
 
   return (
@@ -63,20 +61,12 @@ export const PricePanel: React.FC = () => {
         </span>
       </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "var(--text-dim)", marginBottom: 6 }}>
-        <span>cache ttl: auto (provider-managed)</span>
-        <span>{discountPct !== null ? `-${discountPct}% cached` : pricing?.source || "snapshot"}</span>
-      </div>
-
-      <div className="bar-track" style={{ height: 8, marginBottom: 4 }}>
-        <div style={{ width: `${(uncachedIn / totalTok) * 100}%`, background: "var(--blue)" }} />
-        <div style={{ width: `${(tok.cached_input / totalTok) * 100}%`, background: "var(--emerald)" }} />
-        <div style={{ width: `${(tok.output / totalTok) * 100}%`, background: "#CBD5E1" }} />
-      </div>
-
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "var(--text-dim)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "var(--text-dim)", marginTop: "auto", paddingTop: 4 }}>
         <span>{formatTokens(tok.total)} tokens used</span>
-        <span>{cacheHitPct}% cache hit</span>
+        <span>
+          {cacheHitPct}% cache hit
+          {discountPct !== null ? ` (-${discountPct}%)` : ""}
+        </span>
       </div>
     </section>
   );

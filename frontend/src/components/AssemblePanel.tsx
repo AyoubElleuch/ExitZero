@@ -11,14 +11,13 @@ export const AssemblePanel: React.FC<{ onLoadReplay?: (runId: string) => void }>
 
   const kpis = selectHudKpis(runState);
   const cmp = selectBaselineComparison(runState, runsList, replayClockMs);
-  const maxMs = Math.max(cmp.baselineMs, cmp.parallelMs, 1);
 
   return (
     <section className="panel">
       <div className="panel-header">
-        <span className="panel-title">assemble</span>
+        <span className="panel-title">checks</span>
         <span className="panel-meta">
-          {kpis.checksPassed}/{kpis.checkTotal} PYTEST CHECKS
+          {kpis.checksPassed}/{kpis.checkTotal} PYTEST
         </span>
       </div>
 
@@ -29,54 +28,39 @@ export const AssemblePanel: React.FC<{ onLoadReplay?: (runId: string) => void }>
           <div className="kpi-val" style={{ color: kpis.checksPassed > 0 ? "var(--emerald)" : "var(--text-primary)" }}>
             {kpis.checksPassed}
           </div>
-          <div className="kpi-lbl">/{kpis.checkTotal} VERIFIED</div>
+          <div className="kpi-lbl">/{kpis.checkTotal} PASSED</div>
         </div>
         <div className="kpi-box">
           <div className="kpi-val">{kpis.tasksVerified}</div>
-          <div className="kpi-lbl">/{kpis.taskTotal} SPECS OK</div>
+          <div className="kpi-lbl">/{kpis.taskTotal} TASKS OK</div>
         </div>
         <div className="kpi-box">
           <div className="kpi-val" style={{ color: kpis.activeLanes > 0 ? "var(--blue)" : "var(--text-secondary)" }}>
             {kpis.activeLanes}
           </div>
-          <div className="kpi-lbl">/{kpis.laneTotal} RUNNING</div>
+          <div className="kpi-lbl">/{kpis.laneTotal} ACTIVE</div>
         </div>
       </div>
 
-      <div style={{ marginTop: 8 }}>
-        <div
-          className="bar-row"
-          style={{ gridTemplateColumns: "1fr 78px 46px", cursor: cmp.baselineRunId ? "pointer" : "default" }}
-          onClick={() => cmp.baselineRunId && onLoadReplay?.(cmp.baselineRunId)}
-          title={cmp.baselineRunId ? `Click to replay 1-lane baseline ${cmp.baselineRunId}` : cmp.labelA}
-        >
-          <span style={{ color: "var(--text-dim)", fontSize: 9, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {cmp.labelA}
-          </span>
-          <div className="bar-track">
-            <div className="bar-fill" style={{ width: `${Math.min(100, (cmp.baselineMs / maxMs) * 100)}%`, background: "#505B6D" }} />
-          </div>
-          <span style={{ textAlign: "right", fontSize: 9, color: "var(--text-secondary)" }}>
-            {formatDurationMs(cmp.baselineMs)}
-          </span>
-        </div>
-
-        <div className="bar-row" style={{ gridTemplateColumns: "1fr 78px 46px", marginBottom: 4 }}>
-          <span style={{ color: "var(--blue)", fontSize: 9 }}>
-            10-lane parallel {cmp.speedup ? `(${cmp.speedup.toFixed(2)}×)` : ""}
-          </span>
-          <div className="bar-track">
-            <div className="bar-fill" style={{ width: `${Math.min(100, (cmp.parallelMs / maxMs) * 100)}%`, background: "var(--blue)" }} />
-          </div>
-          <span style={{ textAlign: "right", fontSize: 9, color: "var(--text-primary)" }}>
-            {formatDurationMs(cmp.parallelMs)}
-          </span>
-        </div>
-
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "var(--text-dim)" }}>
-          <span>FIRST-PASS {kpis.firstPassPct}%</span>
-          <span>CACHE HIT {kpis.cacheHitPct}%</span>
-        </div>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          fontSize: 9,
+          color: "var(--text-dim)",
+          marginTop: "auto",
+          paddingTop: 8,
+          cursor: cmp.baselineRunId ? "pointer" : "default",
+        }}
+        onClick={() => cmp.baselineRunId && onLoadReplay?.(cmp.baselineRunId)}
+        title={cmp.baselineRunId ? `Click to replay 1-lane baseline ${cmp.baselineRunId}` : cmp.labelA}
+      >
+        <span>
+          <strong style={{ color: "var(--blue)" }}>{formatDurationMs(cmp.parallelMs)}</strong> wall
+          {cmp.speedup ? ` · ${cmp.speedup.toFixed(1)}× vs 1-lane (${formatDurationMs(cmp.baselineMs)})` : ""}
+        </span>
+        <span>{kpis.firstPassPct}% first-pass</span>
       </div>
     </section>
   );

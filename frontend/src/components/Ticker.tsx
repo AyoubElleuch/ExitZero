@@ -7,29 +7,32 @@ export const Ticker: React.FC = () => {
 
   if (ticker.length === 0) {
     return (
-      <div className="ticker-wrap">
-        <span style={{ color: "var(--text-dim)" }}>awaiting first verified check…</span>
+      <div className="ticker-wrap" style={{ justifyContent: "space-between" }}>
+        <span style={{ color: "var(--text-dim)" }}>Ready — click RUN or type /run to start</span>
+        <span style={{ color: "var(--text-dim)", fontSize: 9 }}>Click any lane or hex to inspect code</span>
       </div>
     );
   }
 
-  const doubled = [...ticker, ...ticker];
+  const latest = ticker[ticker.length - 1];
   return (
-    <div className="ticker-wrap">
-      <div className="ticker-track">
-        {doubled.map((item, idx) => (
-          <span
-            key={`${item.seq}-${idx}`}
-            onClick={() => openTaskInspector(item.task_id)}
-            style={{
-              cursor: "pointer",
-              color: item.ok ? "var(--emerald)" : "var(--red)",
-            }}
-          >
-            {item.text}
-          </span>
-        ))}
-      </div>
+    <div className="ticker-wrap" style={{ justifyContent: "space-between", gap: 12 }}>
+      <span
+        onClick={() => openTaskInspector(latest.task_id)}
+        style={{
+          cursor: "pointer",
+          color: latest.ok ? "var(--emerald)" : "var(--red)",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+        title="Click to inspect latest verified task"
+      >
+        Latest: {latest.text}
+      </span>
+      <span style={{ color: "var(--text-dim)", fontSize: 9, flexShrink: 0 }}>
+        Click any lane or hex to inspect code
+      </span>
     </div>
   );
 };

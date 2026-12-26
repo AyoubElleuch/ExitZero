@@ -1,7 +1,6 @@
 import React from "react";
 import { useHudStore } from "../state/store";
 import { downloadMarkdownReport } from "../utils/exportReport";
-import { formatContext } from "../utils/format";
 
 const STAGES = ["live", "spawn", "run", "review", "done"] as const;
 
@@ -9,11 +8,7 @@ export const Header: React.FC = () => {
   const hudMode = useHudStore((s) => s.hudMode);
   const streamConnected = useHudStore((s) => s.streamConnected);
   const backendHealthy = useHudStore((s) => s.backendHealthy);
-  const pythonVersion = useHudStore((s) => s.pythonVersion);
   const runState = useHudStore((s) => s.runState);
-  const appConfig = useHudStore((s) => s.appConfig);
-  const catalogModels = useHudStore((s) => s.catalogModels);
-  const selectedModel = useHudStore((s) => s.selectedModel);
   const recordedAtUtc = useHudStore((s) => s.recordedAtUtc);
   const replayEffectiveRate = useHudStore((s) => s.replayEffectiveRate);
   const replaySpeed = useHudStore((s) => s.replaySpeed);
@@ -21,12 +16,6 @@ export const Header: React.FC = () => {
   const closeInspector = useHudStore((s) => s.closeInspector);
   const toggleLowFx = useHudStore((s) => s.toggleLowFx);
   const setRunLocallyOpen = useHudStore((s) => s.setRunLocallyOpen);
-
-  const activeModelId = runState.config?.models.executor || selectedModel;
-  const ctxVal =
-    catalogModels.find((m) => m.id === activeModelId)?.context_length ??
-    appConfig?.models[activeModelId]?.context_length;
-  const ctxLabel = formatContext(ctxVal);
 
   // Honest ModeBadge computation
   let badgeClass = "ready";
@@ -78,31 +67,19 @@ export const Header: React.FC = () => {
             />
             <polygon points="12,7 16,9.5 16,14.5 12,17 8,14.5 8,9.5" fill="#26D07C" />
           </svg>
-          <span className="brand-logo-text">EZ | ExitZero</span>
-        </div>
-
-        <div className="brand-title-block">
-          <div className="brand-title">ExitZero dispatch</div>
-          <div className="brand-subtitle">ONE ORCHESTRATOR · TEN LANES · PROVEN BY PYTEST</div>
+          <span className="brand-logo-text">ExitZero</span>
         </div>
 
         <div className={`mode-badge ${badgeClass}`} title={badgeSub}>
           <span className={`mode-dot ${pulsing ? "pulse" : ""}`} />
           <span>{badgeLabel}</span>
-          <span style={{ fontWeight: 400, opacity: 0.78, fontSize: 9, letterSpacing: "0.04em" }}>
+          <span style={{ fontWeight: 400, opacity: 0.72, fontSize: 9, letterSpacing: "0.03em" }}>
             {badgeSub}
           </span>
         </div>
       </div>
 
       <div className="header-right">
-        <div className="header-chip" title={`Active executor: ${activeModelId}`}>
-          CTX <strong>{ctxLabel}</strong>
-        </div>
-        <div className="header-chip" title="Green = JUnit passed · clean-room re-verified">
-          VERIFY <strong>pytest</strong> · py {pythonVersion}
-        </div>
-
         <div className="stage-pill" aria-label="Run stage">
           {STAGES.map((st, idx) => {
             let cls = "stage-step";
@@ -133,7 +110,7 @@ export const Header: React.FC = () => {
           </button>
         )}
 
-        <button className={`pill-btn ${lowFx ? "active" : ""}`} onClick={toggleLowFx} title="Reduce wire particles for recording">
+        <button className={`pill-btn ${lowFx ? "active" : ""}`} onClick={toggleLowFx} title="Reduce wire animations">
           {lowFx ? "LOW FX" : "FX"}
         </button>
 

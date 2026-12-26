@@ -102,9 +102,11 @@ const LaneRow = React.memo<LaneRowProps>(
 
         <div className={`lane-status ${lane.status}`}>
           <div>{lane.status === "running" ? "● running" : lane.status}</div>
-          <span className={`lane-subcaption ${isRepair ? "amber" : ""}`}>
-            {lane.subcaption || lane.phase}
-          </span>
+          {lane.status !== "done" && lane.status !== "queued" && (
+            <span className={`lane-subcaption ${isRepair ? "amber" : ""}`}>
+              {lane.subcaption || lane.phase}
+            </span>
+          )}
         </div>
       </div>
     );

@@ -31,7 +31,7 @@ export const SurfacesPanel: React.FC<{ onRefresh?: () => Promise<void> }> = ({ o
       <div className="panel-header">
         <span className="panel-title">surfaces</span>
         {hudMode === "live" && onRefresh ? (
-          <button className="pill-btn" style={{ padding: "1px 6px", fontSize: 9 }} onClick={handleRefresh} disabled={checking}>
+          <button type="button" className="pill-btn sm" onClick={handleRefresh} disabled={checking}>
             {checking ? "checking…" : "re-probe"}
           </button>
         ) : (
@@ -40,18 +40,25 @@ export const SurfacesPanel: React.FC<{ onRefresh?: () => Promise<void> }> = ({ o
       </div>
 
       <div style={{ flex: 1, overflowY: "auto" }}>
-        {surfaces.map((sf) => (
-          <div key={sf.id} className="surface-row" title={sf.detail}>
-            <span style={{ display: "inline-flex", alignItems: "center", color: "var(--text-primary)" }}>
-              <span className={`status-dot ${sf.status}`} />
-              {sf.label}
-            </span>
-            <span style={{ color: "var(--text-dim)", fontSize: 9, maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {sf.latency_ms !== null && sf.latency_ms > 0 ? `${sf.latency_ms}ms · ` : ""}
-              {sf.detail}
-            </span>
-          </div>
-        ))}
+        {surfaces.map((sf) => {
+          const shortDetail =
+            sf.latency_ms !== null && sf.latency_ms > 0
+              ? `${sf.latency_ms}ms`
+              : sf.status === "ok"
+                ? sf.detail.split("·")[0].split("(")[0].trim()
+                : sf.status;
+          return (
+            <div key={sf.id} className="surface-row" title={sf.detail}>
+              <span style={{ display: "inline-flex", alignItems: "center", color: "var(--text-primary)" }}>
+                <span className={`status-dot ${sf.status}`} />
+                {sf.label}
+              </span>
+              <span style={{ color: "var(--text-dim)", fontSize: 9, maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {shortDetail}
+              </span>
+            </div>
+          );
+        })}
       </div>
     </section>
   );

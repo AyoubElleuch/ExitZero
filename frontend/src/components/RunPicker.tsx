@@ -1,0 +1,140 @@
+import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import type { RunListItem } from "../transport/types";
+
+interface RunPickerProps {
+  runs: RunListItem[];
+  value: string;
+  onSelect: (runIdOrSlug: string) => void;
+}
+
+export const RunPicker: React.FC<RunPickerProps> = ({ runs, value, onSelect }) => {
+  const [open, setOpen] = useState(false);
+  const [popoverPos, setPopoverPos] = useState<{ bottom: number; left: number; width: number }>({
+    bottom: 60,
+    left: 12,
+    width: 280,
+  });
+
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  const activeRun = runs.find((r) => (r.slug || r.run_id) === value);
+  const triggerLabel = activeRun
+    ? activeRun.label || `${activeRun.run_id} (${activeRun.checks_passed}/72)`
+    : value || "Select replay";
+
+  const openMenu = () => {
+    if (triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      const width = Math.max(290, rect.width + 80);
+      const left = Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12));
+      const bottom = window.innerHeight - rect.top + 8;
+      setPopoverPos({ bottom, left, width });
+    }
+    setOpen(true);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        popoverRef.current &&
+        !popoverRef.current.contains(target) &&
+        triggerRef.current &&
+        !triggerRef.current.contains(target)
+      ) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`mp-trigger rp-trigger ${open ? "open" : ""}`}
+        onClick={() => (open ? setOpen(false) : openMenu())}
+        title={triggerLabel}
+        aria-label="Select recorded replay"
+      >
+        <span className="mp-trigger-text">{triggerLabel}</span>
+        <span className="mp-trigger-caret">{open ? "▴" : "▾"}</span>
+      </button>
+
+      {open &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            className="mp-popover rp-popover"
+            style={{
+              bottom: popoverPos.bottom,
+              left: popoverPos.left,
+              width: popoverPos.width,
+            }}
+          >
+            <div className="rp-header">
+              <span>RECORDED RUNS</span>
+              <span className="mp-count">{runs.length}</span>
+            </div>
+
+            <div className="mp-list">
+              {runs.map((r) => {
+                const key = r.slug || r.run_id;
+                const isSelected = key === value;
+                const perfect = r.checks_passed >= 72;
+                const shortModel = r.executor_model
+                  ? r.executor_model.split("/").pop() || r.executor_model
+                  : r.label || r.run_id;
+
+                return (
+                  <div
+                    key={key}
+                    className={`mp-row ${isSelected ? "selected" : ""}`}
+                    onClick={() => {
+                      onSelect(key);
+                      setOpen(false);
+                    }}
+                  >
+                    <div className="mp-row-main">
+                      <div className="mp-row-top">
+                        <span className="mp-row-label">{r.label || shortModel}</span>
+                      </div>
+                      <div className="mp-row-sub">
+                        <span className="mp-row-id">{r.run_id}</span>
+                        <span className="mp-row-meta">
+                          {r.wall_time_ms ? `${(r.wall_time_ms / 1000).toFixed(1)}s` : ""}
+                          {r.cost_usd !== undefined ? ` · $${r.cost_usd.toFixed(4)}` : ""}
+                        </span>
+                      </div>
+                    </div>
+                    <span
+                      className={`rp-score ${perfect ? "perfect" : ""}`}
+                    >
+                      {r.checks_passed}/72
+                    </span>
+                  </div>
+                );
+              })}
+
+              {runs.length === 0 && (
+                <div className="mp-empty">No recorded runs yet</div>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+};

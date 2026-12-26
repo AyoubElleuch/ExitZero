@@ -75,8 +75,12 @@ export const OrchestratorPanel: React.FC = () => {
       title="Click to open Run Overview & Plan Inspector"
     >
       <div className="panel-header">
-        <span className="panel-title">orchestrator</span>
-        <span className="panel-meta">{orchLabel}</span>
+        <span className="panel-title">timeline</span>
+        <span className="panel-meta" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+          <span><span style={{ color: "#2E7CF6" }}>●</span> work</span>
+          <span><span style={{ color: "#F5A623" }}>●</span> retry</span>
+          <span><span style={{ color: "#26D07C" }}>●</span> done</span>
+        </span>
       </div>
 
       <div
@@ -95,9 +99,9 @@ export const OrchestratorPanel: React.FC = () => {
       </div>
 
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "var(--text-dim)", marginTop: 6 }}>
-        <span>plan · dispatch · verify</span>
+        <span>{orchLabel}</span>
         <span>
-          {kpis.laneTotal} lanes · {kpis.doneLanes}/{kpis.laneTotal} done
+          {kpis.doneLanes}/{kpis.laneTotal} lanes done
         </span>
       </div>
     </section>

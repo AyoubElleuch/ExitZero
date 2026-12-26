@@ -2,6 +2,7 @@ import React from "react";
 import type { ReplaySpeed } from "../replay/ReplayEngine";
 import { useHudStore } from "../state/store";
 import { formatDurationMs } from "../utils/format";
+import { RunPicker } from "./RunPicker";
 
 interface ReplayBarProps {
   onTogglePlay: () => void;
@@ -33,59 +34,56 @@ export const ReplayBar: React.FC<ReplayBarProps> = ({
 
   return (
     <div className="replay-bar">
-      <button className="pill-btn active" onClick={onTogglePlay}>
+      <button type="button" className="pill-btn active" onClick={onTogglePlay} style={{ minWidth: 54 }}>
         {playing ? "PAUSE" : "PLAY"}
       </button>
 
       <input
         type="range"
+        className="ez-slider amber"
         min={0}
         max={Math.max(1, durationMs)}
         value={clockMs}
         onChange={(e) => onSeek(Number(e.target.value))}
-        style={{ width: 210, accentColor: "#F5A623" }}
+        style={{ width: 170 }}
       />
 
-      <span style={{ color: "var(--text-secondary)", minWidth: 84, textAlign: "center" }}>
+      <span style={{ color: "var(--text-secondary)", minWidth: 78, textAlign: "center", fontVariantNumeric: "tabular-nums" }}>
         {formatDurationMs(clockMs)} / {formatDurationMs(durationMs)}
       </span>
 
-      {(["0.5", "1", "2", "4", "fit45"] as ReplaySpeed[]).map((sp) => (
-        <button
-          key={sp}
-          className={`pill-btn ${speed === sp ? "active" : ""}`}
-          style={{ padding: "2px 6px" }}
-          onClick={() => onSpeed(sp)}
-        >
-          {sp === "fit45" ? "FIT 45s" : `${sp}×`}
-        </button>
-      ))}
+      <span className="replay-divider" />
 
-      <button className="pill-btn" onClick={onNextRetry} title="Jump to next retry_scheduled event">
+      <div className="pill-row">
+        {(["0.5", "1", "2", "4", "fit45"] as ReplaySpeed[]).map((sp) => (
+          <button
+            key={sp}
+            type="button"
+            className={`pill-btn ${speed === sp ? "active" : ""}`}
+            onClick={() => onSpeed(sp)}
+          >
+            {sp === "fit45" ? "FIT 45s" : `${sp}×`}
+          </button>
+        ))}
+      </div>
+
+      <button type="button" className="pill-btn" onClick={onNextRetry} title="Jump to next retry_scheduled event">
         ⏭ retry
       </button>
 
       {runsList.length > 0 && (
-        <select
-          className="select-dark"
-          style={{ width: 170 }}
-          value={replaySlug || activeRunId || ""}
-          onChange={(e) => onSelectRun(e.target.value)}
-          aria-label="Select recorded replay"
-        >
-          {runsList.map((r) => {
-            const val = r.slug || r.run_id;
-            return (
-              <option key={val} value={val}>
-                {r.label || `${r.run_id} (${r.checks_passed}/72)`}
-              </option>
-            );
-          })}
-        </select>
+        <>
+          <span className="replay-divider" />
+          <RunPicker
+            runs={runsList}
+            value={replaySlug || activeRunId || ""}
+            onSelect={onSelectRun}
+          />
+        </>
       )}
 
       {hudMode === "replay" && onReturnLive && (
-        <button className="pill-btn" onClick={onReturnLive}>
+        <button type="button" className="pill-btn" onClick={onReturnLive}>
           ← LIVE
         </button>
       )}

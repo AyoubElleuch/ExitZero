@@ -40,7 +40,7 @@
 
 .hud-col-left {
   display: grid;
-  grid-template-rows: 176px 144px 158px 1fr;
+  grid-template-rows: 172px 140px 140px 1fr;
   border-right: 1px solid var(--border-hairline);
   min-height: 0;
 }
@@ -57,7 +57,7 @@
 
 .hud-col-right {
   display: grid;
-  grid-template-rows: 274px 146px 1fr;
+  grid-template-rows: 292px 116px 1fr;
   border-left: 1px solid var(--border-hairline);
   min-height: 0;
 }

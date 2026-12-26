@@ -7,7 +7,7 @@ export const TokensPanel: React.FC = () => {
   const cost = useHudStore((s) => s.runState.cost);
   const openTaskInspector = useHudStore((s) => s.openTaskInspector);
 
-  const cells = Array.from({ length: 96 }, (_, i) => recentCalls[i] || null);
+  const cells = Array.from({ length: 64 }, (_, i) => recentCalls[i] || null);
   const avgLatMs =
     recentCalls.length > 0
       ? Math.round(recentCalls.reduce((acc, c) => acc + c.latency_ms, 0) / recentCalls.length)
@@ -16,8 +16,8 @@ export const TokensPanel: React.FC = () => {
   return (
     <section className="panel">
       <div className="panel-header">
-        <span className="panel-title">tokens</span>
-        <span className="panel-meta">LAST 96 LLM CALLS</span>
+        <span className="panel-title">api calls</span>
+        <span className="panel-meta">{cost.llm_calls} CALLS</span>
       </div>
 
       <div

@@ -315,14 +315,8 @@ export const App: React.FC = () => {
             </div>
           )}
           <div className="center-header-strip">
-            <div className="wire-label">
-              DISPATCH
-              <span>task + context</span>
-            </div>
-            <div className="wire-label" style={{ textAlign: "right" }}>
-              MERGE
-              <span>verified checks</span>
-            </div>
+            <div className="wire-label">DISPATCH</div>
+            <div className="wire-label" style={{ textAlign: "right" }}>MERGE</div>
           </div>
           <WireCanvas />
           <WorkerLanes />

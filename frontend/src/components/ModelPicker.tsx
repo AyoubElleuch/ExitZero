@@ -318,8 +318,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
               {favorites.length > 0 && (
                 <button
                   type="button"
-                  className="pill-btn"
-                  style={{ padding: "1px 6px", fontSize: 9 }}
+                  className="pill-btn sm"
                   onClick={resetUserData}
                   title="Clear saved favorites from browser and data/preferences/"
                 >

@@ -36,8 +36,8 @@ export const MeterPanel: React.FC = () => {
           {TABS.map((tab) => (
             <button
               key={tab}
-              className={`pill-btn ${meterTab === tab ? "active" : ""}`}
-              style={{ padding: "1px 5px", fontSize: 8 }}
+              type="button"
+              className={`pill-btn sm ${meterTab === tab ? "active" : ""}`}
               onClick={() => setMeterTab(tab)}
             >
               {tab}

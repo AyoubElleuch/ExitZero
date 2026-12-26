@@ -35,29 +35,28 @@ export const ModelPanel: React.FC = () => {
       <ModelPicker value={selectedModel} disabled={locked} onChange={setSelectedModel} />
 
       <div style={{ marginTop: 7 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "var(--text-dim)", marginBottom: 3 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "var(--text-dim)", marginBottom: 5 }}>
           <span>MAX OUTPUT TOKENS</span>
           <span style={{ color: "var(--text-primary)" }}>{maxOutputTokens}</span>
         </div>
         <input
           type="range"
+          className="ez-slider"
           min={1024}
           max={16384}
           step={512}
           value={maxOutputTokens}
           disabled={locked}
           onChange={(e) => setMaxOutputTokens(Number(e.target.value))}
-          style={{ width: "100%", accentColor: "#2E7CF6", margin: 0 }}
+          style={{ width: "100%" }}
         />
       </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 7, gap: 6 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 9, gap: 6 }}>
         <div className="pill-row">
-          <button className="pill-btn active" disabled title="Spec contract is always required">
-            spec
-          </button>
           <button
-            className={`pill-btn ${promptSig ? "active" : ""}`}
+            type="button"
+            className={`pill-btn sm ${promptSig ? "active" : ""}`}
             disabled={locked}
             onClick={() => setPromptSig(!promptSig)}
             title="Include typed signature block in prompt"
@@ -65,7 +64,8 @@ export const ModelPanel: React.FC = () => {
             sig
           </button>
           <button
-            className={`pill-btn ${promptTrace ? "active" : ""}`}
+            type="button"
+            className={`pill-btn sm ${promptTrace ? "active" : ""}`}
             disabled={locked}
             onClick={() => setPromptTrace(!promptTrace)}
             title="Include pytest traceback excerpt on repair"
@@ -78,10 +78,10 @@ export const ModelPanel: React.FC = () => {
           {(["low", "high", "max"] as const).map((eff) => (
             <button
               key={eff}
-              className={`pill-btn ${selectedEffort === eff ? "active" : ""}`}
+              type="button"
+              className={`pill-btn sm ${selectedEffort === eff ? "active" : ""}`}
               disabled={locked}
               onClick={() => setSelectedEffort(eff)}
-              style={{ padding: "2px 6px" }}
               title={eff === "max" ? "High reasoning budget (slower)" : `reasoning_effort=${eff}`}
             >
               {eff}

@@ -1,0 +1,118 @@
+.stage-viewport {
+  width: 100vw;
+  height: 100vh;
+  background: radial-gradient(circle at 50% 0%, #111622 0%, #0a0c10 68%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.stage-frame {
+  position: relative;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.72);
+  transform-origin: center center;
+  display: grid;
+  grid-template-rows: 54px 1fr 194px 36px;
+  overflow: hidden;
+  user-select: none;
+}
+
+.hud-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-hairline);
+  background: linear-gradient(180deg, #10141d 0%, #0b0e14 100%);
+  gap: 12px;
+}
+
+.hud-main {
+  display: grid;
+  grid-template-columns: 318px 1fr 378px;
+  min-height: 0;
+  position: relative;
+}
+
+.hud-col-left {
+  display: grid;
+  grid-template-rows: 176px 144px 158px 1fr;
+  border-right: 1px solid var(--border-hairline);
+  min-height: 0;
+}
+
+.hud-col-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px 24px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.hud-col-right {
+  display: grid;
+  grid-template-rows: 274px 146px 1fr;
+  border-left: 1px solid var(--border-hairline);
+  min-height: 0;
+}
+
+.hud-bottom {
+  display: grid;
+  grid-template-columns: 1fr 460px 300px;
+  border-top: 1px solid var(--border-hairline);
+  min-height: 0;
+  background: var(--bg-panel);
+}
+
+.hud-footer-bar {
+  display: grid;
+  grid-template-columns: 520px 1fr;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-inset);
+  align-items: center;
+}
+
+.panel {
+  background: var(--bg-panel);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panel:last-child {
+  border-bottom: none;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  gap: 8px;
+}
+
+.panel-title {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--text-secondary);
+}
+
+.panel-meta {
+  font-size: 10px;
+  color: var(--text-dim);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -1,0 +1,68 @@
+:root {
+  --bg-canvas: #0a0c10;
+  --bg-panel: #0e1117;
+  --bg-panel-alt: #121620;
+  --bg-inset: #080a0e;
+
+  --border-hairline: #1e2430;
+  --border-strong: #2b3446;
+
+  --text-primary: #e6edf3;
+  --text-secondary: #8b95a5;
+  --text-dim: #505b6d;
+
+  --blue: #2e7cf6;
+  --blue-soft: rgba(46, 124, 246, 0.16);
+  --emerald: #26d07c;
+  --emerald-soft: rgba(38, 208, 124, 0.15);
+  --amber: #f5a623;
+  --amber-soft: rgba(245, 166, 35, 0.16);
+  --red: #ff4d5e;
+  --red-soft: rgba(255, 77, 94, 0.16);
+  --dim-hex: #232a36;
+
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-inset);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 3px;
+}

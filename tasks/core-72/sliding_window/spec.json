@@ -1,0 +1,16 @@
+{
+  "task_id": "sliding_window",
+  "title": "Sliding window rate limiter",
+  "tag": "SLIDING-WIN",
+  "difficulty": 2,
+  "entry_file": "solution.py",
+  "signature": "class SlidingWindowLimiter:\n    def __init__(self, limit: int, window_s: float) -> None: ...\n    def allow(self, key: str, now: float) -> bool: ...\n    def count(self, key: str, now: float) -> int: ...",
+  "prompt": "Implement a deterministic per-key SlidingWindowLimiter in solution.py.\n- __init__(limit, window_s): limit >= 1 (int), window_s > 0 (float). Raise ValueError if limit < 1 or window_s <= 0.\n- Expiry rule (strict boundary): a recorded request timestamp `ts` is expired at `now` if `ts <= now - window_s` (i.e. only timestamps strictly greater than `now - window_s` count toward the active window).\n- allow(key, now): evict expired timestamps for `key` at `now`. If active count < limit, record `now` and return True; else do not record and return False.\n- count(key, now): evict expired timestamps for `key` at `now` and return the number of active timestamps.\n- Keys are completely independent.",
+  "test_names": [
+    "test_basic_limit_enforcement",
+    "test_exact_boundary_expiry",
+    "test_per_key_isolation",
+    "test_invalid_config_and_count"
+  ],
+  "pytest_timeout_s": 15.0
+}

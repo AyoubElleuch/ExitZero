@@ -1,0 +1,16 @@
+{
+  "task_id": "lru_ttl",
+  "title": "LRU + TTL cache",
+  "tag": "LRU-TTL",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "class LRUTTLCache:\n    def __init__(self, capacity: int) -> None: ...\n    def get(self, key: str, now: float, default: object = None) -> object: ...\n    def put(self, key: str, value: object, ttl: float | None, now: float) -> None: ...\n    def size(self, now: float) -> int: ...",
+  "prompt": "Implement an LRUTTLCache combining least-recently-used eviction with per-key TTL in solution.py.\n- __init__(capacity): capacity >= 1 (int); raise ValueError if capacity < 1.\n- Expiry rule: an entry with finite expires_at = float(now) + float(ttl) is expired when `float(now) >= expires_at`. If ttl is None it never expires. If ttl < 0 raise ValueError. If ttl == 0 it expires immediately and must not remain in the cache.\n- Expired entries do NOT consume capacity and must be purged before checking capacity during put(), get(), or size().\n- get(key, now, default=None): purge expired entries or check key expiry. If key is live, mark it most-recently-used (MRU) and return its value; otherwise return default.\n- put(key, value, ttl, now): validate ttl; purge all expired entries at `now`. If ttl == 0, remove existing key if present and return without inserting. If key already exists, update its value and expires_at and move it to MRU. If key is new and live count == capacity, evict the least-recently-used (LRU) live entry, then insert key as MRU.\n- size(now): purge expired entries at `now` and return the count of live entries.",
+  "test_names": [
+    "test_lru_eviction_and_recency_refresh",
+    "test_expired_entries_free_capacity",
+    "test_overwrite_moves_to_mru",
+    "test_ttl_zero_and_invalid_args"
+  ],
+  "pytest_timeout_s": 15.0
+}

@@ -1,0 +1,16 @@
+{
+  "task_id": "topo_sort",
+  "title": "Deterministic topological sort",
+  "tag": "DAG-SORT",
+  "difficulty": 2,
+  "entry_file": "solution.py",
+  "signature": "def topo_sort(nodes: list[str], edges: list[tuple[str, str]]) -> list[str]: ...",
+  "prompt": "Implement deterministic Kahn's topological sort topo_sort(nodes, edges) -> list[str] in solution.py.\n- `nodes`: list of node names (may contain duplicates; deduplicate them). `edges`: list of directed `(src, dst)` pairs meaning `src` must appear before `dst`.\n- Any node appearing in `edges` that was not listed in `nodes` is included in the graph automatically.\n- Duplicate edges `(u, v)` must be deduplicated so they only contribute 1 to in-degree.\n- Tie-breaking: whenever multiple nodes have in-degree 0, ALWAYS pick the lexicographically smallest node name next (use a min-heap / `heapq`).\n- If the graph contains a cycle (including a self-loop `(u, u)`), raise ValueError.",
+  "test_names": [
+    "test_lexicographic_tie_breaking",
+    "test_duplicate_edges_and_isolated_nodes",
+    "test_cycle_and_self_loop_raise",
+    "test_empty_and_implicit_edge_nodes"
+  ],
+  "pytest_timeout_s": 15.0
+}

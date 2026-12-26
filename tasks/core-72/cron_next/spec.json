@@ -1,0 +1,16 @@
+{
+  "task_id": "cron_next",
+  "title": "5-field cron next-fire calculator",
+  "tag": "CRON",
+  "difficulty": 5,
+  "entry_file": "solution.py",
+  "signature": "from datetime import datetime\n\ndef next_fire(expr: str, after: datetime) -> datetime: ...",
+  "prompt": "Implement next_fire(expr: str, after: datetime) -> datetime in solution.py.\n- Grammar: `expr` has exactly 5 whitespace-separated fields: `minute hour dom month dow`.\n  - minute: 0-59\n  - hour: 0-23\n  - dom (day of month): 1-31\n  - month: 1-12\n  - dow (day of week): 0-6 where 0=Sunday, 1=Monday, ..., 6=Saturday (NOTE: Python datetime.weekday() has Monday=0..Sunday=6, so cron_dow = (dt.weekday() + 1) % 7).\n- Each field allows comma-separated items where each item is one of:\n  - `*` (all values in field range)\n  - `*/n` (every n starting from field minimum, n >= 1)\n  - single integer `k`\n  - range `a-b` (inclusive, a <= b, both within field min..max)\n  - range with step `a-b/n` (n >= 1)\n- Any invalid field count, out-of-range integer, invalid range (a > b), non-positive step, or non-integer token must raise ValueError.\n- DOM/DOW matching rule (standard Vixie cron): if BOTH dom and dow are restricted (neither raw field is `*`), a date matches if EITHER dom matches OR dow matches. If one or both is `*`, BOTH must match (equivalently the restricted one must match).\n- Result must be STRICTLY after `after`, with `second=0, microsecond=0`, preserving `after.tzinfo`. Start searching at the next whole minute strictly greater than `after` (`after.replace(second=0, microsecond=0) + timedelta(minutes=1)`). If no valid date exists within 4 years (e.g. Feb 31), raise ValueError.",
+  "test_names": [
+    "test_every_n_minutes_and_strictly_after",
+    "test_dom_dow_or_semantics",
+    "test_month_year_rollover_and_leap_day",
+    "test_invalid_expressions_raise"
+  ],
+  "pytest_timeout_s": 15.0
+}

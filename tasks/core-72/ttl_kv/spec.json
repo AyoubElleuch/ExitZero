@@ -1,0 +1,16 @@
+{
+  "task_id": "ttl_kv",
+  "title": "TTL key-value store",
+  "tag": "TTL-STORE",
+  "difficulty": 1,
+  "entry_file": "solution.py",
+  "signature": "class TTLStore:\n    def set(self, key: str, value: object, ttl: float | None, now: float) -> None: ...\n    def get(self, key: str, now: float, default: object = None) -> object: ...\n    def delete(self, key: str) -> bool: ...\n    def keys(self, now: float) -> list[str]: ...",
+  "prompt": "Implement an in-memory TTLStore in solution.py.\n- set(key, value, ttl, now): if ttl is None, the key never expires. If ttl < 0, raise ValueError. If ttl == 0, the key expires immediately (expires_at = now, so any get/keys at >= now sees it as expired and does not return it). Otherwise expires_at = float(now) + float(ttl).\n- Expiry boundary: a key with finite expires_at is expired when `float(now) >= expires_at`.\n- get(key, now, default=None): return value if key exists and is not expired at `now`, otherwise purge expired key and return `default`.\n- delete(key): remove key if present and return True; return False if absent (idempotent).\n- keys(now): purge expired keys at `now` and return a sorted list of live keys.",
+  "test_names": [
+    "test_set_get_and_exact_expiry",
+    "test_ttl_zero_and_none",
+    "test_delete_idempotent_and_overwrite",
+    "test_keys_sorted_and_invalid_ttl"
+  ],
+  "pytest_timeout_s": 15.0
+}

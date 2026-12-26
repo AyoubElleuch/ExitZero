@@ -1,0 +1,16 @@
+{
+  "task_id": "token_bucket",
+  "title": "Token bucket rate limiter",
+  "tag": "RATE-LIMIT",
+  "difficulty": 2,
+  "entry_file": "solution.py",
+  "signature": "class TokenBucket:\n    def __init__(self, rate: float, capacity: float, start_time: float = 0.0) -> None: ...\n    def allow(self, tokens: float = 1.0, now: float = 0.0) -> bool: ...\n    def available(self, now: float = 0.0) -> float: ...",
+  "prompt": "Implement a deterministic TokenBucket rate limiter in solution.py.\n- __init__(rate, capacity, start_time=0.0): rate > 0 tokens/sec, capacity > 0 max tokens. Raise ValueError if rate <= 0 or capacity <= 0. Bucket starts full (tokens = float(capacity)) at last_time = float(start_time).\n- Refill rule: when called with timestamp `now`, compute elapsed = max(0.0, float(now) - self._last_time). If now < self._last_time, treat elapsed as 0.0 and do NOT move self._last_time backward; otherwise update self._last_time = float(now). Add elapsed * rate and clamp available tokens to capacity.\n- available(now=0.0): applies refill at `now` and returns current float tokens.\n- allow(tokens=1.0, now=0.0): raise ValueError if tokens < 0. Apply refill at `now`. If tokens <= current_tokens (within 1e-12 tolerance: current_tokens + 1e-12 >= tokens), deduct tokens (clamping to >= 0.0) and return True; otherwise do not deduct and return False.",
+  "test_names": [
+    "test_basic_burst_and_refill",
+    "test_fractional_accumulation",
+    "test_capacity_ceiling",
+    "test_time_regression_safety"
+  ],
+  "pytest_timeout_s": 15.0
+}

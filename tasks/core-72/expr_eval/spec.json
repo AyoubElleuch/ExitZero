@@ -1,0 +1,16 @@
+{
+  "task_id": "expr_eval",
+  "title": "Arithmetic expression evaluator",
+  "tag": "CALC",
+  "difficulty": 3,
+  "entry_file": "solution.py",
+  "signature": "def eval_expr(expr: str) -> float: ...",
+  "prompt": "Implement eval_expr(expr: str) -> float in solution.py WITHOUT using eval(), exec(), or compile() (which are forbidden).\n- Supported tokens: integer and decimal float literals (e.g. `42`, `3.14`, `.5`), parentheses `(` `)`, binary operators `+`, `-`, `*`, `/`, `//`, `%`, `**`, and unary `+`, `-`.\n- Precedence (lowest to highest, matching Python):\n  1. `+`, `-` (left-associative)\n  2. `*`, `/`, `//`, `%` (left-associative; `//` is Python floor division so `-7 // 2 == -4`)\n  3. Unary `+`, `-` (binds looser than `**` on the right, so `-2 ** 2 == -4` and `2 ** -3 == 0.125`)\n  4. `**` (right-associative, so `2 ** 3 ** 2 == 512`)\n  5. Parentheses and number literals\n- Always return a float.\n- Raise ValueError on division/floor-division/modulo by zero, empty expression, mismatched parentheses, unknown characters, or any syntax error.",
+  "test_names": [
+    "test_precedence_and_parentheses",
+    "test_right_assoc_power_and_unary",
+    "test_floor_div_and_modulo",
+    "test_errors_and_div_by_zero"
+  ],
+  "pytest_timeout_s": 15.0
+}

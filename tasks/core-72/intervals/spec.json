@@ -1,0 +1,16 @@
+{
+  "task_id": "intervals",
+  "title": "Interval merge and subtract",
+  "tag": "INTERVALS",
+  "difficulty": 2,
+  "entry_file": "solution.py",
+  "signature": "def merge_intervals(intervals: list[tuple[int, int]], touch: bool = True) -> list[tuple[int, int]]: ...\ndef subtract_intervals(base: list[tuple[int, int]], cuts: list[tuple[int, int]]) -> list[tuple[int, int]]: ...",
+  "prompt": "Implement merge_intervals and subtract_intervals for closed integer intervals `[start, end]` in solution.py.\n- Validation: every interval `(s, e)` must satisfy `s <= e`; raise ValueError if any `s > e`.\n- merge_intervals(intervals, touch=True): sort intervals by `(start, end)`. Merge two intervals `(a, b)` and `(c, d)` if `c <= b` when `touch=True`, or strictly `c < b` when `touch=False` (so `[1, 2]` and `[2, 3]` merge to `[1, 3]` when `touch=True`, and remain `[(1, 2), (2, 3)]` when `touch=False`). Point intervals `(x, x)` are valid; if `touch=False`, `(2, 2)` inside `(1, 3)` merges because `2 < 3`, while `(1, 2)` and `(2, 2)` stay separate.\n- subtract_intervals(base, cuts): treat intervals as continuous half-open/real segments `[s, e]` (returning merged non-empty intervals with `s < e` after cutting out every `[cs, ce]` in `cuts`). First merge `base` (with `touch=True`) and `cuts` (with `touch=True`), then remove all overlapping cut ranges. Any resulting piece with `start < end` is kept; zero-length remnants (`start == end`) produced by subtraction are dropped. Return sorted list of `(int, int)` tuples.",
+  "test_names": [
+    "test_merge_touch_true_and_false",
+    "test_unsorted_nested_and_points",
+    "test_subtract_splits_and_trims",
+    "test_empty_and_invalid_intervals"
+  ],
+  "pytest_timeout_s": 15.0
+}

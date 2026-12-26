@@ -131,7 +131,22 @@ export const WireCanvas: React.FC = () => {
 
     const ro = new ResizeObserver(markDirty);
     ro.observe(canvas);
-    if (canvas.parentElement) ro.observe(canvas.parentElement);
+    if (canvas.parentElement) {
+      ro.observe(canvas.parentElement);
+      const lanesEl = canvas.parentElement.querySelector(".lanes-stack");
+      if (lanesEl) ro.observe(lanesEl);
+      const mainEl = canvas.parentElement.parentElement;
+      if (mainEl) {
+        ro.observe(mainEl);
+        const lp = mainEl.querySelector(".hud-col-left > .panel:first-child");
+        const rp = mainEl.querySelector(".hud-col-right > .panel:first-child");
+        if (lp) ro.observe(lp);
+        if (rp) ro.observe(rp);
+      }
+    }
+    const unsubLayout = useHudStore.subscribe((state, prev) => {
+      if (state.layout !== prev.layout) markDirty();
+    });
     window.addEventListener("resize", markDirty);
 
     let rafId = 0;
@@ -334,6 +349,7 @@ export const WireCanvas: React.FC = () => {
     return () => {
       window.cancelAnimationFrame(rafId);
       ro.disconnect();
+      unsubLayout();
       window.removeEventListener("resize", markDirty);
     };
   }, []);

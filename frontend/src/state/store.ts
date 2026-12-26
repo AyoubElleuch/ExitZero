@@ -13,6 +13,65 @@ import type { RunEnvelope, RunState } from "./types";
 export type HudMode = "live" | "replay" | "static-replay";
 export type MeterTab = "COST" | "CHECKS" | "WALL" | "TOKENS";
 
+export interface HudLayoutSizes {
+  bottomH: number;
+  leftW: number;
+  rightW: number;
+  leftR1: number;
+  leftR2: number;
+  leftR3: number;
+  rightR1: number;
+  rightR2: number;
+  benchW: number;
+  meterW: number;
+}
+
+export const DEFAULT_LAYOUT: HudLayoutSizes = {
+  bottomH: 194,
+  leftW: 318,
+  rightW: 378,
+  leftR1: 172,
+  leftR2: 140,
+  leftR3: 140,
+  rightR1: 292,
+  rightR2: 116,
+  benchW: 460,
+  meterW: 300,
+};
+
+const LAYOUT_STORAGE_KEY = "exitzero_layout_v1";
+
+function loadSavedLayout(): HudLayoutSizes {
+  try {
+    const raw = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_LAYOUT };
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return { ...DEFAULT_LAYOUT };
+    return {
+      bottomH: Number(parsed.bottomH) || DEFAULT_LAYOUT.bottomH,
+      leftW: Number(parsed.leftW) || DEFAULT_LAYOUT.leftW,
+      rightW: Number(parsed.rightW) || DEFAULT_LAYOUT.rightW,
+      leftR1: Number(parsed.leftR1) || DEFAULT_LAYOUT.leftR1,
+      leftR2: Number(parsed.leftR2) || DEFAULT_LAYOUT.leftR2,
+      leftR3: Number(parsed.leftR3) || DEFAULT_LAYOUT.leftR3,
+      rightR1: Number(parsed.rightR1) || DEFAULT_LAYOUT.rightR1,
+      rightR2: Number(parsed.rightR2) || DEFAULT_LAYOUT.rightR2,
+      benchW: Number(parsed.benchW) || DEFAULT_LAYOUT.benchW,
+      meterW: Number(parsed.meterW) || DEFAULT_LAYOUT.meterW,
+    };
+  } catch {
+    return { ...DEFAULT_LAYOUT };
+  }
+}
+
+function saveLayout(l: HudLayoutSizes): void {
+  try {
+    window.localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(l));
+  } catch {
+    // ignore
+  }
+}
+
 export interface SelectedInspector {
   kind: "task" | "overview";
   taskId?: string;
@@ -62,6 +121,7 @@ export interface HudStore {
   cacheTtl: "5m" | "1h";
 
   // UI state
+  layout: HudLayoutSizes;
   hoveredTaskId: string | null;
   selectedInspector: SelectedInspector | null;
   meterTab: MeterTab;
@@ -90,6 +150,8 @@ export interface HudStore {
   setMaxOutputTokens: (n: number) => void;
   setPromptSig: (v: boolean) => void;
   setPromptTrace: (v: boolean) => void;
+  setLayoutPatch: (patch: Partial<HudLayoutSizes>) => void;
+  resetLayout: () => void;
   setHoveredTaskId: (taskId: string | null) => void;
   openTaskInspector: (taskId: string, attempt?: number, checkIndex?: number) => void;
   openOverviewInspector: () => void;
@@ -135,6 +197,7 @@ export const useHudStore = create<HudStore>((set) => ({
   promptTrace: true,
   cacheTtl: "5m",
 
+  layout: loadSavedLayout(),
   hoveredTaskId: null,
   selectedInspector: null,
   meterTab: "COST",
@@ -186,6 +249,18 @@ export const useHudStore = create<HudStore>((set) => ({
   setMaxOutputTokens: (maxOutputTokens) => set({ maxOutputTokens }),
   setPromptSig: (promptSig) => set({ promptSig }),
   setPromptTrace: (promptTrace) => set({ promptTrace }),
+  setLayoutPatch: (patch) =>
+    set((s) => {
+      const next = { ...s.layout, ...patch };
+      saveLayout(next);
+      return { layout: next };
+    }),
+  resetLayout: () =>
+    set(() => {
+      const next = { ...DEFAULT_LAYOUT };
+      saveLayout(next);
+      return { layout: next };
+    }),
   setHoveredTaskId: (hoveredTaskId) => set({ hoveredTaskId }),
   openTaskInspector: (taskId, attempt, checkIndex) =>
     set({ selectedInspector: { kind: "task", taskId, attempt, checkIndex } }),

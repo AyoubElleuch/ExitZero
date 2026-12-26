@@ -13,6 +13,7 @@ import { PricePanel } from "./components/PricePanel";
 import { ReplayBar } from "./components/ReplayBar";
 import { RunLocallyModal } from "./components/RunLocallyModal";
 import { RunLogPanel } from "./components/RunLogPanel";
+import { SplitHandle } from "./components/SplitHandle";
 import { StageFrame } from "./components/StageFrame";
 import { SurfacesPanel } from "./components/SurfacesPanel";
 import { Ticker } from "./components/Ticker";
@@ -42,6 +43,7 @@ export const App: React.FC = () => {
 
   const unsubWsRef = useRef<(() => void) | null>(null);
   const replayRef = useRef<ReplayEngine | null>(null);
+  const dragStartRef = useRef<number>(0);
   const [deleteTarget, setDeleteTarget] = useState<{
     title: string;
     detail: string;
@@ -394,6 +396,8 @@ export const App: React.FC = () => {
     }
   }, [deleteTarget, liveApi, stopSubscriptions, refreshMetadata]);
 
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(v)));
+
   const showDisconnectBanner = hudMode === "live" && runState.run_id !== null && runState.status === "running" && !streamConnected;
 
   return (
@@ -403,10 +407,31 @@ export const App: React.FC = () => {
       <main className="hud-main">
         <aside className="hud-col-left">
           <OrchestratorPanel />
+          <SplitHandle
+            direction="vertical"
+            onDragStart={() => { dragStartRef.current = useHudStore.getState().layout.leftR1; }}
+            onDrag={(dy) => useHudStore.getState().setLayoutPatch({ leftR1: clamp(dragStartRef.current + dy, 96, 360) })}
+          />
           <ModelPanel />
+          <SplitHandle
+            direction="vertical"
+            onDragStart={() => { dragStartRef.current = useHudStore.getState().layout.leftR2; }}
+            onDrag={(dy) => useHudStore.getState().setLayoutPatch({ leftR2: clamp(dragStartRef.current + dy, 118, 260) })}
+          />
           <PricePanel />
+          <SplitHandle
+            direction="vertical"
+            onDragStart={() => { dragStartRef.current = useHudStore.getState().layout.leftR3; }}
+            onDrag={(dy) => useHudStore.getState().setLayoutPatch({ leftR3: clamp(dragStartRef.current + dy, 96, 260) })}
+          />
           <SurfacesPanel onRefresh={liveApi ? handleRefreshProviders : undefined} />
         </aside>
+
+        <SplitHandle
+          direction="horizontal"
+          onDragStart={() => { dragStartRef.current = useHudStore.getState().layout.leftW; }}
+          onDrag={(dx) => useHudStore.getState().setLayoutPatch({ leftW: clamp(dragStartRef.current + dx, 230, 520) })}
+        />
 
         <section className="hud-col-center">
           {showDisconnectBanner && (
@@ -422,15 +447,43 @@ export const App: React.FC = () => {
           <WorkerLanes />
         </section>
 
+        <SplitHandle
+          direction="horizontal"
+          onDragStart={() => { dragStartRef.current = useHudStore.getState().layout.rightW; }}
+          onDrag={(dx) => useHudStore.getState().setLayoutPatch({ rightW: clamp(dragStartRef.current - dx, 260, 540) })}
+        />
+
         <aside className="hud-col-right">
           <AssemblePanel onLoadReplay={(id) => loadReplay(id, true)} />
+          <SplitHandle
+            direction="vertical"
+            onDragStart={() => { dragStartRef.current = useHudStore.getState().layout.rightR1; }}
+            onDrag={(dy) => useHudStore.getState().setLayoutPatch({ rightR1: clamp(dragStartRef.current + dy, 180, 460) })}
+          />
           <VerifyPanel />
+          <SplitHandle
+            direction="vertical"
+            onDragStart={() => { dragStartRef.current = useHudStore.getState().layout.rightR2; }}
+            onDrag={(dy) => useHudStore.getState().setLayoutPatch({ rightR2: clamp(dragStartRef.current + dy, 88, 260) })}
+          />
           <TokensPanel />
         </aside>
       </main>
 
+      <SplitHandle
+        direction="vertical"
+        onDragStart={() => { dragStartRef.current = useHudStore.getState().layout.bottomH; }}
+        onDrag={(dy) => useHudStore.getState().setLayoutPatch({ bottomH: clamp(dragStartRef.current - dy, 110, 520) })}
+        title="Drag up/down to resize Run Log, Bench & Meter"
+      />
+
       <section className="hud-bottom">
         <RunLogPanel />
+        <SplitHandle
+          direction="horizontal"
+          onDragStart={() => { dragStartRef.current = useHudStore.getState().layout.benchW; }}
+          onDrag={(dx) => useHudStore.getState().setLayoutPatch({ benchW: clamp(dragStartRef.current - dx, 220, 780) })}
+        />
         <BenchPanel
           onLoadReplay={(id) => loadReplay(id, true)}
           onRequestDeleteModel={
@@ -443,6 +496,11 @@ export const App: React.FC = () => {
                   })
               : undefined
           }
+        />
+        <SplitHandle
+          direction="horizontal"
+          onDragStart={() => { dragStartRef.current = useHudStore.getState().layout.meterW; }}
+          onDrag={(dx) => useHudStore.getState().setLayoutPatch({ meterW: clamp(dragStartRef.current - dx, 200, 520) })}
         />
         <MeterPanel />
       </section>

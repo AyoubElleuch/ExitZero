@@ -1,5 +1,5 @@
 import React from "react";
-import { useHudStore, type PackId } from "../state/store";
+import { DEFAULT_LAYOUT, useHudStore, type PackId } from "../state/store";
 import { downloadMarkdownReport } from "../utils/exportReport";
 
 const STAGES = ["live", "spawn", "run", "review", "done"] as const;
@@ -20,9 +20,15 @@ export const Header: React.FC<{ onSelectPack?: (pack: PackId) => void }> = ({ on
   const replayEffectiveRate = useHudStore((s) => s.replayEffectiveRate);
   const replaySpeed = useHudStore((s) => s.replaySpeed);
   const lowFx = useHudStore((s) => s.lowFx);
+  const layout = useHudStore((s) => s.layout);
+  const resetLayout = useHudStore((s) => s.resetLayout);
   const closeInspector = useHudStore((s) => s.closeInspector);
   const toggleLowFx = useHudStore((s) => s.toggleLowFx);
   const setRunLocallyOpen = useHudStore((s) => s.setRunLocallyOpen);
+
+  const isCustomLayout = (Object.keys(DEFAULT_LAYOUT) as Array<keyof typeof DEFAULT_LAYOUT>).some(
+    (k) => layout[k] !== DEFAULT_LAYOUT[k]
+  );
 
   // Honest ModeBadge computation
   let badgeClass = "ready";
@@ -139,6 +145,16 @@ export const Header: React.FC<{ onSelectPack?: (pack: PackId) => void }> = ({ on
             ↓ REPORT
           </button>
         )}
+
+        <button
+          type="button"
+          className={`pill-btn ${isCustomLayout ? "active" : ""}`}
+          onClick={resetLayout}
+          disabled={!isCustomLayout}
+          title="Reset all panel sizes to default layout"
+        >
+          ↺ RESET VIEW
+        </button>
 
         <button className={`pill-btn ${lowFx ? "active" : ""}`} onClick={toggleLowFx} title="Reduce wire animations">
           {lowFx ? "LOW FX" : "FX"}

@@ -31,17 +31,49 @@ function findPython() {
     candidates.push("python3", "python");
   }
 
+  const tried = [];
   for (const exe of candidates) {
     if (!exe) continue;
-    const chk = spawnSync(exe, ["-c", "import fastapi, uvicorn, pydantic_settings"], {
-      stdio: "ignore",
-      timeout: 5000,
-    });
+    const chk = spawnSync(
+      exe,
+      ["-c", "import sys; assert sys.version_info >= (3, 10); import fastapi, uvicorn, pydantic_settings, httpx, pytest"],
+      { stdio: "ignore", timeout: 10000 }
+    );
     if (chk.status === 0) return exe;
+    tried.push(`  - ${exe}: ${chk.error ? "not found" : "missing packages or Python < 3.10"}`);
   }
-  console.error("ERROR: Could not find a Python 3.10+ interpreter with fastapi/uvicorn installed.");
-  console.error("Run: pip install -r requirements.txt");
+  const venvPy = process.platform === "win32" ? ".venv\\Scripts\\python" : ".venv/bin/python";
+  console.error("\n[ExitZero] ERROR: No usable Python found.");
+  console.error("Need Python 3.10+ with the packages in requirements.txt. Tried:");
+  console.error(tried.join("\n") || "  (no candidates)");
+  console.error("\nFix (recommended, creates a project-local venv that npm start picks up automatically):");
+  console.error(`  python -m venv .venv`);
+  console.error(`  ${venvPy} -m pip install -r requirements.txt`);
+  console.error("Or point to a specific interpreter: set PYTHON=<path-to-python> and re-run npm start.\n");
   process.exit(1);
+}
+
+function ensureFrontendDeps() {
+  const nm = path.join(ROOT, "frontend", "node_modules");
+  if (fs.existsSync(nm)) return;
+  console.log("[ExitZero] Installing frontend dependencies (first run only)...");
+  const hasLock = fs.existsSync(path.join(ROOT, "frontend", "package-lock.json"));
+  const r = spawnSync("npm", ["--prefix", "frontend", hasLock ? "ci" : "install"], {
+    cwd: ROOT,
+    stdio: "inherit",
+    shell: process.platform === "win32",
+  });
+  if (r.status !== 0) {
+    console.error("[ExitZero] ERROR: frontend install failed. Try: npm --prefix frontend install");
+    process.exit(r.status || 1);
+  }
+}
+
+function warnIfNoEnv() {
+  if (!fs.existsSync(path.join(ROOT, ".env"))) {
+    console.log("[ExitZero] No .env found - recorded replays work, but live runs need an API key.");
+    console.log("           Copy .env.example to .env, or add keys later in the HUD settings.");
+  }
 }
 
 function findChromelessBrowser() {
@@ -69,12 +101,22 @@ function findChromelessBrowser() {
   return null;
 }
 
+async function portInUseByOther() {
+  try {
+    const r = await fetch(`${URL}/api/health`);
+    const j = await r.json().catch(() => ({}));
+    return j.app !== "exitzero";
+  } catch {
+    return false;
+  }
+}
+
 async function waitForHealth(timeoutMs = 15000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
       const r = await fetch(`${URL}/api/health`);
-      if (r.ok) return true;
+      if (r.ok && (await r.json().catch(() => ({}))).app === "exitzero") return true;
     } catch {
       // retry
     }
@@ -114,6 +156,7 @@ function openUi() {
 async function main() {
   const distIndex = path.join(ROOT, "frontend", "dist", "index.html");
   if (!fs.existsSync(distIndex)) {
+    ensureFrontendDeps();
     console.log("[ExitZero] Building frontend/dist...");
     const b = spawnSync("npm", ["--prefix", "frontend", "run", "build"], {
       cwd: ROOT,
@@ -129,7 +172,12 @@ async function main() {
     openUi();
     return;
   }
+  if (await portInUseByOther()) {
+    console.error(`[ExitZero] ERROR: Port ${PORT} is used by another program. Free it or run with PORT=<other> npm start.`);
+    process.exit(1);
+  }
 
+  warnIfNoEnv();
   const py = findPython();
   fs.mkdirSync(path.join(ROOT, "runs"), { recursive: true });
   console.log(`[ExitZero] Starting FastAPI backend on ${URL} using ${py}`);

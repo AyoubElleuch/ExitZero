@@ -37,9 +37,16 @@ export interface PackInfo {
   tasks: PackTaskMeta[];
 }
 
+export interface ProviderInfo {
+  id: string;
+  label: string;
+  configured: boolean;
+}
+
 export interface AppConfig {
   default_executor_model: string;
   default_orchestrator_model: string;
+  providers?: ProviderInfo[];
   models: Record<string, ModelCatalogEntry>;
   pricing_source: string;
   pricing_fetched_at: string | null;

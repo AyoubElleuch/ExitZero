@@ -1,7 +1,8 @@
-"""Model catalog, provider profile resolution, and pricing snapshot loader."""
+"""Universal multi-provider model catalog, profile resolution, and live discovery."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import time
@@ -14,6 +15,22 @@ import httpx
 from backend.config import PROJECT_ROOT, Settings
 
 _OPENROUTER_ID_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._:-]+$")
+_DIRECT_ID_RE = re.compile(r"^(openai|google|anthropic|custom)::[A-Za-z0-9._:/-]+$")
+
+_OPENAI_EXCLUDE_TOKENS = (
+    "embedding",
+    "whisper",
+    "tts",
+    "dall-e",
+    "moderation",
+    "transcribe",
+    "realtime",
+    "audio",
+    "image",
+    "babbage",
+    "davinci",
+    "sora",
+)
 
 
 @dataclass(frozen=True)
@@ -32,13 +49,20 @@ class ModelProfile:
     context_length: int
     allowed_efforts: tuple[str, ...]
     omit_effort_if_unsupported: bool = False
+    api_protocol: str = "openai"  # "openai" | "anthropic"
+    upstream_model: str = ""
+    requires_api_key: bool = True
+
+    def effective_upstream_model(self) -> str:
+        return self.upstream_model or self.model_id
 
 
 class ModelRegistry:
-    """Loads config/models.json and merges live OpenRouter pricing with fallback snapshot."""
+    """Loads config/models.json and merges live model discovery across all configured providers."""
 
-    def __init__(self, config_dir: Optional[Path] = None) -> None:
+    def __init__(self, config_dir: Optional[Path] = None, settings: Optional[Settings] = None) -> None:
         self._config_dir = config_dir or (PROJECT_ROOT / "config")
+        self._settings = settings or Settings()
         self._models_raw: dict[str, Any] = json.loads(
             (self._config_dir / "models.json").read_text(encoding="utf-8")
         )
@@ -47,6 +71,7 @@ class ModelRegistry:
         )
         self._live_pricing: dict[str, dict[str, Any]] = {}
         self._all_openrouter: dict[str, dict[str, Any]] = {}
+        self._direct_catalog: dict[str, dict[str, Any]] = {}
         self._live_fetched_at: Optional[float] = None
 
     @property
@@ -63,23 +88,92 @@ class ModelRegistry:
 
     @property
     def providers(self) -> dict[str, dict[str, Any]]:
-        return dict(self._models_raw["providers"])
+        out = dict(self._models_raw["providers"])
+        out.setdefault(
+            "openai",
+            {
+                "label": "OpenAI",
+                "base_url": self._settings.openai_base_url.rstrip("/"),
+                "api_key_env": "OPENAI_API_KEY",
+                "api_protocol": "openai",
+            },
+        )
+        out.setdefault(
+            "google",
+            {
+                "label": "Google Gemini",
+                "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+                "api_key_env": "GEMINI_API_KEY",
+                "api_protocol": "openai",
+            },
+        )
+        out.setdefault(
+            "anthropic",
+            {
+                "label": "Anthropic",
+                "base_url": "https://api.anthropic.com/v1",
+                "api_key_env": "ANTHROPIC_API_KEY",
+                "api_protocol": "anthropic",
+            },
+        )
+        if self._settings.custom_api_base_url:
+            out["custom"] = {
+                "label": self._settings.custom_provider_name or "Private",
+                "base_url": self._settings.custom_api_base_url.rstrip("/"),
+                "api_key_env": "CUSTOM_API_KEY",
+                "api_protocol": "openai",
+            }
+        return out
 
     @property
     def model_ids(self) -> list[str]:
         return list(self._models_raw["models"].keys())
 
+    def configured_providers(self) -> list[dict[str, Any]]:
+        """Return metadata for all supported providers and whether each is configured."""
+        provs = self.providers
+        result: list[dict[str, Any]] = []
+        for pid in ("openrouter", "openai", "google", "anthropic", "custom"):
+            if pid == "custom" and not self._settings.custom_api_base_url:
+                continue
+            p = provs.get(pid) or {}
+            result.append(
+                {
+                    "id": pid,
+                    "label": str(p.get("label") or pid.title()),
+                    "configured": self._settings.is_provider_configured(pid),
+                }
+            )
+        return result
+
     def has_model(self, model_id: str) -> bool:
         if model_id in self._models_raw["models"]:
             return True
-        if not _OPENROUTER_ID_RE.match(model_id):
-            return False
-        base_id = model_id.split(":")[0]
-        return model_id in self._all_openrouter or base_id in self._all_openrouter
+        if _DIRECT_ID_RE.match(model_id):
+            prov = model_id.split("::", 1)[0]
+            return self._settings.is_provider_configured(prov) or model_id in self._direct_catalog
+        if _OPENROUTER_ID_RE.match(model_id):
+            base_id = model_id.split(":")[0]
+            return model_id in self._all_openrouter or base_id in self._all_openrouter
+        return False
 
     def list_catalog_models(self) -> list[dict[str, Any]]:
-        """Return curated models + full live OpenRouter catalog for the searchable picker."""
+        """Return curated models + live discovered models from ALL configured providers."""
         items: dict[str, dict[str, Any]] = {}
+
+        # 1. Direct provider discovered models (OpenAI, Google, Anthropic, Custom)
+        for mid, entry in self._direct_catalog.items():
+            items[mid] = {
+                "id": mid,
+                "label": entry["name"],
+                "short_label": entry["short_label"],
+                "provider": entry["provider"],
+                "context_length": entry["context_length"],
+                "pricing": entry["pricing"],
+                "curated": True,
+            }
+
+        # 2. Curated OpenRouter models from config/models.json
         for mid in self.model_ids:
             prof = self.resolve_profile(mid)
             items[mid] = {
@@ -91,6 +185,8 @@ class ModelRegistry:
                 "pricing": self.get_pricing(mid),
                 "curated": True,
             }
+
+        # 3. Full live OpenRouter catalog (490+ models)
         for mid, entry in self._all_openrouter.items():
             if mid not in items:
                 items[mid] = {
@@ -104,12 +200,110 @@ class ModelRegistry:
                 }
         return list(items.values())
 
+    def _resolve_direct_profile(self, model_id: str) -> ModelProfile:
+        prov, raw_model = model_id.split("::", 1)
+        entry = self._direct_catalog.get(model_id) or {}
+        short = raw_model.split("/")[-1][:18]
+        label = str(entry.get("name") or raw_model)
+        ctx = int(entry.get("context_length") or 128000)
+
+        if prov == "openai":
+            is_reasoning = raw_model.startswith(("o1", "o3", "o4", "gpt-5"))
+            return ModelProfile(
+                model_id=model_id,
+                provider="openai",
+                label=label,
+                short_label=short,
+                base_url=self._settings.openai_base_url.rstrip("/"),
+                api_key_env="OPENAI_API_KEY",
+                max_token_param="max_completion_tokens" if is_reasoning else "max_tokens",
+                effort_style="top_level",
+                omit_sampling=is_reasoning,
+                extra_body={},
+                supports_cache_ttl=False,
+                context_length=ctx,
+                allowed_efforts=("low", "high", "max"),
+                omit_effort_if_unsupported=not is_reasoning,
+                api_protocol="openai",
+                upstream_model=raw_model,
+                requires_api_key=True,
+            )
+
+        if prov == "google":
+            return ModelProfile(
+                model_id=model_id,
+                provider="google",
+                label=label,
+                short_label=short,
+                base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+                api_key_env="GEMINI_API_KEY",
+                max_token_param="max_tokens",
+                effort_style="top_level",
+                omit_sampling=False,
+                extra_body={},
+                supports_cache_ttl=False,
+                context_length=int(entry.get("context_length") or 1_048_576),
+                allowed_efforts=("low", "high", "max"),
+                omit_effort_if_unsupported=True,
+                api_protocol="openai",
+                upstream_model=raw_model,
+                requires_api_key=True,
+            )
+
+        if prov == "anthropic":
+            return ModelProfile(
+                model_id=model_id,
+                provider="anthropic",
+                label=label,
+                short_label=short,
+                base_url="https://api.anthropic.com/v1",
+                api_key_env="ANTHROPIC_API_KEY",
+                max_token_param="max_tokens",
+                effort_style="anthropic_thinking",
+                omit_sampling=False,
+                extra_body={},
+                supports_cache_ttl=False,
+                context_length=int(entry.get("context_length") or 200_000),
+                allowed_efforts=("low", "high", "max"),
+                omit_effort_if_unsupported=True,
+                api_protocol="anthropic",
+                upstream_model=raw_model,
+                requires_api_key=True,
+            )
+
+        if prov == "custom":
+            base = (self._settings.custom_api_base_url or "http://localhost:11434/v1").rstrip("/")
+            return ModelProfile(
+                model_id=model_id,
+                provider="custom",
+                label=label,
+                short_label=short,
+                base_url=base,
+                api_key_env="CUSTOM_API_KEY",
+                max_token_param="max_tokens",
+                effort_style="top_level",
+                omit_sampling=False,
+                extra_body={},
+                supports_cache_ttl=False,
+                context_length=ctx,
+                allowed_efforts=("low", "high", "max"),
+                omit_effort_if_unsupported=True,
+                api_protocol="openai",
+                upstream_model=raw_model,
+                requires_api_key=False,
+            )
+
+        raise ValueError(f"Unsupported direct provider: {prov}")
+
     def resolve_profile(self, model_id: str) -> ModelProfile:
+        if _DIRECT_ID_RE.match(model_id):
+            return self._resolve_direct_profile(model_id)
+
         if model_id not in self._models_raw["models"]:
             base_id = model_id.split(":")[0]
             live_entry = self._all_openrouter.get(model_id) or self._all_openrouter.get(base_id)
             if not live_entry or not _OPENROUTER_ID_RE.match(model_id):
-                raise ValueError(f"Unknown model_id (not in allowlist or OpenRouter catalog): {model_id!r}")
+                raise ValueError(f"Unknown model_id (not in allowlist or provider catalogs): {model_id!r}")
             p = self._models_raw["providers"]["openrouter"]
             return ModelProfile(
                 model_id=model_id,
@@ -126,7 +320,11 @@ class ModelRegistry:
                 context_length=int(live_entry.get("context_length") or 128000),
                 allowed_efforts=("low", "high", "max"),
                 omit_effort_if_unsupported=True,
+                api_protocol="openai",
+                upstream_model=model_id,
+                requires_api_key=True,
             )
+
         m = self._models_raw["models"][model_id]
         prov_name = m["provider"]
         p = self._models_raw["providers"][prov_name]
@@ -152,12 +350,17 @@ class ModelRegistry:
             context_length=ctx,
             allowed_efforts=tuple(m.get("allowed_efforts") or ("low", "high", "max")),
             omit_effort_if_unsupported=bool(overrides.get("omit_effort_if_unsupported", False)),
+            api_protocol="openai",
+            upstream_model=model_id,
+            requires_api_key=True,
         )
 
     def get_pricing(self, model_id: str) -> dict[str, Any]:
-        """Return merged pricing entry for model_id (live OpenRouter preferred, else fallback)."""
+        """Return merged pricing entry for model_id (live preferred, else fallback)."""
         if model_id in self._live_pricing:
             return dict(self._live_pricing[model_id])
+        if model_id in self._direct_catalog:
+            return dict(self._direct_catalog[model_id]["pricing"])
         base_id = model_id.split(":")[0]
         if model_id in self._all_openrouter:
             return dict(self._all_openrouter[model_id]["pricing"])
@@ -171,15 +374,14 @@ class ModelRegistry:
             "cache_read_per_m": entry.get("cache_read_per_m"),
             "cache_write_per_m": entry.get("cache_write_per_m"),
             "context_length": entry.get("context_length"),
-            "source": "fallback_snapshot",
+            "source": "fallback_snapshot" if entry else "unavailable",
         }
 
     def pricing_snapshot(self, model_ids: Optional[list[str]] = None) -> dict[str, dict[str, Any]]:
         ids = model_ids if model_ids is not None else self.model_ids
         return {mid: self.get_pricing(mid) for mid in ids}
 
-    async def refresh_live_pricing(self, timeout_s: float = 10.0) -> bool:
-        """Fetch live OpenRouter /models catalog once (best-effort, <=10s)."""
+    async def _fetch_openrouter(self, timeout_s: float) -> bool:
         or_prov = self._models_raw["providers"].get("openrouter")
         if not or_prov or not or_prov.get("pricing_url"):
             return False
@@ -234,6 +436,184 @@ class ModelRegistry:
             }
         if updated or all_or:
             self._live_pricing = updated
+            return True
+        return False
+
+    async def _fetch_openai(self, timeout_s: float) -> dict[str, dict[str, Any]]:
+        key = self._settings.api_key_for_env("OPENAI_API_KEY")
+        if not key:
+            return {}
+        base = self._settings.openai_base_url.rstrip("/")
+        try:
+            async with httpx.AsyncClient(timeout=timeout_s) as client:
+                resp = await client.get(f"{base}/models", headers={"Authorization": f"Bearer {key}"})
+                resp.raise_for_status()
+                data = resp.json().get("data") or []
+        except Exception:
+            return {}
+        out: dict[str, dict[str, Any]] = {}
+        for m in data:
+            if not isinstance(m, dict) or not m.get("id"):
+                continue
+            raw_id = str(m["id"])
+            low = raw_id.lower()
+            if any(tok in low for tok in _OPENAI_EXCLUDE_TOKENS):
+                continue
+            if not low.startswith(("gpt-", "o1", "o3", "o4", "chatgpt-")):
+                continue
+            cid = f"openai::{raw_id}"
+            out[cid] = {
+                "name": f"OpenAI: {raw_id}",
+                "short_label": raw_id[:18],
+                "provider": "openai",
+                "context_length": 128000,
+                "pricing": {
+                    "input_per_m": None,
+                    "output_per_m": None,
+                    "cache_read_per_m": None,
+                    "cache_write_per_m": None,
+                    "context_length": 128000,
+                    "source": "openai_live",
+                },
+            }
+        return out
+
+    async def _fetch_google(self, timeout_s: float) -> dict[str, dict[str, Any]]:
+        key = self._settings.api_key_for_env("GEMINI_API_KEY")
+        if not key:
+            return {}
+        try:
+            async with httpx.AsyncClient(timeout=timeout_s) as client:
+                resp = await client.get(
+                    "https://generativelanguage.googleapis.com/v1beta/openai/models",
+                    headers={"Authorization": f"Bearer {key}"},
+                )
+                resp.raise_for_status()
+                data = resp.json().get("data") or []
+        except Exception:
+            return {}
+        out: dict[str, dict[str, Any]] = {}
+        for m in data:
+            if not isinstance(m, dict) or not m.get("id"):
+                continue
+            raw_id = str(m["id"])
+            if raw_id.startswith("models/"):
+                raw_id = raw_id[len("models/") :]
+            low = raw_id.lower()
+            if not low.startswith(("gemini-", "gemma-")):
+                continue
+            if any(tok in low for tok in ("embedding", "imagen", "veo", "tts")):
+                continue
+            cid = f"google::{raw_id}"
+            out[cid] = {
+                "name": f"Google: {raw_id}",
+                "short_label": raw_id[:18],
+                "provider": "google",
+                "context_length": 1_048_576,
+                "pricing": {
+                    "input_per_m": None,
+                    "output_per_m": None,
+                    "cache_read_per_m": None,
+                    "cache_write_per_m": None,
+                    "context_length": 1_048_576,
+                    "source": "google_live",
+                },
+            }
+        return out
+
+    async def _fetch_anthropic(self, timeout_s: float) -> dict[str, dict[str, Any]]:
+        key = self._settings.api_key_for_env("ANTHROPIC_API_KEY")
+        if not key:
+            return {}
+        try:
+            async with httpx.AsyncClient(timeout=timeout_s) as client:
+                resp = await client.get(
+                    "https://api.anthropic.com/v1/models",
+                    headers={"x-api-key": key, "anthropic-version": "2023-06-01"},
+                )
+                resp.raise_for_status()
+                data = resp.json().get("data") or []
+        except Exception:
+            return {}
+        out: dict[str, dict[str, Any]] = {}
+        for m in data:
+            if not isinstance(m, dict) or not m.get("id"):
+                continue
+            raw_id = str(m["id"])
+            disp = str(m.get("display_name") or raw_id)
+            cid = f"anthropic::{raw_id}"
+            out[cid] = {
+                "name": f"Anthropic: {disp}",
+                "short_label": raw_id[:18],
+                "provider": "anthropic",
+                "context_length": 200_000,
+                "pricing": {
+                    "input_per_m": None,
+                    "output_per_m": None,
+                    "cache_read_per_m": None,
+                    "cache_write_per_m": None,
+                    "context_length": 200_000,
+                    "source": "anthropic_live",
+                },
+            }
+        return out
+
+    async def _fetch_custom(self, timeout_s: float) -> dict[str, dict[str, Any]]:
+        base = self._settings.custom_api_base_url
+        if not base:
+            return {}
+        key = self._settings.api_key_for_env("CUSTOM_API_KEY")
+        headers = {"Authorization": f"Bearer {key}"} if key else {}
+        try:
+            async with httpx.AsyncClient(timeout=timeout_s) as client:
+                resp = await client.get(f"{base.rstrip('/')}/models", headers=headers)
+                resp.raise_for_status()
+                payload = resp.json()
+                data = payload.get("data") if isinstance(payload, dict) else payload
+                if not isinstance(data, list):
+                    data = []
+        except Exception:
+            return {}
+        pname = self._settings.custom_provider_name or "Private"
+        out: dict[str, dict[str, Any]] = {}
+        for m in data:
+            if not isinstance(m, dict) or not m.get("id"):
+                continue
+            raw_id = str(m["id"])
+            cid = f"custom::{raw_id}"
+            out[cid] = {
+                "name": f"{pname}: {raw_id}",
+                "short_label": raw_id.split("/")[-1][:18],
+                "provider": "custom",
+                "context_length": int(m.get("context_length") or 128000),
+                "pricing": {
+                    "input_per_m": None,
+                    "output_per_m": None,
+                    "cache_read_per_m": None,
+                    "cache_write_per_m": None,
+                    "context_length": int(m.get("context_length") or 128000),
+                    "source": "custom_live",
+                },
+            }
+        return out
+
+    async def refresh_live_pricing(self, timeout_s: float = 10.0) -> bool:
+        """Fetch live models & pricing across OpenRouter and all configured direct/private providers."""
+        or_ok, oai, goo, ant, cust = await asyncio.gather(
+            self._fetch_openrouter(timeout_s),
+            self._fetch_openai(timeout_s),
+            self._fetch_google(timeout_s),
+            self._fetch_anthropic(timeout_s),
+            self._fetch_custom(timeout_s),
+        )
+        merged: dict[str, dict[str, Any]] = {}
+        merged.update(oai)
+        merged.update(goo)
+        merged.update(ant)
+        merged.update(cust)
+        if merged:
+            self._direct_catalog = merged
+        if or_ok or merged:
             self._live_fetched_at = time.time()
             return True
         return False
@@ -247,5 +627,5 @@ class ModelRegistry:
 
 
 def load_models_config(settings: Optional[Settings] = None) -> ModelRegistry:
-    cfg_dir = settings.config_dir if settings is not None else (PROJECT_ROOT / "config")
-    return ModelRegistry(config_dir=cfg_dir)
+    cfg = settings or Settings()
+    return ModelRegistry(config_dir=cfg.config_dir, settings=cfg)

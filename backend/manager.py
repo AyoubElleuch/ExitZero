@@ -103,31 +103,54 @@ class EngineManager:
 
         surfaces: list[dict[str, Any]] = []
 
-        # 1. OpenRouter reachability + key check
-        or_prov = self.registry.providers.get("openrouter")
-        if or_prov:
-            key = self.settings.api_key_for_env(or_prov["api_key_env"])
-            if not key:
-                surfaces.append(
-                    {
-                        "id": "openrouter",
-                        "label": "openrouter",
-                        "status": "no_key",
-                        "detail": "OPENROUTER_API_KEY not set in .env",
-                        "latency_ms": None,
-                    }
-                )
-            else:
+        # 1. Configured LLM provider probes (OpenRouter, OpenAI, Google, Anthropic, Custom)
+        any_configured = False
+        probe_specs: list[tuple[str, str, str, dict[str, str], bool]] = []
+        if self.settings.is_provider_configured("openrouter"):
+            any_configured = True
+            or_base = (self.registry.providers.get("openrouter") or {}).get("base_url", "https://openrouter.ai/api/v1")
+            probe_specs.append(("openrouter", "openrouter", f"{or_base.rstrip('/')}/models", {}, True))
+        if self.settings.is_provider_configured("openai"):
+            any_configured = True
+            key = self.settings.api_key_for_env("OPENAI_API_KEY") or ""
+            probe_specs.append(("openai", "openai", f"{self.settings.openai_base_url.rstrip('/')}/models", {"Authorization": f"Bearer {key}"}, True))
+        if self.settings.is_provider_configured("google"):
+            any_configured = True
+            key = self.settings.api_key_for_env("GEMINI_API_KEY") or ""
+            probe_specs.append(("google", "google gemini", "https://generativelanguage.googleapis.com/v1beta/openai/models", {"Authorization": f"Bearer {key}"}, True))
+        if self.settings.is_provider_configured("anthropic"):
+            any_configured = True
+            key = self.settings.api_key_for_env("ANTHROPIC_API_KEY") or ""
+            probe_specs.append(("anthropic", "anthropic", "https://api.anthropic.com/v1/models", {"x-api-key": key, "anthropic-version": "2023-06-01"}, True))
+        if self.settings.is_provider_configured("custom") and self.settings.custom_api_base_url:
+            any_configured = True
+            key = self.settings.api_key_for_env("CUSTOM_API_KEY")
+            hdrs = {"Authorization": f"Bearer {key}"} if key else {}
+            pname = (self.settings.custom_provider_name or "private").lower()
+            probe_specs.append(("custom", pname, f"{self.settings.custom_api_base_url.rstrip('/')}/models", hdrs, True))
+
+        if not any_configured:
+            surfaces.append(
+                {
+                    "id": "providers",
+                    "label": "llm provider",
+                    "status": "no_key",
+                    "detail": "No API key configured in .env",
+                    "latency_ms": None,
+                }
+            )
+        else:
+            for pid, plabel, purl, phdrs, _ in probe_specs:
                 t0 = time.perf_counter()
                 try:
                     async with httpx.AsyncClient(timeout=6.0) as client:
-                        resp = await client.get(f"{or_prov['base_url'].rstrip('/')}/models")
+                        resp = await client.get(purl, headers=phdrs)
                     ms = int((time.perf_counter() - t0) * 1000)
                     if resp.status_code == 200:
                         surfaces.append(
                             {
-                                "id": "openrouter",
-                                "label": "openrouter",
+                                "id": pid,
+                                "label": plabel,
                                 "status": "ok",
                                 "detail": f"API reachable ({ms}ms)",
                                 "latency_ms": ms,
@@ -136,8 +159,8 @@ class EngineManager:
                     else:
                         surfaces.append(
                             {
-                                "id": "openrouter",
-                                "label": "openrouter",
+                                "id": pid,
+                                "label": plabel,
                                 "status": "degraded",
                                 "detail": f"HTTP {resp.status_code}",
                                 "latency_ms": ms,
@@ -146,8 +169,8 @@ class EngineManager:
                 except Exception as exc:
                     surfaces.append(
                         {
-                            "id": "openrouter",
-                            "label": "openrouter",
+                            "id": pid,
+                            "label": plabel,
                             "status": "unavailable",
                             "detail": str(exc)[:100],
                             "latency_ms": None,

@@ -185,6 +185,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         return {
             "default_executor_model": default_exec,
             "default_orchestrator_model": default_orch,
+            "providers": registry.configured_providers(),
             "models": models_out,
             "pricing_source": pricing_source,
             "pricing_fetched_at": registry._fallback_raw.get("fetched_at"),
@@ -220,13 +221,14 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     @app.get("/api/models/catalog")
     async def api_models_catalog(refresh: bool = False) -> dict[str, Any]:
-        if refresh or not registry._all_openrouter:
+        if refresh or (not registry._all_openrouter and not registry._direct_catalog):
             try:
                 await registry.refresh_live_pricing(timeout_s=8.0)
             except Exception:
                 pass
         return {
             "count": len(registry.list_catalog_models()),
+            "providers": registry.configured_providers(),
             "models": registry.list_catalog_models(),
         }
 
@@ -255,7 +257,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         prof = registry.resolve_profile(req.model)
         if req.effort not in prof.allowed_efforts:
             raise HTTPException(status_code=422, detail=f"Effort {req.effort} not allowed for {req.model}")
-        if not cfg_settings.api_key_for_env(prof.api_key_env):
+        if prof.requires_api_key and not cfg_settings.api_key_for_env(prof.api_key_env):
             raise HTTPException(
                 status_code=400,
                 detail={"detail": "model_key_missing", "provider": prof.provider},

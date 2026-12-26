@@ -191,7 +191,7 @@ class LlmClient:
         self._transport = transport
         self._call_timeout_s = call_timeout_s
         self._clients: dict[str, httpx.AsyncClient] = {}
-        self._secrets: list[str] = [s for s in [settings.openrouter_api_key] if s]
+        self._secrets: list[str] = settings.all_secret_values()
 
     def _get_client(self, profile: ModelProfile) -> httpx.AsyncClient:
         if profile.provider not in self._clients:
@@ -228,15 +228,50 @@ class LlmClient:
         effort_style: str,
         stripped_params: set[str],
     ) -> dict[str, Any]:
-        body: dict[str, Any] = {
-            "model": profile.model_id,
+        upstream = profile.effective_upstream_model()
+        if profile.api_protocol == "anthropic":
+            sys_parts = [m["content"] for m in messages if m.get("role") == "system" and m.get("content")]
+            non_sys = [
+                {"role": m["role"], "content": m["content"]}
+                for m in messages
+                if m.get("role") != "system"
+            ]
+            body: dict[str, Any] = {
+                "model": upstream,
+                "messages": non_sys,
+                "max_tokens": max_output_tokens,
+                "stream": stream,
+            }
+            if sys_parts:
+                body["system"] = "\n\n".join(sys_parts)
+            if (
+                effort in ("high", "max")
+                and "thinking" not in stripped_params
+                and max_output_tokens >= 2048
+            ):
+                budget = min(max_output_tokens - 1024, 4096 if effort == "high" else 8192)
+                if budget >= 1024:
+                    body["thinking"] = {"type": "enabled", "budget_tokens": budget}
+            return body
+
+        body = {
+            "model": upstream,
             "messages": messages,
             "stream": stream,
             max_token_param: max_output_tokens,
         }
-        if effort_style == "top_level" and effort in profile.allowed_efforts:
+        if (
+            effort_style == "top_level"
+            and effort in profile.allowed_efforts
+            and "reasoning_effort" not in stripped_params
+            and not (profile.omit_effort_if_unsupported and profile.provider in ("google", "custom"))
+        ):
             body["reasoning_effort"] = effort
-        elif effort_style == "reasoning_obj" and effort in profile.allowed_efforts:
+        elif (
+            effort_style == "reasoning_obj"
+            and effort in profile.allowed_efforts
+            and "reasoning" not in stripped_params
+        ):
             body["reasoning"] = {"effort": effort}
 
         if profile.supports_cache_ttl and cache_ttl in ("5m", "1h") and "prompt_cache_options" not in stripped_params:
@@ -246,7 +281,12 @@ class LlmClient:
             if k not in stripped_params and k not in body:
                 body[k] = v
 
-        if stream and "stream_options" not in stripped_params and "stream_options" not in body:
+        if (
+            stream
+            and profile.provider != "custom"
+            and "stream_options" not in stripped_params
+            and "stream_options" not in body
+        ):
             body["stream_options"] = {"include_usage": True}
 
         return body
@@ -257,6 +297,7 @@ class LlmClient:
         headers: dict[str, str],
         body: dict[str, Any],
         *,
+        protocol: str = "openai",
         on_progress: Optional[Callable[[int, int, float], Awaitable[None]]],
         cancel_event: Optional[asyncio.Event],
     ) -> tuple[str, Optional[dict[str, Any]], Optional[str], Optional[str], Optional[int], Optional[str]]:
@@ -272,6 +313,99 @@ class LlmClient:
 
         last_emit_t = t0
         last_emit_chars = 0
+
+        if protocol == "anthropic":
+            in_tok = 0
+            out_tok = 0
+            cache_read_tok = 0
+            if body.get("stream", True):
+                async with client.stream("POST", "/messages", headers=headers, json=body) as resp:
+                    gw_req_id = resp.headers.get("request-id") or resp.headers.get("x-request-id")
+                    if resp.status_code != 200:
+                        raw_err = (await resp.aread()).decode("utf-8", errors="replace")[:4096]
+                        raise _HttpStatusError(resp.status_code, raw_err, dict(resp.headers))
+                    line_iter = resp.aiter_lines()
+                    while True:
+                        if cancel_event is not None and cancel_event.is_set():
+                            raise asyncio.CancelledError("Run cancelled during SSE stream")
+                        try:
+                            line = await asyncio.wait_for(line_iter.__anext__(), timeout=45.0)
+                        except StopAsyncIteration:
+                            break
+                        except asyncio.TimeoutError:
+                            raise asyncio.TimeoutError("SSE stream stalled for >45s without data")
+                        if not line or not line.startswith("data:"):
+                            continue
+                        payload = line[5:].strip()
+                        if not payload:
+                            continue
+                        try:
+                            evt = json.loads(payload)
+                        except json.JSONDecodeError:
+                            continue
+                        etype = evt.get("type")
+                        if etype == "error":
+                            raise _HttpStatusError(502, json.dumps(evt.get("error") or evt)[:500], {})
+                        if etype == "message_start":
+                            msg = evt.get("message") or {}
+                            req_id = req_id or msg.get("id")
+                            u = msg.get("usage") or {}
+                            in_tok = int(u.get("input_tokens") or 0)
+                            cache_read_tok = int(u.get("cache_read_input_tokens") or 0)
+                        elif etype == "content_block_delta":
+                            delta = evt.get("delta") or {}
+                            dtype = delta.get("type")
+                            if dtype == "text_delta":
+                                c = delta.get("text") or ""
+                                if c:
+                                    if ttft_ms is None:
+                                        ttft_ms = int((time.perf_counter() - t0) * 1000)
+                                    content_parts.append(c)
+                                    content_chars += len(c)
+                            elif dtype == "thinking_delta":
+                                rc = delta.get("thinking") or ""
+                                if rc:
+                                    if ttft_ms is None:
+                                        ttft_ms = int((time.perf_counter() - t0) * 1000)
+                                    reasoning_chars += len(rc)
+                        elif etype == "message_delta":
+                            delta = evt.get("delta") or {}
+                            if delta.get("stop_reason"):
+                                finish_reason = str(delta["stop_reason"])
+                            u = evt.get("usage") or {}
+                            if u.get("output_tokens") is not None:
+                                out_tok = int(u["output_tokens"])
+                        if on_progress is not None:
+                            now = time.perf_counter()
+                            total_c = content_chars + reasoning_chars
+                            if (now - last_emit_t) >= 0.25 and (total_c - last_emit_chars) >= 40:
+                                dt = max(0.001, now - last_emit_t)
+                                rate = round((total_c - last_emit_chars) / dt, 1)
+                                last_emit_t = now
+                                last_emit_chars = total_c
+                                await on_progress(content_chars, reasoning_chars, rate)
+            else:
+                resp = await client.post("/messages", headers=headers, json=body)
+                gw_req_id = resp.headers.get("request-id") or resp.headers.get("x-request-id")
+                if resp.status_code != 200:
+                    raise _HttpStatusError(resp.status_code, resp.text[:4096], dict(resp.headers))
+                data = resp.json()
+                req_id = data.get("id")
+                finish_reason = data.get("stop_reason")
+                u = data.get("usage") or {}
+                in_tok = int(u.get("input_tokens") or 0)
+                out_tok = int(u.get("output_tokens") or 0)
+                cache_read_tok = int(u.get("cache_read_input_tokens") or 0)
+                for blk in data.get("content") or []:
+                    if isinstance(blk, dict) and blk.get("type") == "text":
+                        content_parts.append(str(blk.get("text") or ""))
+                ttft_ms = int((time.perf_counter() - t0) * 1000)
+            last_usage = {
+                "prompt_tokens": in_tok + cache_read_tok,
+                "completion_tokens": out_tok,
+                "prompt_tokens_details": {"cached_tokens": cache_read_tok},
+            }
+            return "".join(content_parts), last_usage, req_id, finish_reason, ttft_ms, gw_req_id
 
         if body.get("stream", True):
             async with client.stream("POST", "/chat/completions", headers=headers, json=body) as resp:
@@ -372,7 +506,7 @@ class LlmClient:
         profile = self._registry.resolve_profile(model_id)
         pricing = self._registry.get_pricing(model_id)
         api_key = self._settings.api_key_for_env(profile.api_key_env)
-        if not api_key and self._transport is None:
+        if profile.requires_api_key and not api_key and self._transport is None:
             return CallResult(
                 ok=False,
                 content="",
@@ -389,11 +523,18 @@ class LlmClient:
                 http_retries=0,
             )
 
-        headers: dict[str, str] = {
-            "Authorization": f"Bearer {api_key or 'test-key'}",
-            "Content-Type": "application/json",
-            "X-Title": "ExitZero",
-        }
+        if profile.api_protocol == "anthropic":
+            headers: dict[str, str] = {
+                "x-api-key": api_key or "test-key",
+                "anthropic-version": "2023-06-01",
+                "Content-Type": "application/json",
+            }
+        else:
+            headers = {"Content-Type": "application/json"}
+            if api_key or self._transport is not None:
+                headers["Authorization"] = f"Bearer {api_key or 'test-key'}"
+            if profile.provider == "openrouter":
+                headers["X-Title"] = "ExitZero"
         client = self._get_client(profile)
 
         t_start = time.perf_counter()
@@ -428,6 +569,7 @@ class LlmClient:
                         client,
                         headers,
                         body,
+                        protocol=profile.api_protocol,
                         on_progress=on_progress,
                         cancel_event=cancel_event,
                     )
@@ -524,7 +666,12 @@ class LlmClient:
                     low_err = clean_err.lower()
                     mutated = False
                     # 1. Strip removable non-safety params mentioned in error
-                    for rp in REMOVABLE_PARAMS:
+                    removable = list(REMOVABLE_PARAMS) + (
+                        ["reasoning_effort", "reasoning", "thinking"]
+                        if profile.omit_effort_if_unsupported
+                        else []
+                    )
+                    for rp in removable:
                         if rp in body and rp in low_err:
                             stripped_params.add(rp)
                             param_fallbacks.append(f"strip:{rp}")

@@ -8,6 +8,16 @@ import { formatContext } from "../utils/format";
 const PINNED_MODEL_ID = "deepseek/deepseek-v4.1-flash-1214:floor";
 export const FAV_STORAGE_KEY = "exitzero_favorite_models_v1";
 
+const PROVIDER_META: Record<string, { short: string; label: string; cls: string }> = {
+  openrouter: { short: "OR", label: "OpenRouter", cls: "prov-or" },
+  openai: { short: "OAI", label: "OpenAI", cls: "prov-oai" },
+  google: { short: "GEM", label: "Google", cls: "prov-gem" },
+  anthropic: { short: "ANT", label: "Anthropic", cls: "prov-ant" },
+  custom: { short: "PRIV", label: "Private", cls: "prov-priv" },
+};
+
+const DIRECT_OR_SLUG_RE = /^((openai|google|anthropic|custom)::[A-Za-z0-9._:/-]+|[A-Za-z0-9._-]+\/[A-Za-z0-9._:-]+)$/;
+
 export function loadLocalFavorites(): string[] {
   try {
     const raw = window.localStorage.getItem(FAV_STORAGE_KEY);
@@ -52,6 +62,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [providerFilter, setProviderFilter] = useState<string>("all");
   const [popoverPos, setPopoverPos] = useState<{ top: number; left: number; width: number }>({
     top: 0,
     left: 0,
@@ -149,13 +160,30 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
 
   const favSet = useMemo(() => new Set(favorites), [favorites]);
 
+  const availableProviders = useMemo(() => {
+    const present = new Set<string>();
+    for (const m of allItems) present.add(m.provider);
+    for (const p of appConfig?.providers || []) {
+      if (p.configured) present.add(p.id);
+    }
+    const order = ["openrouter", "openai", "google", "anthropic", "custom"];
+    return order.filter((id) => present.has(id));
+  }, [allItems, appConfig]);
+
   const { pinnedItem, favItems, restItems, totalMatches } = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const scoped =
+      providerFilter === "all"
+        ? allItems
+        : allItems.filter((m) => m.provider === providerFilter);
     const matches = q
-      ? allItems.filter(
-          (m) => m.id.toLowerCase().includes(q) || m.label.toLowerCase().includes(q)
+      ? scoped.filter(
+          (m) =>
+            m.id.toLowerCase().includes(q) ||
+            m.label.toLowerCase().includes(q) ||
+            m.provider.toLowerCase().includes(q)
         )
-      : allItems;
+      : scoped;
 
     const pinned = matches.find((m) => m.id === PINNED_MODEL_ID) || null;
     const favs: CatalogModelItem[] = [];
@@ -179,7 +207,19 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
       restItems: rest,
       totalMatches: matches.length,
     };
-  }, [allItems, query, favSet]);
+  }, [allItems, query, favSet, providerFilter]);
+
+  const selectModelId = (id: string) => {
+    onChange(id);
+    if (!IS_STATIC_REPLAY) {
+      fetch("/api/user-data/preferences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ selected_model: id }),
+      }).catch(() => {});
+    }
+    setOpen(false);
+  };
 
   const renderRow = (m: CatalogModelItem, isPinned = false) => {
     const isSelected = m.id === value;
@@ -189,26 +229,20 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
     const priceText =
       inP !== null && inP !== undefined && outP !== null && outP !== undefined
         ? `$${inP}/$${outP}`
-        : "—";
+        : "direct";
+    const pmeta = PROVIDER_META[m.provider] || { short: m.provider.slice(0, 4).toUpperCase(), label: m.provider, cls: "prov-priv" };
 
     return (
       <div
         key={m.id}
         className={`mp-row ${isSelected ? "selected" : ""}`}
-        onClick={() => {
-          onChange(m.id);
-          if (!IS_STATIC_REPLAY) {
-            fetch("/api/user-data/preferences", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ selected_model: m.id }),
-            }).catch(() => {});
-          }
-          setOpen(false);
-        }}
+        onClick={() => selectModelId(m.id)}
       >
         <div className="mp-row-main">
           <div className="mp-row-top">
+            <span className={`mp-prov-badge ${pmeta.cls}`} title={`Provider: ${pmeta.label}`}>
+              {pmeta.short}
+            </span>
             <span className="mp-row-label">{m.label}</span>
             {isPinned && <span className="mp-pin-badge">PINNED</span>}
           </div>
@@ -231,6 +265,12 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
       </div>
     );
   };
+
+  const trimmedQ = query.trim();
+  const canUseManualId =
+    trimmedQ.length > 0 &&
+    DIRECT_OR_SLUG_RE.test(trimmedQ) &&
+    !allItems.some((m) => m.id === trimmedQ);
 
   return (
     <>
@@ -260,7 +300,13 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
                 className="mp-search-input"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={`Search ${allItems.length} OpenRouter models…`}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && canUseManualId) {
+                    e.preventDefault();
+                    selectModelId(trimmedQ);
+                  }
+                }}
+                placeholder={`Search ${allItems.length} models across all providers…`}
               />
               {query && (
                 <button
@@ -275,7 +321,43 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
               <span className="mp-count">{totalMatches}</span>
             </div>
 
+            {availableProviders.length > 1 && (
+              <div className="mp-prov-bar">
+                <button
+                  type="button"
+                  className={`pill-btn sm ${providerFilter === "all" ? "active" : ""}`}
+                  onClick={() => setProviderFilter("all")}
+                >
+                  All
+                </button>
+                {availableProviders.map((pid) => (
+                  <button
+                    key={pid}
+                    type="button"
+                    className={`pill-btn sm ${providerFilter === pid ? "active" : ""}`}
+                    onClick={() => setProviderFilter(pid)}
+                  >
+                    {PROVIDER_META[pid]?.label || pid}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="mp-list">
+              {canUseManualId && (
+                <div className="mp-row selected" onClick={() => selectModelId(trimmedQ)}>
+                  <div className="mp-row-main">
+                    <div className="mp-row-top">
+                      <span className="mp-pin-badge">DIRECT</span>
+                      <span className="mp-row-label">Use "{trimmedQ}"</span>
+                    </div>
+                    <div className="mp-row-sub">
+                      <span className="mp-row-id">Press Enter or click to select custom model ID</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {pinnedItem && renderRow(pinnedItem, true)}
 
               {favItems.length > 0 && (

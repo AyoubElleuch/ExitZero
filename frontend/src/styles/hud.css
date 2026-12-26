@@ -1021,6 +1021,58 @@
   flex-shrink: 0;
 }
 
+.mp-prov-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+  overflow-x: auto;
+}
+
+.mp-prov-badge {
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  padding: 1px 4px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  background: var(--bg-inset);
+}
+
+.mp-prov-badge.prov-or {
+  color: #60a5fa;
+  border-color: rgba(46, 124, 246, 0.4);
+  background: rgba(46, 124, 246, 0.12);
+}
+
+.mp-prov-badge.prov-oai {
+  color: var(--emerald);
+  border-color: rgba(38, 208, 124, 0.4);
+  background: var(--emerald-soft);
+}
+
+.mp-prov-badge.prov-gem {
+  color: #c084fc;
+  border-color: rgba(192, 132, 252, 0.4);
+  background: rgba(192, 132, 252, 0.12);
+}
+
+.mp-prov-badge.prov-ant {
+  color: var(--amber);
+  border-color: rgba(245, 166, 35, 0.45);
+  background: var(--amber-soft);
+}
+
+.mp-prov-badge.prov-priv {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+  background: var(--bg-panel-alt);
+}
+
 .mp-row-sub {
   display: flex;
   align-items: center;

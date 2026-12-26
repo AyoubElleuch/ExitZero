@@ -86,11 +86,10 @@ export const Header: React.FC<{ onSelectPack?: (pack: PackId) => void }> = ({ on
         </div>
 
         <div className={`mode-badge ${badgeClass}`} title={badgeSub}>
-          <span className={`mode-dot ${pulsing ? "pulse" : ""}`} />
-          <span>{badgeLabel}</span>
-          <span style={{ fontWeight: 400, opacity: 0.72, fontSize: 9, letterSpacing: "0.03em" }}>
-            {badgeSub}
-          </span>
+          <span className={`mode-bar ${pulsing ? "pulse" : ""}`} />
+          <span className="mode-label">{badgeLabel}</span>
+          <span className="mode-sep" />
+          <span className="mode-sub">{badgeSub}</span>
         </div>
 
         <div className="tier-group" role="group" aria-label="Benchmark difficulty">

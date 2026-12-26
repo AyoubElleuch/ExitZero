@@ -50,6 +50,7 @@ export const App: React.FC = () => {
     runIds: string[];
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [loadingReplay, setLoadingReplay] = useState(false);
 
   const hudMode = useHudStore((s) => s.hudMode);
   const streamConnected = useHudStore((s) => s.streamConnected);
@@ -135,6 +136,7 @@ export const App: React.FC = () => {
     async (runIdOrSlug: string, autoPlay = true) => {
       stopSubscriptions();
       const store = useHudStore.getState();
+      setLoadingReplay(true);
       try {
         const res = await dataSource.getRunEvents(runIdOrSlug, 0);
         const targetMeta = store.runsList.find(
@@ -177,6 +179,8 @@ export const App: React.FC = () => {
         if (autoPlay) engine.play();
       } catch (e) {
         store.setToastError(String(e));
+      } finally {
+        setLoadingReplay(false);
       }
     },
     [dataSource, stopSubscriptions]
@@ -511,13 +515,14 @@ export const App: React.FC = () => {
       </footer>
 
       <ReplayBar
+        loading={loadingReplay}
         onTogglePlay={() => {
           const eng = replayRef.current;
           if (!eng) return;
           if (eng.isPlaying()) eng.pause();
           else eng.play();
         }}
-        onSeek={(ms) => replayRef.current?.seek(ms)}
+        onSeek={(ms) => replayRef.current?.seekSmooth(ms)}
         onSpeed={(sp: ReplaySpeed) => {
           const eng = replayRef.current;
           if (!eng) return;

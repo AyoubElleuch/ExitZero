@@ -59,11 +59,11 @@ export const SurfacesPanel: React.FC<{ onRefresh?: () => Promise<void> }> = ({ o
                   : sf.status;
             return (
               <div key={sf.id} className="surface-row" title={sf.detail}>
-                <span style={{ display: "inline-flex", alignItems: "center", color: "var(--text-primary)" }}>
-                  <span className={`status-dot ${sf.status}`} />
+                <span className="surface-name">
+                  <span className={`status-rail ${sf.status}`} />
                   {sf.label}
                 </span>
-                <span style={{ color: "var(--text-dim)", fontSize: 9, maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <span className="surface-detail">
                   {shortDetail}
                 </span>
               </div>

@@ -51,52 +51,64 @@
 .mode-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   height: 28px;
-  padding: 0 10px;
+  padding: 0 10px 0 8px;
   border-radius: var(--radius-sm);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.08em;
   border: 1px solid var(--border-strong);
-  background: var(--bg-panel-alt);
+  background: var(--bg-inset);
+  color: var(--text-primary);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
+.mode-bar {
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.mode-bar.pulse {
+  animation: ezPulse 1.2s ease-in-out infinite;
+}
+
+.mode-label {
+  color: inherit;
+}
+
+.mode-sep {
+  width: 1px;
+  height: 11px;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+
+.mode-sub {
+  font-weight: 400;
+  font-size: 9px;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+}
+
 .mode-badge.live {
-  border-color: rgba(38, 208, 124, 0.55);
-  background: var(--emerald-soft);
   color: var(--emerald);
 }
 
 .mode-badge.ready {
-  border-color: rgba(46, 124, 246, 0.5);
-  background: var(--blue-soft);
   color: var(--blue);
 }
 
 .mode-badge.replay {
-  border-color: rgba(245, 166, 35, 0.55);
-  background: var(--amber-soft);
   color: var(--amber);
 }
 
 .mode-badge.disconnected {
-  border-color: rgba(255, 77, 94, 0.65);
-  background: var(--red-soft);
   color: var(--red);
-}
-
-.mode-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.mode-dot.pulse {
-  animation: ezPulse 1.2s ease-in-out infinite;
 }
 
 @keyframes ezPulse {
@@ -682,33 +694,55 @@
   cursor: not-allowed;
 }
 
-/* Surfaces / rollout list */
+/* Surfaces / runtime list */
 .surface-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   font-size: 10px;
-  padding: 3px 0;
-  border-bottom: 1px solid rgba(30, 36, 48, 0.5);
+  padding: 4px 2px;
+  border-bottom: 1px solid rgba(30, 36, 48, 0.45);
 }
 
 .surface-row:last-child {
   border-bottom: none;
 }
 
-.status-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  margin-right: 6px;
+.surface-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.status-dot.ok { background: var(--emerald); }
-.status-dot.no_key,
-.status-dot.gated,
-.status-dot.degraded { background: var(--amber); }
-.status-dot.unavailable { background: var(--red); }
+.surface-detail {
+  color: var(--text-dim);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  max-width: 136px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-rail {
+  display: inline-block;
+  width: 2px;
+  height: 11px;
+  border-radius: 1px;
+  flex-shrink: 0;
+}
+
+.status-rail.ok { background: var(--emerald); opacity: 0.85; }
+.status-rail.no_key,
+.status-rail.gated,
+.status-rail.degraded { background: var(--amber); opacity: 0.9; }
+.status-rail.unavailable { background: var(--red); }
 
 /* Bottom panels: RunLog, Bench, Meter */
 .bottom-panel {

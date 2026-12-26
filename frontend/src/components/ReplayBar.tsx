@@ -6,6 +6,7 @@ import { formatDurationMs } from "../utils/format";
 import { RunPicker } from "./RunPicker";
 
 interface ReplayBarProps {
+  loading?: boolean;
   onTogglePlay: () => void;
   onSeek: (ms: number) => void;
   onSpeed: (sp: ReplaySpeed) => void;
@@ -16,6 +17,7 @@ interface ReplayBarProps {
 }
 
 export const ReplayBar: React.FC<ReplayBarProps> = ({
+  loading = false,
   onTogglePlay,
   onSeek,
   onSpeed,
@@ -33,7 +35,17 @@ export const ReplayBar: React.FC<ReplayBarProps> = ({
   const activeRunId = useHudStore((s) => s.activeRunId);
   const replaySlug = useHudStore((s) => s.replaySlug);
 
-  if (hudMode === "live") return null;
+  if (hudMode === "live" && !loading) return null;
+
+  if (loading) {
+    return (
+      <div className="replay-bar">
+        <span className="ez-skel" style={{ width: 54, height: 18 }} />
+        <span style={{ color: "var(--text-secondary)", fontSize: 10 }}>Loading replay…</span>
+        <span className="ez-skel" style={{ width: 140, height: 6 }} />
+      </div>
+    );
+  }
 
   return (
     <div className="replay-bar">

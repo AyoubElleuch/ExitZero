@@ -33,3 +33,13 @@
 - **Verified flags:** `--user-data-dir=<temp>/ez-app-profile --no-first-run --no-default-browser-check --app=<url> --window-size=1600,900 --window-position=60,30`
 - **`default_concurrency_cap`:** `10` (10/10 HTTP 200 on 10-way burst, 0 HTTP 429, mean 870.9 ms)
 
+## Phase 1 Real Headless Run (Gate G1 — P1-T8)
+
+- **Run ID:** `20261226-181722-4b08`
+- **Model:** `deepseek/deepseek-v4.1-flash-1214:floor` (`effort=low`, `lanes=10`, `concurrency=10`)
+- **Result:** `68/72` checks passed · `17/18` tasks verified (`13` first-pass, `4` retry recoveries, `7` retries used) · `17/17` clean-room re-verified
+- **Timing:** `46.38s` wall vs `245.91s` sum-of-tasks (`5.30x` speedup)
+- **Cost & tokens:** `$0.00692` (`25` calls, `74,981` tokens, `3,584` cached)
+- **Integrity:** `state == fold_events(events.jsonl)` verified, `events_sha256` prefix verified
+
+

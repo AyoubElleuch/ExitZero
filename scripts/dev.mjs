@@ -21,7 +21,6 @@ function findPython() {
 
   for (const exe of candidates) {
     if (!exe) continue;
-    if ((exe.includes(path.sep) || exe.includes("/")) && !fs.existsSync(exe)) continue;
     if (spawnSync(exe, ["-c", "import fastapi, uvicorn"], { stdio: "ignore", timeout: 5000 }).status === 0) {
       return exe;
     }

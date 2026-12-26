@@ -32,7 +32,7 @@ function findPython() {
   }
 
   for (const exe of candidates) {
-    if ((exe.includes(path.sep) || exe.includes("/")) && !fs.existsSync(exe)) continue;
+    if (!exe) continue;
     const chk = spawnSync(exe, ["-c", "import fastapi, uvicorn, pydantic_settings"], {
       stdio: "ignore",
       timeout: 5000,

@@ -1,0 +1,83 @@
+{
+  "source": "fallback_snapshot",
+  "fetched_at": "2026-12-26",
+  "models": {
+    "moonshotai/kimi-k3.2-flash": {
+      "input_per_m": 0.3,
+      "output_per_m": 1.2,
+      "cache_read_per_m": 0.006,
+      "cache_write_per_m": null,
+      "context_length": 1048576
+    },
+    "kimi-k3.2-flash": {
+      "input_per_m": 0.3,
+      "output_per_m": 1.2,
+      "cache_read_per_m": 0.006,
+      "cache_write_per_m": null,
+      "context_length": 1048576
+    },
+    "kimi-k3.1-pro": {
+      "input_per_m": 0.3,
+      "output_per_m": 8.0,
+      "cache_read_per_m": 0.15,
+      "cache_write_per_m": null,
+      "context_length": 1048576
+    },
+    "moonshotai/kimi-k3.1-pro": {
+      "input_per_m": 0.3,
+      "output_per_m": 8.0,
+      "cache_read_per_m": 0.15,
+      "cache_write_per_m": null,
+      "context_length": 1048576
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "input_per_m": 0.02,
+      "output_per_m": 0.1,
+      "cache_read_per_m": 0.018,
+      "cache_write_per_m": null,
+      "context_length": 1048576
+    },
+    "deepseek/deepseek-v4.1-flash": {
+      "input_per_m": 0.05,
+      "output_per_m": 0.24,
+      "cache_read_per_m": 0.018,
+      "cache_write_per_m": null,
+      "context_length": 1048576
+    },
+    "minimax/minimax-m3.1-flash": {
+      "input_per_m": 0.075,
+      "output_per_m": 0.3,
+      "cache_read_per_m": 0.0075,
+      "cache_write_per_m": null,
+      "context_length": 1048576
+    },
+    "minimax/minimax-m4": {
+      "input_per_m": 0.8,
+      "output_per_m": 3.1,
+      "cache_read_per_m": 0.05,
+      "cache_write_per_m": null,
+      "context_length": 1048576
+    },
+    "qwen/qwen4-35b-a3b": {
+      "input_per_m": 0.02,
+      "output_per_m": 0.15,
+      "cache_read_per_m": null,
+      "cache_write_per_m": null,
+      "context_length": 1048576
+    },
+    "openai/gpt-6.2-sol": {
+      "input_per_m": 2.0,
+      "output_per_m": 10.0,
+      "cache_read_per_m": 0.1,
+      "cache_write_per_m": 2.5,
+      "context_length": 1050000
+    },
+    "anthropic/claude-opus-5.5": {
+      "input_per_m": 4.0,
+      "output_per_m": 20.0,
+      "cache_read_per_m": 0.2,
+      "cache_write_per_m": 5.0,
+      "context_length": 1000000
+    }
+  }
+}

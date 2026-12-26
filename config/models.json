@@ -1,0 +1,168 @@
+{
+  "default_executor_model": "moonshotai/kimi-k3.2-flash",
+  "default_orchestrator_model": "deepseek/deepseek-v4.1-flash-1214",
+  "default_concurrency_cap": 10,
+  "providers": {
+    "openrouter": {
+      "base_url": "https://openrouter.ai/api/v1",
+      "api_key_env": "OPENROUTER_API_KEY",
+      "max_token_param": "max_tokens",
+      "effort_style": "top_level",
+      "omit_sampling": true,
+      "extra_body": {
+        "usage": {
+          "include": true
+        }
+      },
+      "supports_cache_ttl": false,
+      "pricing_url": "https://openrouter.ai/api/v1/models"
+    },
+    "moonshot": {
+      "base_url": "https://api.moonshot.ai/v1",
+      "api_key_env": "MOONSHOT_API_KEY",
+      "max_token_param": "max_completion_tokens",
+      "effort_style": "top_level",
+      "omit_sampling": true,
+      "extra_body": {
+        "stream_options": {
+          "include_usage": true
+        }
+      },
+      "supports_cache_ttl": true
+    }
+  },
+  "models": {
+    "moonshotai/kimi-k3.2-flash": {
+      "provider": "openrouter",
+      "label": "Kimi K3.2 Flash",
+      "short_label": "k3.2-flash",
+      "context_length": 1048576,
+      "allowed_efforts": [
+        "low",
+        "high",
+        "max"
+      ],
+      "notes": "Thinking always on; default effort is max upstream -> always send explicit effort; omit temperature."
+    },
+    "kimi-k3.2-flash": {
+      "provider": "moonshot",
+      "label": "Kimi K3.2 Flash (Moonshot direct)",
+      "short_label": "k3.2-flash",
+      "context_length": 1048576,
+      "allowed_efforts": [
+        "low",
+        "high",
+        "max"
+      ],
+      "notes": "Sales-gated on Moonshot platform per docs 2026-12-26."
+    },
+    "kimi-k3.1-pro": {
+      "provider": "moonshot",
+      "label": "Kimi K3.1 Pro (Moonshot direct)",
+      "short_label": "k3.1-pro",
+      "context_length": 1048576,
+      "allowed_efforts": [
+        "low",
+        "high",
+        "max"
+      ]
+    },
+    "moonshotai/kimi-k3.1-pro": {
+      "provider": "openrouter",
+      "label": "Kimi K3.1 Pro",
+      "short_label": "k3.1-pro",
+      "context_length": 1048576,
+      "allowed_efforts": [
+        "low",
+        "high",
+        "max"
+      ]
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "provider": "openrouter",
+      "label": "DeepSeek V4.1 Flash 1214",
+      "short_label": "ds-v4.1-flash",
+      "context_length": 1048576,
+      "allowed_efforts": [
+        "low",
+        "high",
+        "max"
+      ],
+      "param_overrides": {
+        "omit_effort_if_unsupported": true
+      }
+    },
+    "deepseek/deepseek-v4.1-flash": {
+      "provider": "openrouter",
+      "label": "DeepSeek V4.1 Flash",
+      "short_label": "ds-v4.1-flash",
+      "context_length": 1048576,
+      "allowed_efforts": [
+        "low",
+        "high",
+        "max"
+      ]
+    },
+    "minimax/minimax-m3.1-flash": {
+      "provider": "openrouter",
+      "label": "MiniMax M3.1 Flash",
+      "short_label": "m3.1-flash",
+      "context_length": 1048576,
+      "allowed_efforts": [
+        "low",
+        "high",
+        "max"
+      ]
+    },
+    "minimax/minimax-m4": {
+      "provider": "openrouter",
+      "label": "MiniMax M4",
+      "short_label": "m4",
+      "context_length": 1048576,
+      "allowed_efforts": [
+        "low",
+        "high",
+        "max"
+      ]
+    },
+    "qwen/qwen4-35b-a3b": {
+      "provider": "openrouter",
+      "label": "Qwen4 35B A3B",
+      "short_label": "qwen4-35b",
+      "context_length": 1048576,
+      "allowed_efforts": [
+        "low",
+        "high",
+        "max"
+      ]
+    },
+    "openai/gpt-6.2-sol": {
+      "provider": "openrouter",
+      "label": "GPT 6.2 Sol",
+      "short_label": "gpt-6.2-sol",
+      "context_length": 1050000,
+      "allowed_efforts": [
+        "low",
+        "high",
+        "max"
+      ],
+      "param_overrides": {
+        "omit_sampling": true
+      }
+    },
+    "anthropic/claude-opus-5.5": {
+      "provider": "openrouter",
+      "label": "Claude Opus 5.5",
+      "short_label": "opus-5.5",
+      "context_length": 1000000,
+      "allowed_efforts": [
+        "low",
+        "high",
+        "max"
+      ],
+      "param_overrides": {
+        "omit_sampling": true
+      }
+    }
+  }
+}

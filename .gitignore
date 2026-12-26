@@ -1,0 +1,27 @@
+# Secrets & local runtime state
+.env
+.env.*
+!.env.example
+runs/
+assets/recordings/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+*.joblib
+
+# Node / Frontend builds
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/dist-static/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.tmp
+*.log

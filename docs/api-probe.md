@@ -24,3 +24,12 @@
 - **HTTP 200:** `10/10` · **HTTP 429:** `0/10`
 - **Mean / Max latency:** `870.9 ms` / `1290.7 ms`
 - **Recommended `concurrency_cap`:** `10`
+
+## Launcher Flags Verified (P0-T3)
+
+- **Windows primary:** `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe` (verified)
+- **Windows fallback:** `C:\Program Files\Google\Chrome\Application\chrome.exe` (verified)
+- **macOS / Linux support (planned in `scripts/start.mjs`):** auto-detect Chrome / Edge / Chromium binary (`google-chrome`, `chromium`, `microsoft-edge`, `/Applications/Google Chrome.app/...`, `/Applications/Microsoft Edge.app/...`) with fallback to system default browser (`open` / `xdg-open`).
+- **Verified flags:** `--user-data-dir=<temp>/ez-app-profile --no-first-run --no-default-browser-check --app=<url> --window-size=1600,900 --window-position=60,30`
+- **`default_concurrency_cap`:** `10` (10/10 HTTP 200 on 10-way burst, 0 HTTP 429, mean 870.9 ms)
+

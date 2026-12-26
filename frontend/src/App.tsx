@@ -1,6 +1,368 @@
-import React from "react";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
+import { AssemblePanel } from "./components/AssemblePanel";
+import { BenchPanel } from "./components/BenchPanel";
+import { CommandBar } from "./components/CommandBar";
+import { Header } from "./components/Header";
+import { InspectorDrawer } from "./components/InspectorDrawer";
+import { MeterPanel } from "./components/MeterPanel";
+import { ModelPanel } from "./components/ModelPanel";
+import { OrchestratorPanel } from "./components/OrchestratorPanel";
+import { PricePanel } from "./components/PricePanel";
+import { ReplayBar } from "./components/ReplayBar";
+import { RunLocallyModal } from "./components/RunLocallyModal";
+import { RunLogPanel } from "./components/RunLogPanel";
+import { StageFrame } from "./components/StageFrame";
+import { SurfacesPanel } from "./components/SurfacesPanel";
+import { Ticker } from "./components/Ticker";
+import { TokensPanel } from "./components/TokensPanel";
+import { VerifyPanel } from "./components/VerifyPanel";
+import { WireCanvas } from "./components/WireCanvas";
+import { WorkerLanes } from "./components/WorkerLanes";
+import { IS_STATIC_REPLAY } from "./config";
 import { DebugPage } from "./pages/DebugPage";
+import { findNextRetryMs, ReplayEngine, type ReplaySpeed } from "./replay/ReplayEngine";
+import { useHudStore } from "./state/store";
+import { LiveApiSource } from "./transport/LiveApiSource";
+import { StaticFileSource } from "./transport/StaticFileSource";
+import type { DataSource } from "./transport/types";
+import type { ParsedCommand } from "./utils/commands";
 
 export const App: React.FC = () => {
-  return <DebugPage />;
+  if (!IS_STATIC_REPLAY && window.location.pathname === "/debug") {
+    return <DebugPage />;
+  }
+
+  const dataSource: DataSource = useMemo(
+    () => (IS_STATIC_REPLAY ? new StaticFileSource() : new LiveApiSource()),
+    []
+  );
+  const liveApi = dataSource.mode === "live" ? (dataSource as LiveApiSource) : null;
+
+  const unsubWsRef = useRef<(() => void) | null>(null);
+  const replayRef = useRef<ReplayEngine | null>(null);
+
+  const hudMode = useHudStore((s) => s.hudMode);
+  const streamConnected = useHudStore((s) => s.streamConnected);
+  const runState = useHudStore((s) => s.runState);
+
+  const stopSubscriptions = useCallback(() => {
+    if (unsubWsRef.current) {
+      unsubWsRef.current();
+      unsubWsRef.current = null;
+    }
+    if (replayRef.current) {
+      replayRef.current.destroy();
+      replayRef.current = null;
+    }
+  }, []);
+
+  const refreshMetadata = useCallback(async () => {
+    const store = useHudStore.getState();
+    try {
+      const [cfg, runs, bench, prov] = await Promise.all([
+        dataSource.getConfig(),
+        dataSource.listRuns(),
+        dataSource.getBench(),
+        dataSource.getProvidersStatus(false),
+      ]);
+      store.setAppConfig(cfg);
+      store.setRunsList(runs);
+      store.setBenchData(bench);
+      store.setProvidersStatus(prov);
+    } catch (e) {
+      store.setToastError(String(e));
+    }
+  }, [dataSource]);
+
+  const attachLiveRun = useCallback(
+    (runId: string) => {
+      if (!liveApi) return;
+      stopSubscriptions();
+      const store = useHudStore.getState();
+      store.setHudMode("live");
+      store.resetRunState();
+      unsubWsRef.current = liveApi.subscribeRun(runId, 0, {
+        onConnected: () => useHudStore.getState().setStreamConnected(true),
+        onDisconnected: () => useHudStore.getState().setStreamConnected(false),
+        onTerminal: () => {
+          useHudStore.getState().setStreamConnected(false);
+          refreshMetadata();
+        },
+        onEvent: (ev) => useHudStore.getState().applyIncomingEvent(ev),
+      });
+    },
+    [liveApi, stopSubscriptions, refreshMetadata]
+  );
+
+  const loadReplay = useCallback(
+    async (runIdOrSlug: string, autoPlay = true) => {
+      stopSubscriptions();
+      const store = useHudStore.getState();
+      try {
+        const res = await dataSource.getRunEvents(runIdOrSlug, 0);
+        const targetMeta = store.runsList.find(
+          (r) => r.run_id === runIdOrSlug || r.slug === runIdOrSlug
+        );
+        const engine = new ReplayEngine(res.events, {
+          onState: (st, clkMs, lastEv) => {
+            const s = useHudStore.getState();
+            s.setRunState(st);
+            s.setReplayMeta({
+              replayClockMs: clkMs,
+              replayEffectiveRate: engine.getEffectiveRate(),
+            });
+            if (lastEv) {
+              useHudStore.setState({
+                lastEventPulse: {
+                  type: lastEv.type,
+                  seq: lastEv.seq,
+                  workerId: lastEv.data?.worker_id ?? null,
+                  taskId: lastEv.data?.task_id ?? null,
+                  tMs: lastEv.t_ms,
+                },
+              });
+            }
+          },
+          onPlayChange: (playing) => useHudStore.getState().setReplayMeta({ replayPlaying: playing }),
+        });
+        replayRef.current = engine;
+        store.setHudMode(IS_STATIC_REPLAY ? "static-replay" : "replay");
+        store.setReplayMeta({
+          replayDurationMs: engine.durationMs,
+          replayClockMs: 0,
+          replaySpeed: engine.getSpeed(),
+          replayEffectiveRate: engine.getEffectiveRate(),
+          replaySlug: targetMeta?.slug || runIdOrSlug,
+          recordedAtUtc: targetMeta?.started_at || res.events[0]?.ts || null,
+          activeRunId: targetMeta?.run_id || runIdOrSlug,
+        });
+        engine.seek(0);
+        if (autoPlay) engine.play();
+      } catch (e) {
+        store.setToastError(String(e));
+      }
+    },
+    [dataSource, stopSubscriptions]
+  );
+
+  // Initial bootstrap
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      await refreshMetadata();
+      if (!active) return;
+      const store = useHudStore.getState();
+      const params = new URLSearchParams(window.location.search);
+      const qReplay = params.get("replay");
+
+      if (IS_STATIC_REPLAY) {
+        const initialSlug = qReplay || store.runsList[0]?.slug || store.runsList[0]?.run_id;
+        if (initialSlug) {
+          await loadReplay(initialSlug, true);
+        }
+        return;
+      }
+
+      if (liveApi) {
+        try {
+          const h = await liveApi.getHealth();
+          store.setBackendHealth(h.ok, h.python_version);
+          if (qReplay) {
+            await loadReplay(qReplay, true);
+          } else if (h.active_run_id) {
+            attachLiveRun(h.active_run_id);
+          } else if (store.runsList.length > 0) {
+            // Hydrate latest recorded run into replay view? Stay in READY live mode with latest run selectable
+          }
+        } catch {
+          store.setBackendHealth(false, "3.10");
+        }
+      }
+    })();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") useHudStore.getState().closeInspector();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      active = false;
+      window.removeEventListener("keydown", onKeyDown);
+      stopSubscriptions();
+    };
+  }, [refreshMetadata, liveApi, attachLiveRun, loadReplay, stopSubscriptions]);
+
+  const handleCommand = useCallback(
+    async (cmd: ParsedCommand) => {
+      const store = useHudStore.getState();
+      if (cmd.kind === "help") {
+        store.setToastError("/run · /model <id> · /effort low|high|max · /replay <id> · /live · /speed 2|fit45 · /cancel");
+        return;
+      }
+      if (cmd.kind === "model") {
+        store.setSelectedModel(cmd.model);
+        return;
+      }
+      if (cmd.kind === "effort") {
+        store.setSelectedEffort(cmd.effort);
+        return;
+      }
+      if (cmd.kind === "speed") {
+        if (replayRef.current) {
+          replayRef.current.setSpeed(cmd.speed);
+          store.setReplayMeta({
+            replaySpeed: cmd.speed,
+            replayEffectiveRate: replayRef.current.getEffectiveRate(),
+          });
+        }
+        return;
+      }
+      if (cmd.kind === "replay") {
+        await loadReplay(cmd.target, true);
+        return;
+      }
+      if (cmd.kind === "live") {
+        if (IS_STATIC_REPLAY) {
+          store.setRunLocallyOpen(true);
+          return;
+        }
+        stopSubscriptions();
+        store.setHudMode("live");
+        store.resetRunState();
+        return;
+      }
+      if (cmd.kind === "cancel") {
+        if (liveApi && store.runState.run_id && store.runState.status === "running") {
+          try {
+            await liveApi.cancelRun(store.runState.run_id);
+          } catch (e) {
+            store.setToastError(String(e));
+          }
+        }
+        return;
+      }
+      if (cmd.kind === "run") {
+        if (IS_STATIC_REPLAY || !liveApi) {
+          store.setRunLocallyOpen(true);
+          return;
+        }
+        const model = cmd.model || store.selectedModel;
+        const effort = cmd.effort || store.selectedEffort;
+        try {
+          const res = await liveApi.startRun({
+            pack_id: "core-72",
+            model,
+            effort,
+            max_output_tokens: store.maxOutputTokens,
+            budget_usd: store.budgetUsd,
+            concurrency_cap: store.appConfig?.defaults.concurrency_cap ?? 10,
+            llm_review: false,
+            cache_ttl: store.cacheTtl,
+            prompt_options: { spec: true, sig: store.promptSig, trace: store.promptTrace },
+          });
+          attachLiveRun(res.run_id);
+        } catch (e) {
+          store.setToastError(String(e));
+        }
+      }
+    },
+    [liveApi, attachLiveRun, loadReplay, stopSubscriptions]
+  );
+
+  const handleRefreshProviders = useCallback(async () => {
+    const st = await dataSource.getProvidersStatus(true);
+    useHudStore.getState().setProvidersStatus(st);
+  }, [dataSource]);
+
+  const showDisconnectBanner = hudMode === "live" && runState.run_id !== null && runState.status === "running" && !streamConnected;
+
+  return (
+    <StageFrame>
+      <Header />
+
+      <main className="hud-main">
+        <aside className="hud-col-left">
+          <OrchestratorPanel />
+          <ModelPanel />
+          <PricePanel />
+          <SurfacesPanel onRefresh={liveApi ? handleRefreshProviders : undefined} />
+        </aside>
+
+        <section className="hud-col-center">
+          {showDisconnectBanner && (
+            <div className="disconnect-banner">
+              LIVE STREAM DISCONNECTED — reconnecting &amp; backfilling from seq {runState.last_seq}…
+            </div>
+          )}
+          <div className="center-header-strip">
+            <div className="wire-label">
+              DISPATCH
+              <span>task + context</span>
+            </div>
+            <div className="wire-label" style={{ textAlign: "right" }}>
+              MERGE
+              <span>verified checks</span>
+            </div>
+          </div>
+          <WireCanvas />
+          <WorkerLanes />
+        </section>
+
+        <aside className="hud-col-right">
+          <AssemblePanel onLoadReplay={(id) => loadReplay(id, true)} />
+          <VerifyPanel />
+          <TokensPanel />
+        </aside>
+      </main>
+
+      <section className="hud-bottom">
+        <RunLogPanel />
+        <BenchPanel onLoadReplay={(id) => loadReplay(id, true)} />
+        <MeterPanel />
+      </section>
+
+      <footer className="hud-footer-bar">
+        <CommandBar onCommand={handleCommand} />
+        <Ticker />
+      </footer>
+
+      <ReplayBar
+        onTogglePlay={() => {
+          const eng = replayRef.current;
+          if (!eng) return;
+          if (eng.isPlaying()) eng.pause();
+          else eng.play();
+        }}
+        onSeek={(ms) => replayRef.current?.seek(ms)}
+        onSpeed={(sp: ReplaySpeed) => {
+          const eng = replayRef.current;
+          if (!eng) return;
+          eng.setSpeed(sp);
+          useHudStore.getState().setReplayMeta({
+            replaySpeed: sp,
+            replayEffectiveRate: eng.getEffectiveRate(),
+          });
+        }}
+        onNextRetry={() => {
+          const eng = replayRef.current;
+          if (!eng) return;
+          const nxt = findNextRetryMs(eng.events, eng.getClockMs());
+          if (nxt !== null) eng.seek(nxt);
+        }}
+        onSelectRun={(target) => loadReplay(target, true)}
+        onReturnLive={
+          !IS_STATIC_REPLAY
+            ? () => {
+                stopSubscriptions();
+                const s = useHudStore.getState();
+                s.setHudMode("live");
+                s.resetRunState();
+              }
+            : undefined
+        }
+      />
+
+      <InspectorDrawer dataSource={dataSource} />
+      <RunLocallyModal />
+    </StageFrame>
+  );
 };

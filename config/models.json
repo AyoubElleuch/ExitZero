@@ -1,6 +1,6 @@
 {
-  "default_executor_model": "moonshotai/kimi-k3.2-flash",
-  "default_orchestrator_model": "deepseek/deepseek-v4.1-flash-1214",
+  "default_executor_model": "deepseek/deepseek-v4.1-flash-1214:floor",
+  "default_orchestrator_model": "deepseek/deepseek-v4.1-flash-1214:floor",
   "default_concurrency_cap": 10,
   "providers": {
     "openrouter": {
@@ -77,6 +77,16 @@
         "high",
         "max"
       ]
+    },
+    "deepseek/deepseek-v4.1-flash-1214:floor": {
+      "provider": "openrouter",
+      "label": "DeepSeek V4.1 Flash 1214 (Floor)",
+      "short_label": "ds-v4.1-floor",
+      "context_length": 1048576,
+      "allowed_efforts": ["low", "high", "max"],
+      "param_overrides": {
+        "omit_effort_if_unsupported": true
+      }
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "provider": "openrouter",

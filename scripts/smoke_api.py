@@ -293,10 +293,10 @@ async def run_smoke(live: bool, max_total_usd: float) -> int:
 
         or_key = settings.openrouter_api_key
         or_prov = models_cfg["providers"]["openrouter"]
-        chosen_executor = models_cfg["default_executor_model"]
+        chosen_executor = settings.executor_model or models_cfg["default_executor_model"]
 
         if or_key:
-            # 1. Probe Kimi K3.2 Flash across effort levels
+            # 1. Probe chosen default executor across effort levels
             for eff in ("low", "high", "max"):
                 if spent_usd >= max_total_usd:
                     break
@@ -304,13 +304,13 @@ async def run_smoke(live: bool, max_total_usd: float) -> int:
                     client,
                     base_url=or_prov["base_url"],
                     api_key=or_key,
-                    model_id="moonshotai/kimi-k3.2-flash",
+                    model_id=chosen_executor,
                     max_token_param=or_prov["max_token_param"],
                     max_tokens=4096,
                     effort=eff,
                     effort_style=or_prov["effort_style"],
                     extra_body=or_prov.get("extra_body", {}),
-                    price=prices.get("moonshotai/kimi-k3.2-flash", {}),
+                    price=prices.get(chosen_executor, {}),
                     stream=True,
                 )
                 spent_usd += float(r.get("billed_cost_usd") or 0.0)
@@ -321,47 +321,20 @@ async def run_smoke(live: bool, max_total_usd: float) -> int:
                         client,
                         base_url=or_prov["base_url"],
                         api_key=or_key,
-                        model_id="moonshotai/kimi-k3.2-flash",
+                        model_id=chosen_executor,
                         max_token_param=or_prov["max_token_param"],
                         max_tokens=4096,
                         effort="low",
                         effort_style="reasoning_obj",
                         extra_body=or_prov.get("extra_body", {}),
-                        price=prices.get("moonshotai/kimi-k3.2-flash", {}),
+                        price=prices.get(chosen_executor, {}),
                         stream=True,
                     )
                     spent_usd += float(r2.get("billed_cost_usd") or 0.0)
                     results["probes"].append(r2)
                     break
 
-            # 2. Fallback candidates
-            for fallback_id in ("deepseek/deepseek-v4.1-flash-1214", "minimax/minimax-m3.1-flash"):
-                if spent_usd >= max_total_usd:
-                    break
-                r = await probe_completion(
-                    client,
-                    base_url=or_prov["base_url"],
-                    api_key=or_key,
-                    model_id=fallback_id,
-                    max_token_param=or_prov["max_token_param"],
-                    max_tokens=1024,
-                    effort="low",
-                    effort_style=or_prov["effort_style"],
-                    extra_body=or_prov.get("extra_body", {}),
-                    price=prices.get(fallback_id, {}),
-                    stream=True,
-                )
-                spent_usd += float(r.get("billed_cost_usd") or 0.0)
-                results["probes"].append(r)
-
-            k32_ok = any(
-                p["model"] == "moonshotai/kimi-k3.2-flash" and p.get("status") == 200
-                for p in results["probes"]
-            )
-            if not k32_ok:
-                chosen_executor = "deepseek/deepseek-v4.1-flash-1214"
-
-            # 3. 10-way burst concurrency test
+            # 2. 10-way burst concurrency test on chosen executor
             if spent_usd < max_total_usd:
                 coros = [
                     probe_completion(

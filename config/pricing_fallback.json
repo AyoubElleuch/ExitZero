@@ -30,6 +30,13 @@
       "cache_write_per_m": null,
       "context_length": 1048576
     },
+    "deepseek/deepseek-v4.1-flash-1214:floor": {
+      "input_per_m": 0.02,
+      "output_per_m": 0.1,
+      "cache_read_per_m": 0.018,
+      "cache_write_per_m": null,
+      "context_length": 1048576
+    },
     "deepseek/deepseek-v4.1-flash-1214": {
       "input_per_m": 0.02,
       "output_per_m": 0.1,

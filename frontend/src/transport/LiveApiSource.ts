@@ -204,6 +204,17 @@ export class LiveApiSource implements LiveDataSource {
         if (closed) return;
         if (ev.code === 4000) {
           closed = true;
+          try {
+            const res = await this.getRunEvents(runId, lastSeq);
+            for (const e of res.events) {
+              if (e.seq > lastSeq) {
+                lastSeq = e.seq;
+              }
+              cb.onEvent(e);
+            }
+          } catch {
+            // ignore backfill error on terminal close
+          }
           cb.onTerminal("completed");
           return;
         }

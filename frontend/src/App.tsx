@@ -219,8 +219,34 @@ export const App: React.FC = () => {
       if (e.key === "Escape") useHudStore.getState().closeInspector();
     };
     window.addEventListener("keydown", onKeyDown);
+
+    // Liveness watchdog: if a live run appears running in UI but ended on backend, backfill & unlock automatically
+    const watchdog = window.setInterval(async () => {
+      if (!liveApi) return;
+      const st = useHudStore.getState();
+      if (st.hudMode !== "live" || !st.runState.run_id || st.runState.status !== "running") return;
+      try {
+        const h = await liveApi.getHealth();
+        if (h.active_run_id !== st.runState.run_id) {
+          const res = await liveApi.getRunEvents(st.runState.run_id, st.runState.last_seq);
+          for (const ev of res.events) {
+            useHudStore.getState().applyIncomingEvent(ev);
+          }
+          if (useHudStore.getState().runState.status === "running") {
+            useHudStore.getState().resetRunState();
+          }
+          stopSubscriptions();
+          useHudStore.getState().setStreamConnected(false);
+          refreshMetadata();
+        }
+      } catch {
+        // ignore transient poll errors
+      }
+    }, 8000);
+
     return () => {
       active = false;
+      window.clearInterval(watchdog);
       window.removeEventListener("keydown", onKeyDown);
       stopSubscriptions();
     };
@@ -267,10 +293,32 @@ export const App: React.FC = () => {
       }
       if (cmd.kind === "cancel") {
         if (liveApi && store.runState.run_id && store.runState.status === "running") {
+          const rid = store.runState.run_id;
           try {
-            await liveApi.cancelRun(store.runState.run_id);
+            await liveApi.cancelRun(rid);
           } catch (e) {
-            store.setToastError(String(e));
+            const msg = String(e);
+            // If backend says 409 (already ended/cancelled), resync instead of staying stuck!
+            if (!msg.includes("409") && !msg.includes("run_not_active")) {
+              store.setToastError(msg);
+            }
+          }
+          // Always backfill final events and ensure UI unlocks cleanly
+          try {
+            const res = await liveApi.getRunEvents(rid, useHudStore.getState().runState.last_seq);
+            for (const ev of res.events) {
+              useHudStore.getState().applyIncomingEvent(ev);
+            }
+            if (res.terminal || useHudStore.getState().runState.status !== "running") {
+              stopSubscriptions();
+              useHudStore.getState().setStreamConnected(false);
+              await refreshMetadata();
+            }
+          } catch {
+            stopSubscriptions();
+            useHudStore.getState().setStreamConnected(false);
+            useHudStore.getState().resetRunState();
+            await refreshMetadata();
           }
         }
         return;

@@ -12,7 +12,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from backend.recorder import read_events
 
 MAX_SUBSCRIBERS = 16
-SUBSCRIBER_QUEUE_MAX = 1000
+SUBSCRIBER_QUEUE_MAX = 4000
 HEARTBEAT_INTERVAL_S = 15.0
 
 
@@ -50,11 +50,14 @@ class WsHub:
                 self._subs.pop(sub.run_id, None)
 
     def publish(self, run_id: str, envelope: dict[str, Any]) -> None:
-        """Non-blocking fan-out to subscribers; marks slow clients overflowed (close 1013)."""
+        """Non-blocking fan-out to subscribers; drops redundant progress ticks before overflowing."""
         bucket = self._subs.get(run_id)
         if not bucket:
             return
+        is_progress = envelope.get("type") == "worker_progress"
         for sub in list(bucket):
+            if is_progress and sub.queue.qsize() >= int(SUBSCRIBER_QUEUE_MAX * 0.75):
+                continue
             try:
                 sub.queue.put_nowait(envelope)
             except asyncio.QueueFull:
@@ -81,17 +84,43 @@ async def handle_run_ws(
 
     await websocket.accept()
 
+    send_lock = asyncio.Lock()
+    ws_closed = False
+
+    async def safe_send(payload: dict[str, Any]) -> bool:
+        nonlocal ws_closed
+        async with send_lock:
+            if ws_closed:
+                return False
+            try:
+                await websocket.send_json(payload)
+                return True
+            except Exception:
+                ws_closed = True
+                return False
+
+    async def safe_close(code: int, reason: str) -> None:
+        nonlocal ws_closed
+        async with send_lock:
+            if ws_closed:
+                return
+            ws_closed = True
+            try:
+                await websocket.close(code=code, reason=reason)
+            except Exception:
+                pass
+
     async def _recv_pings() -> None:
         try:
-            while True:
+            while not ws_closed:
                 raw = await websocket.receive_text()
                 try:
                     msg = json.loads(raw)
                 except Exception:
                     continue
                 if isinstance(msg, dict) and msg.get("control") == "ping":
-                    await websocket.send_json({"control": "pong"})
-        except (WebSocketDisconnect, Exception):
+                    await safe_send({"control": "pong"})
+        except (WebSocketDisconnect, RuntimeError, Exception):
             pass
 
     recv_task = asyncio.create_task(_recv_pings())
@@ -101,14 +130,16 @@ async def handle_run_ws(
         all_existing = read_events(run_dir, after_seq=0)
         pre_seq = all_existing[-1]["seq"] if all_existing else 0
 
-        await websocket.send_json({"control": "hello", "run_id": run_id, "last_seq": pre_seq})
+        if not await safe_send({"control": "hello", "run_id": run_id, "last_seq": pre_seq}):
+            return
 
         last_sent = after_seq
         terminal_status: str | None = None
         for ev in backfill:
             seq = int(ev["seq"])
             if seq > last_sent:
-                await websocket.send_json(ev)
+                if not await safe_send(ev):
+                    return
                 last_sent = seq
                 if ev.get("type") == "run_completed":
                     terminal_status = str(ev["data"].get("status", "completed"))
@@ -118,33 +149,36 @@ async def handle_run_ws(
             terminal_status = str(all_existing[-1]["data"].get("status", "completed"))
 
         if terminal_status is not None:
-            await websocket.send_json({"control": "end", "status": terminal_status, "last_seq": last_sent})
-            await websocket.close(code=4000, reason="run terminal")
+            await safe_send({"control": "end", "status": terminal_status, "last_seq": last_sent})
+            await safe_close(code=4000, reason="run terminal")
             return
 
         # Live streaming loop
-        while True:
+        while not ws_closed:
             if sub.overflowed:
-                await websocket.close(code=1013, reason="slow consumer overflow")
+                await safe_close(code=1013, reason="slow consumer overflow")
                 return
             try:
                 ev = await asyncio.wait_for(sub.queue.get(), timeout=HEARTBEAT_INTERVAL_S)
             except asyncio.TimeoutError:
-                await websocket.send_json({"control": "ping", "t_ms": 0})
+                if not await safe_send({"control": "ping", "t_ms": 0}):
+                    return
                 continue
 
             seq = int(ev["seq"])
             if seq <= last_sent:
                 continue
-            await websocket.send_json(ev)
+            if not await safe_send(ev):
+                return
             last_sent = seq
             if ev.get("type") == "run_completed":
                 status = str(ev["data"].get("status", "completed"))
-                await websocket.send_json({"control": "end", "status": status, "last_seq": last_sent})
-                await websocket.close(code=4000, reason="run terminal")
+                await safe_send({"control": "end", "status": status, "last_seq": last_sent})
+                await safe_close(code=4000, reason="run terminal")
                 return
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
+        ws_closed = True
         recv_task.cancel()
         hub.unsubscribe(sub)

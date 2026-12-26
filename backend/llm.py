@@ -280,7 +280,16 @@ class LlmClient:
                     raw_err = (await resp.aread()).decode("utf-8", errors="replace")[:4096]
                     raise _HttpStatusError(resp.status_code, raw_err, dict(resp.headers))
 
-                async for line in resp.aiter_lines():
+                line_iter = resp.aiter_lines()
+                while True:
+                    if cancel_event is not None and cancel_event.is_set():
+                        raise asyncio.CancelledError("Run cancelled during SSE stream")
+                    try:
+                        line = await asyncio.wait_for(line_iter.__anext__(), timeout=45.0)
+                    except StopAsyncIteration:
+                        break
+                    except asyncio.TimeoutError:
+                        raise asyncio.TimeoutError("SSE stream stalled for >45s without data")
                     if cancel_event is not None and cancel_event.is_set():
                         raise asyncio.CancelledError("Run cancelled during SSE stream")
                     if not line or line.startswith(":"):
@@ -414,16 +423,34 @@ class LlmClient:
             )
 
             try:
-                content, usage, req_id, finish_reason, ttft_ms, gw_req_id = await asyncio.wait_for(
+                http_task = asyncio.create_task(
                     self._single_http_call(
                         client,
                         headers,
                         body,
                         on_progress=on_progress,
                         cancel_event=cancel_event,
-                    ),
-                    timeout=self._call_timeout_s,
+                    )
                 )
+                if cancel_event is not None:
+                    cancel_wait = asyncio.create_task(cancel_event.wait())
+                    done, pending = await asyncio.wait(
+                        {http_task, cancel_wait},
+                        timeout=self._call_timeout_s,
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                    for p in pending:
+                        p.cancel()
+                    if not done:
+                        raise asyncio.TimeoutError(f"LLM call exceeded {self._call_timeout_s}s timeout")
+                    if cancel_wait in done and cancel_event.is_set():
+                        raise asyncio.CancelledError("Run cancelled during HTTP call")
+                    content, usage, req_id, finish_reason, ttft_ms, gw_req_id = http_task.result()
+                else:
+                    content, usage, req_id, finish_reason, ttft_ms, gw_req_id = await asyncio.wait_for(
+                        http_task,
+                        timeout=self._call_timeout_s,
+                    )
                 if limiter is not None:
                     await limiter.on_success()
                 latency_ms = int((time.perf_counter() - t_start) * 1000)

@@ -47,13 +47,17 @@ export const ThemePicker: React.FC = () => {
   const setTheme = useHudStore((s) => s.setTheme);
   const layout = useHudStore((s) => s.layout);
   const resetLayout = useHudStore((s) => s.resetLayout);
+  const lowFx = useHudStore((s) => s.lowFx);
+  const toggleLowFx = useHudStore((s) => s.toggleLowFx);
 
   const [open, setOpen] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; right: number }>({ top: 52, right: 16 });
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
+  const active = THEMES.find((t) => t.id === theme) || THEMES[0];
   const isCustomLayout = (Object.keys(DEFAULT_LAYOUT) as Array<keyof typeof DEFAULT_LAYOUT>).some(
     (k) => layout[k] !== DEFAULT_LAYOUT[k]
   );
@@ -66,6 +70,7 @@ export const ThemePicker: React.FC = () => {
         right: Math.max(12, window.innerWidth - rect.right),
       });
     }
+    setAppearanceOpen(false);
     setOpen(true);
   };
 
@@ -101,7 +106,7 @@ export const ThemePicker: React.FC = () => {
         className={`pill-btn ${open ? "active" : ""}`}
         style={{ padding: "0 8px" }}
         onClick={() => (open ? setOpen(false) : openMenu())}
-        title="Settings — appearance & view layout"
+        title="Settings — appearance, layout & FX"
         aria-label="Settings"
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
@@ -114,54 +119,67 @@ export const ThemePicker: React.FC = () => {
         createPortal(
           <div
             ref={popoverRef}
-            className="mp-popover theme-popover"
-            style={{ top: pos.top, right: pos.right, width: 256 }}
+            className="mp-popover settings-popover"
+            style={{ top: pos.top, right: pos.right, width: 264 }}
           >
             <div className="rp-header">
-              <span>APPEARANCE</span>
-              <span className="mp-count">{THEMES.length}</span>
-            </div>
-            <div className="mp-list">
-              {THEMES.map((t) => {
-                const isSelected = t.id === theme;
-                return (
-                  <div
-                    key={t.id}
-                    className={`mp-row ${isSelected ? "selected" : ""}`}
-                    onClick={() => setTheme(t.id)}
-                  >
-                    <div className="mp-row-main">
-                      <div className="mp-row-top">
-                        <span className="mp-row-label">{t.name}</span>
-                      </div>
-                      <div className="mp-row-sub">
-                        <span className="mp-row-id">{t.desc}</span>
-                      </div>
-                    </div>
-                    <div className="theme-swatches" aria-hidden="true">
-                      {t.swatches.map((hex, i) => (
-                        <span key={i} style={{ background: hex }} />
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
+              <span>SETTINGS</span>
             </div>
 
-            <div
-              style={{
-                padding: "8px 10px",
-                borderTop: "1px solid var(--border-hairline)",
-                background: "var(--bg-inset)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
-              }}
+            {/* 1. Appearance (collapsed by default) */}
+            <button
+              type="button"
+              className={`settings-row settings-accordion ${appearanceOpen ? "open" : ""}`}
+              onClick={() => setAppearanceOpen((v) => !v)}
             >
-              <span style={{ fontSize: 9, color: "var(--text-dim)", letterSpacing: "0.08em" }}>
-                PANEL LAYOUT
+              <span className="settings-label">Appearance</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <span className="theme-swatch-mini" aria-hidden="true">
+                  <span style={{ background: active.swatches[0] }} />
+                  <span style={{ background: active.swatches[2] }} />
+                  <span style={{ background: active.swatches[3] }} />
+                </span>
+                <span style={{ fontSize: 10, color: "var(--text-primary)", fontWeight: 600 }}>
+                  {active.name}
+                </span>
+                <span style={{ fontSize: 10, color: "var(--text-secondary)" }}>
+                  {appearanceOpen ? "▾" : "▸"}
+                </span>
               </span>
+            </button>
+
+            {appearanceOpen && (
+              <div className="mp-list settings-theme-list">
+                {THEMES.map((t) => {
+                  const isSelected = t.id === theme;
+                  return (
+                    <div
+                      key={t.id}
+                      className={`mp-row ${isSelected ? "selected" : ""}`}
+                      onClick={() => setTheme(t.id)}
+                    >
+                      <div className="mp-row-main">
+                        <div className="mp-row-top">
+                          <span className="mp-row-label">{t.name}</span>
+                        </div>
+                        <div className="mp-row-sub">
+                          <span className="mp-row-id">{t.desc}</span>
+                        </div>
+                      </div>
+                      <div className="theme-swatches" aria-hidden="true">
+                        {t.swatches.map((hex, i) => (
+                          <span key={i} style={{ background: hex }} />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* 2. Panel Layout */}
+            <div className="settings-row">
+              <span className="settings-label">Panel Layout</span>
               <button
                 type="button"
                 className={`pill-btn sm ${isCustomLayout ? "active" : ""}`}
@@ -173,6 +191,27 @@ export const ThemePicker: React.FC = () => {
               >
                 ↺ Reset View
               </button>
+            </div>
+
+            {/* 3. FX */}
+            <div className="settings-row">
+              <span className="settings-label">Wire FX</span>
+              <div className="pill-row">
+                <button
+                  type="button"
+                  className={`pill-btn sm ${!lowFx ? "active" : ""}`}
+                  onClick={() => lowFx && toggleLowFx()}
+                >
+                  Full
+                </button>
+                <button
+                  type="button"
+                  className={`pill-btn sm ${lowFx ? "active" : ""}`}
+                  onClick={() => !lowFx && toggleLowFx()}
+                >
+                  Low
+                </button>
+              </div>
             </div>
           </div>,
           document.body

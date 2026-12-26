@@ -175,13 +175,13 @@
   height: 22px;
   padding: 0 8px;
   font-size: 10px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
   white-space: nowrap;
   border: 1px solid transparent;
   border-radius: 3px;
   background: transparent;
-  color: var(--text-dim);
+  color: var(--text-secondary);
   cursor: pointer;
   transition: background 110ms ease, color 110ms ease, border-color 110ms ease;
 }
@@ -269,8 +269,9 @@
 
 .wire-label {
   font-size: 9px;
+  font-weight: 600;
   letter-spacing: 0.16em;
-  color: var(--text-dim);
+  color: var(--text-secondary);
   text-transform: uppercase;
 }
 
@@ -348,8 +349,9 @@
 }
 
 .lane-model {
-  font-size: 8px;
-  color: var(--text-dim);
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--text-secondary);
   display: block;
 }
 
@@ -480,9 +482,10 @@
 }
 
 .kpi-lbl {
-  font-size: 8px;
-  letter-spacing: 0.1em;
-  color: var(--text-dim);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
   margin-top: 2px;
 }
 
@@ -525,7 +528,7 @@
   height: 26px;
   padding: 0 9px;
   font-size: 10px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
   white-space: nowrap;
   flex-shrink: 0;
@@ -721,8 +724,9 @@
 }
 
 .surface-detail {
-  color: var(--text-dim);
-  font-size: 9px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   max-width: 136px;
   overflow: hidden;
@@ -1003,6 +1007,53 @@
   height: 14px;
   border-radius: 2px;
   border: 1px solid rgba(128, 128, 128, 0.35);
+}
+
+/* Settings Popover Rows */
+.settings-popover {
+  max-height: 440px;
+}
+
+.settings-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border: none;
+  border-bottom: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  text-align: left;
+}
+
+.settings-row:last-child {
+  border-bottom: none;
+}
+
+.settings-accordion {
+  cursor: pointer;
+  transition: background 110ms ease;
+}
+
+.settings-accordion:hover,
+.settings-accordion.open {
+  background: var(--bg-hover);
+}
+
+.settings-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: 0.04em;
+}
+
+.settings-theme-list {
+  background: var(--bg-inset);
+  border-bottom: 1px solid var(--border-hairline);
+  padding: 4px 6px;
 }
 
 .mp-search-wrap {

@@ -159,13 +159,15 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: var(--text-secondary);
+  color: var(--text-primary);
+  opacity: 0.9;
 }
 
 .panel-meta {
   font-size: 10px;
-  color: var(--text-dim);
-  letter-spacing: 0.06em;
+  font-weight: 500;
+  color: var(--text-secondary);
+  letter-spacing: 0.05em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

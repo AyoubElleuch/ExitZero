@@ -20,9 +20,7 @@ export const Header: React.FC<{ onSelectPack?: (pack: PackId) => void }> = ({ on
   const recordedAtUtc = useHudStore((s) => s.recordedAtUtc);
   const replayEffectiveRate = useHudStore((s) => s.replayEffectiveRate);
   const replaySpeed = useHudStore((s) => s.replaySpeed);
-  const lowFx = useHudStore((s) => s.lowFx);
   const closeInspector = useHudStore((s) => s.closeInspector);
-  const toggleLowFx = useHudStore((s) => s.toggleLowFx);
   const setRunLocallyOpen = useHudStore((s) => s.setRunLocallyOpen);
 
   // Honest ModeBadge computation
@@ -141,10 +139,6 @@ export const Header: React.FC<{ onSelectPack?: (pack: PackId) => void }> = ({ on
         )}
 
         <ThemePicker />
-
-        <button className={`pill-btn ${lowFx ? "active" : ""}`} onClick={toggleLowFx} title="Reduce wire animations">
-          {lowFx ? "LOW FX" : "FX"}
-        </button>
 
         {hudMode === "static-replay" && (
           <button className="pill-btn active" onClick={() => setRunLocallyOpen(true)}>

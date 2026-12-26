@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "run_id": "20261226-181722-4b08",
+  "task_id": "mvcc_kv",
+  "tag": "MVCC-STORE",
+  "title": "Snapshot MVCC key-value store",
+  "signature": "class MVCCStore:\n    def put(self, key: str, value: object) -> int: ...\n    def delete(self, key: str) -> int: ...\n    def get(self, key: str, rev: int | None = None) -> object: ...\n    def scan(self, prefix: str, rev: int | None = None) -> list[tuple[str, object]]: ...",
+  "spec_prompt": "Implement an in-memory snapshot MVCCStore in solution.py.\n- Revision counter starts at 0. Every `put(key, value)` or `delete(key)` increments the global revision by 1 and returns the new integer revision (`1, 2, 3, ...`).\n- `put(key, value)` records `(rev, value)` in key's version history.\n- `delete(key)` records a tombstone at the new `rev` so any read at `>= rev` sees the key as absent (returning None), while reads at `< rev` still see the earlier value.\n- `get(key, rev=None)`: if `rev is None`, use current latest revision. If `rev < 0`, raise ValueError. Find the latest version of `key` with version_rev <= rev. Return its value, or None if no version exists <= rev or the latest version <= rev is a tombstone.\n- `scan(prefix, rev=None)`: if `rev is None`, use current latest revision. If `rev < 0`, raise ValueError. Return a sorted list of `(key, value)` pairs for all keys starting with `prefix` whose latest version at `<= rev` exists and is NOT a tombstone (keys first written after `rev` are excluded).",
+  "test_names": [
+    "test_put_revisions_and_snapshot_get",
+    "test_delete_tombstone_preserves_history",
+    "test_scan_prefix_sorted_and_excludes_future",
+    "test_negative_rev_and_missing_keys"
+  ],
+  "check_indices": [
+    56,
+    57,
+    58,
+    59
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "worker_id": "exec-08",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "effort": "low",
+      "status": "completed",
+      "outcome": "passed",
+      "passed_count": 4,
+      "failed_count": 0,
+      "checks": [
+        {
+          "test_name": "test_put_revisions_and_snapshot_get",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        },
+        {
+          "test_name": "test_delete_tombstone_preserves_history",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        },
+        {
+          "test_name": "test_scan_prefix_sorted_and_excludes_future",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        },
+        {
+          "test_name": "test_negative_rev_and_missing_keys",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        }
+      ],
+      "code": "class MVCCStore:\n    def __init__(self) -> None:\n        self._revision = 0\n        # key -> list of (revision, is_tombstone, value)\n        self._versions: dict[str, list[tuple[int, bool, object]]] = {}\n\n    def put(self, key: str, value: object) -> int:\n        self._revision += 1\n        self._versions.setdefault(key, []).append((self._revision, False, value))\n        return self._revision\n\n    def delete(self, key: str) -> int:\n        self._revision += 1\n        self._versions.setdefault(key, []).append((self._revision, True, None))\n        return self._revision\n\n    def _lookup(self, key: str, rev: int) -> tuple[bool, object]:\n        versions = self._versions.get(key)\n        if not versions:\n            return False, None\n\n        lo = 0\n        hi = len(versions)\n        while lo < hi:\n            mid = (lo + hi) // 2\n            if versions[mid][0] <= rev:\n                lo = mid + 1\n            else:\n                hi = mid\n\n        idx = lo - 1\n        if idx < 0:\n            return False, None\n\n        _, is_tombstone, value = versions[idx]\n        if is_tombstone:\n            return False, None\n        return True, value\n\n    def get(self, key: str, rev: int | None = None) -> object:\n        if rev is None:\n            rev = self._revision\n        if rev < 0:\n            raise ValueError(\"revision must be non-negative\")\n\n        found, value = self._lookup(key, rev)\n        return value if found else None\n\n    def scan(self, prefix: str, rev: int | None = None) -> list[tuple[str, object]]:\n        if rev is None:\n            rev = self._revision\n        if rev < 0:\n            raise ValueError(\"revision must be non-negative\")\n\n        result: list[tuple[str, object]] = []\n        for key in sorted(self._versions.keys()):\n            if not key.startswith(prefix):\n                continue\n            found, value = self._lookup(key, rev)\n            if found:\n                result.append((key, value))\n\n        return result\n",
+      "code_sha256": "b8c52457ffafccac26f769ecd5dea83586e79d65ef47925f295ad68e9090d385",
+      "diff_from_prev": "--- (empty)\n+++ attempt_1/solution.py\n@@ -0,0 +1,63 @@\n+class MVCCStore:\n+    def __init__(self) -> None:\n+        self._revision = 0\n+        # key -> list of (revision, is_tombstone, value)\n+        self._versions: dict[str, list[tuple[int, bool, object]]] = {}\n+\n+    def put(self, key: str, value: object) -> int:\n+        self._revision += 1\n+        self._versions.setdefault(key, []).append((self._revision, False, value))\n+        return self._revision\n+\n+    def delete(self, key: str) -> int:\n+        self._revision += 1\n+        self._versions.setdefault(key, []).append((self._revision, True, None))\n+        return self._revision\n+\n+    def _lookup(self, key: str, rev: int) -> tuple[bool, object]:\n+        versions = self._versions.get(key)\n+        if not versions:\n+            return False, None\n+\n+        lo = 0\n+        hi = len(versions)\n+        while lo < hi:\n+            mid = (lo + hi) // 2\n+            if versions[mid][0] <= rev:\n+                lo = mid + 1\n+            else:\n+                hi = mid\n+\n+        idx = lo - 1\n+        if idx < 0:\n+            return False, None\n+\n+        _, is_tombstone, value = versions[idx]\n+        if is_tombstone:\n+            return False, None\n+        return True, value\n+\n+    def get(self, key: str, rev: int | None = None) -> object:\n+        if rev is None:\n+            rev = self._revision\n+        if rev < 0:\n+            raise ValueError(\"revision must be non-negative\")\n+\n+        found, value = self._lookup(key, rev)\n+        return value if found else None\n+\n+    def scan(self, prefix: str, rev: int | None = None) -> list[tuple[str, object]]:\n+        if rev is None:\n+            rev = self._revision\n+        if rev < 0:\n+            raise ValueError(\"revision must be non-negative\")\n+\n+        result: list[tuple[str, object]] = []\n+        for key in sorted(self._versions.keys()):\n+            if not key.startswith(prefix):\n+                continue\n+            found, value = self._lookup(key, rev)\n+            if found:\n+                result.append((key, value))\n+\n+        return result\n",
+      "pytest_output": "....                                                                     [100%]\n\n- generated xml file: <RUN>\\sandbox\\mvcc_kv\\a1\\report.xml -\n\n4 passed in 0.06s\n\n",
+      "pytest_exit_code": 0,
+      "timed_out": false,
+      "pytest_duration_ms": 577,
+      "prompt": "Task: Snapshot MVCC key-value store (`mvcc_kv`)\n\nSpecification:\nImplement an in-memory snapshot MVCCStore in solution.py.\n- Revision counter starts at 0. Every `put(key, value)` or `delete(key)` increments the global revision by 1 and returns the new integer revision (`1, 2, 3, ...`).\n- `put(key, value)` records `(rev, value)` in key's version history.\n- `delete(key)` records a tombstone at the new `rev` so any read at `>= rev` sees the key as absent (returning None), while reads at `< rev` still see the earlier value.\n- `get(key, rev=None)`: if `rev is None`, use current latest revision. If `rev < 0`, raise ValueError. Find the latest version of `key` with version_rev <= rev. Return its value, or None if no version exists <= rev or the latest version <= rev is a tombstone.\n- `scan(prefix, rev=None)`: if `rev is None`, use current latest revision. If `rev < 0`, raise ValueError. Return a sorted list of `(key, value)` pairs for all keys starting with `prefix` whose latest version at `<= rev` exists and is NOT a tombstone (keys first written after `rev` are excluded).\n\nRequired signature:\n```python\nclass MVCCStore:\n    def put(self, key: str, value: object) -> int: ...\n    def delete(self, key: str) -> int: ...\n    def get(self, key: str, rev: int | None = None) -> object: ...\n    def scan(self, prefix: str, rev: int | None = None) -> list[tuple[str, object]]: ...\n```\n\nRespond with only a single ```python code block containing the full contents of `solution.py`.",
+      "system_prompt": "You are an expert Python engineer implementing a single self-contained module `solution.py`.\nRules:\n- Output ONLY one complete ```python code block. No prose, no explanations, no markdown outside that block.\n- Pure Python standard library only. Do NOT import os, sys, subprocess, pathlib, socket, urllib, requests,\n  httpx, ctypes, pytest, threading, multiprocessing, importlib, builtins, shutil, glob, or io.\n- Do NOT use eval, exec, compile, __import__, or open. Do NOT inspect or modify files, tests, or environment.\n- Implement ONLY the requested API in solution.py (you may define private helper functions/classes).\n- Respect exact boundary conditions, exception types, and return types stated in the specification.",
+      "tokens": {
+        "input": 586,
+        "output": 1375,
+        "cached_input": 0,
+        "reasoning": 860
+      },
+      "cost_usd": 0.00020196,
+      "cost_source": "provider_reported",
+      "latency_ms": 5803,
+      "ttft_ms": 1272,
+      "provider_request_id": "gen-1798309044-8KaXUZbxrMe2upCqmLs7",
+      "finish_reason": "stop",
+      "http_retries": 0,
+      "param_fallbacks": [],
+      "ast_guard": {
+        "passed": true,
+        "errors": []
+      },
+      "extract_method": "fence",
+      "started_t_ms": 172,
+      "ended_t_ms": 6641,
+      "duration_ms": 6469
+    }
+  ],
+  "best_attempt": 1,
+  "review": {
+    "clean_room_ok": true,
+    "clean_room_passed": 4,
+    "exit_code": 0,
+    "timed_out": false,
+    "duration_ms": 1625,
+    "checks": [
+      {
+        "test_name": "test_put_revisions_and_snapshot_get",
+        "outcome": "passed",
+        "duration_ms": 1
+      },
+      {
+        "test_name": "test_delete_tombstone_preserves_history",
+        "outcome": "passed",
+        "duration_ms": 1
+      },
+      {
+        "test_name": "test_scan_prefix_sorted_and_excludes_future",
+        "outcome": "passed",
+        "duration_ms": 2
+      },
+      {
+        "test_name": "test_negative_rev_and_missing_keys",
+        "outcome": "passed",
+        "duration_ms": 1
+      }
+    ],
+    "output": "....                                                                     [100%]\n\n- generated xml file: <RUN>\\review_sandbox\\mvcc_kv\\report.xml -\n\n4 passed in 0.10s\n\n"
+  },
+  "totals": {
+    "cost_usd": 0.00020196,
+    "tokens_total": 1961,
+    "duration_ms": 6469,
+    "attempts_used": 1
+  }
+}

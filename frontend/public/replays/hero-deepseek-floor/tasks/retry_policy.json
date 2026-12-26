@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "run_id": "20261226-181722-4b08",
+  "task_id": "retry_policy",
+  "tag": "BACKOFF",
+  "title": "Exponential backoff & full jitter",
+  "signature": "import random\n\ndef compute_delay(\n    attempt: int,\n    base_s: float,\n    cap_s: float,\n    rng: random.Random,\n    retry_after_s: float | None = None,\n) -> float: ...",
+  "spec_prompt": "Implement compute_delay(attempt, base_s, cap_s, rng, retry_after_s=None) -> float in solution.py.\n- Validation: raise ValueError if attempt < 0, base_s <= 0, cap_s <= 0, or (retry_after_s is not None and retry_after_s < 0).\n- `attempt` is 0-indexed (0, 1, 2, ...).\n- Full jitter formula: `upper = min(float(cap_s), float(base_s) * (2 ** int(attempt)))`; `jittered = rng.uniform(0.0, upper)`.\n- `retry_after_s` override rule: if `retry_after_s is not None`, do NOT call `rng.uniform`; instead return `min(float(cap_s), float(retry_after_s))`.\n- Return a float in `[0.0, cap_s]`.",
+  "test_names": [
+    "test_exponential_bounds_and_determinism",
+    "test_cap_clamp_on_large_attempt",
+    "test_retry_after_override_and_cap",
+    "test_invalid_inputs_raise"
+  ],
+  "check_indices": [
+    36,
+    37,
+    38,
+    39
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "worker_id": "exec-02",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "effort": "low",
+      "status": "completed",
+      "outcome": "passed",
+      "passed_count": 4,
+      "failed_count": 0,
+      "checks": [
+        {
+          "test_name": "test_exponential_bounds_and_determinism",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        },
+        {
+          "test_name": "test_cap_clamp_on_large_attempt",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 0,
+          "message": null
+        },
+        {
+          "test_name": "test_retry_after_override_and_cap",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 0,
+          "message": null
+        },
+        {
+          "test_name": "test_invalid_inputs_raise",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        }
+      ],
+      "code": "import random\n\n\ndef compute_delay(\n    attempt: int,\n    base_s: float,\n    cap_s: float,\n    rng: random.Random,\n    retry_after_s: float | None = None,\n) -> float:\n    if attempt < 0:\n        raise ValueError(\"attempt must be non-negative\")\n    if base_s <= 0:\n        raise ValueError(\"base_s must be positive\")\n    if cap_s <= 0:\n        raise ValueError(\"cap_s must be positive\")\n    if retry_after_s is not None and retry_after_s < 0:\n        raise ValueError(\"retry_after_s must be non-negative\")\n\n    if retry_after_s is not None:\n        return float(min(float(cap_s), float(retry_after_s)))\n\n    upper = min(float(cap_s), float(base_s) * (2 ** int(attempt)))\n    return float(rng.uniform(0.0, upper))\n",
+      "code_sha256": "7746a5a9c9d1c9495bfc3c4f97e977deb705ee5d5e0a2cf2b4fd0a7fa1d70003",
+      "diff_from_prev": "--- (empty)\n+++ attempt_1/solution.py\n@@ -0,0 +1,24 @@\n+import random\n+\n+\n+def compute_delay(\n+    attempt: int,\n+    base_s: float,\n+    cap_s: float,\n+    rng: random.Random,\n+    retry_after_s: float | None = None,\n+) -> float:\n+    if attempt < 0:\n+        raise ValueError(\"attempt must be non-negative\")\n+    if base_s <= 0:\n+        raise ValueError(\"base_s must be positive\")\n+    if cap_s <= 0:\n+        raise ValueError(\"cap_s must be positive\")\n+    if retry_after_s is not None and retry_after_s < 0:\n+        raise ValueError(\"retry_after_s must be non-negative\")\n+\n+    if retry_after_s is not None:\n+        return float(min(float(cap_s), float(retry_after_s)))\n+\n+    upper = min(float(cap_s), float(base_s) * (2 ** int(attempt)))\n+    return float(rng.uniform(0.0, upper))\n",
+      "pytest_output": "....                                                                     [100%]\n\n- generated xml file: <RUN>\\sandbox\\retry_policy\\a1\\report.xml -\n\n4 passed in 0.04s\n\n",
+      "pytest_exit_code": 0,
+      "timed_out": false,
+      "pytest_duration_ms": 469,
+      "prompt": "Task: Exponential backoff & full jitter (`retry_policy`)\n\nSpecification:\nImplement compute_delay(attempt, base_s, cap_s, rng, retry_after_s=None) -> float in solution.py.\n- Validation: raise ValueError if attempt < 0, base_s <= 0, cap_s <= 0, or (retry_after_s is not None and retry_after_s < 0).\n- `attempt` is 0-indexed (0, 1, 2, ...).\n- Full jitter formula: `upper = min(float(cap_s), float(base_s) * (2 ** int(attempt)))`; `jittered = rng.uniform(0.0, upper)`.\n- `retry_after_s` override rule: if `retry_after_s is not None`, do NOT call `rng.uniform`; instead return `min(float(cap_s), float(retry_after_s))`.\n- Return a float in `[0.0, cap_s]`.\n\nRequired signature:\n```python\nimport random\n\ndef compute_delay(\n    attempt: int,\n    base_s: float,\n    cap_s: float,\n    rng: random.Random,\n    retry_after_s: float | None = None,\n) -> float: ...\n```\n\nRespond with only a single ```python code block containing the full contents of `solution.py`.",
+      "system_prompt": "You are an expert Python engineer implementing a single self-contained module `solution.py`.\nRules:\n- Output ONLY one complete ```python code block. No prose, no explanations, no markdown outside that block.\n- Pure Python standard library only. Do NOT import os, sys, subprocess, pathlib, socket, urllib, requests,\n  httpx, ctypes, pytest, threading, multiprocessing, importlib, builtins, shutil, glob, or io.\n- Do NOT use eval, exec, compile, __import__, or open. Do NOT inspect or modify files, tests, or environment.\n- Implement ONLY the requested API in solution.py (you may define private helper functions/classes).\n- Respect exact boundary conditions, exception types, and return types stated in the specification.",
+      "tokens": {
+        "input": 488,
+        "output": 454,
+        "cached_input": 128,
+        "reasoning": 249
+      },
+      "cost_usd": 8.679e-05,
+      "cost_source": "provider_reported",
+      "latency_ms": 2073,
+      "ttft_ms": 684,
+      "provider_request_id": "gen-1798309052-uHdNBgVHN9H64iAiygwP",
+      "finish_reason": "stop",
+      "http_retries": 0,
+      "param_fallbacks": [],
+      "ast_guard": {
+        "passed": true,
+        "errors": []
+      },
+      "extract_method": "fence",
+      "started_t_ms": 8234,
+      "ended_t_ms": 10812,
+      "duration_ms": 2578
+    }
+  ],
+  "best_attempt": 1,
+  "review": {
+    "clean_room_ok": true,
+    "clean_room_passed": 4,
+    "exit_code": 0,
+    "timed_out": false,
+    "duration_ms": 1062,
+    "checks": [
+      {
+        "test_name": "test_exponential_bounds_and_determinism",
+        "outcome": "passed",
+        "duration_ms": 6
+      },
+      {
+        "test_name": "test_cap_clamp_on_large_attempt",
+        "outcome": "passed",
+        "duration_ms": 1
+      },
+      {
+        "test_name": "test_retry_after_override_and_cap",
+        "outcome": "passed",
+        "duration_ms": 2
+      },
+      {
+        "test_name": "test_invalid_inputs_raise",
+        "outcome": "passed",
+        "duration_ms": 2
+      }
+    ],
+    "output": "....                                                                     [100%]\n\n- generated xml file: <RUN>\\review_sandbox\\retry_policy\\report.xml -\n\n4 passed in 0.14s\n\n"
+  },
+  "totals": {
+    "cost_usd": 8.679e-05,
+    "tokens_total": 942,
+    "duration_ms": 2608,
+    "attempts_used": 1
+  }
+}

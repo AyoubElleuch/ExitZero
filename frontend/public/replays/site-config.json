@@ -1,0 +1,263 @@
+{
+  "default_executor_model": "deepseek/deepseek-v4.1-flash-1214:floor",
+  "default_orchestrator_model": "deepseek/deepseek-v4.1-flash-1214:floor",
+  "models": {
+    "deepseek/deepseek-v4.1-flash-1214:floor": {
+      "label": "DeepSeek V4.1 Flash 1214 (Floor)",
+      "short_label": "ds-v4.1-floor",
+      "provider": "openrouter",
+      "context_length": 1048576,
+      "allowed_efforts": [
+        "low",
+        "high",
+        "max"
+      ],
+      "key_configured": false,
+      "pricing": {
+        "input_per_m": 0.02,
+        "output_per_m": 0.1,
+        "cache_read_per_m": 0.018,
+        "cache_write_per_m": null,
+        "context_length": 1048576,
+        "source": "fallback_snapshot"
+      }
+    }
+  },
+  "pricing_source": "recorded_snapshot",
+  "pricing_fetched_at": "2026-12-26T18:31:20.681Z",
+  "packs": [
+    {
+      "pack_id": "core-72",
+      "version": "1.0.0",
+      "title": "Core 72 — stdlib systems & parsing",
+      "pack_hash": "sha256:3a40d9548ffa5fe4dc5822fd28b3220d80123ecbd5b4587f260f72fd654113e1",
+      "task_count": 18,
+      "check_count": 72,
+      "tasks": [
+        {
+          "task_id": "token_bucket",
+          "title": "Token bucket rate limiter",
+          "tag": "RATE-LIMIT",
+          "difficulty": 2,
+          "test_names": [
+            "test_basic_burst_and_refill",
+            "test_fractional_accumulation",
+            "test_capacity_ceiling",
+            "test_time_regression_safety"
+          ]
+        },
+        {
+          "task_id": "sliding_window",
+          "title": "Sliding window rate limiter",
+          "tag": "SLIDING-WIN",
+          "difficulty": 2,
+          "test_names": [
+            "test_basic_limit_enforcement",
+            "test_exact_boundary_expiry",
+            "test_per_key_isolation",
+            "test_invalid_config_and_count"
+          ]
+        },
+        {
+          "task_id": "ttl_kv",
+          "title": "TTL key-value store",
+          "tag": "TTL-STORE",
+          "difficulty": 1,
+          "test_names": [
+            "test_set_get_and_exact_expiry",
+            "test_ttl_zero_and_none",
+            "test_delete_idempotent_and_overwrite",
+            "test_keys_sorted_and_invalid_ttl"
+          ]
+        },
+        {
+          "task_id": "lru_ttl",
+          "title": "LRU + TTL cache",
+          "tag": "LRU-TTL",
+          "difficulty": 4,
+          "test_names": [
+            "test_lru_eviction_and_recency_refresh",
+            "test_expired_entries_free_capacity",
+            "test_overwrite_moves_to_mru",
+            "test_ttl_zero_and_invalid_args"
+          ]
+        },
+        {
+          "task_id": "csv_nested",
+          "title": "RFC 4180 CSV to nested dicts",
+          "tag": "CSV->JSON",
+          "difficulty": 3,
+          "test_names": [
+            "test_basic_nested_headers",
+            "test_quoted_commas_and_escaped_quotes",
+            "test_ragged_rows_padded_and_truncated",
+            "test_empty_input_and_path_conflict"
+          ]
+        },
+        {
+          "task_id": "cron_next",
+          "title": "5-field cron next-fire calculator",
+          "tag": "CRON",
+          "difficulty": 5,
+          "test_names": [
+            "test_every_n_minutes_and_strictly_after",
+            "test_dom_dow_or_semantics",
+            "test_month_year_rollover_and_leap_day",
+            "test_invalid_expressions_raise"
+          ]
+        },
+        {
+          "task_id": "expr_eval",
+          "title": "Arithmetic expression evaluator",
+          "tag": "CALC",
+          "difficulty": 3,
+          "test_names": [
+            "test_precedence_and_parentheses",
+            "test_right_assoc_power_and_unary",
+            "test_floor_div_and_modulo",
+            "test_errors_and_div_by_zero"
+          ]
+        },
+        {
+          "task_id": "topo_sort",
+          "title": "Deterministic topological sort",
+          "tag": "DAG-SORT",
+          "difficulty": 2,
+          "test_names": [
+            "test_lexicographic_tie_breaking",
+            "test_duplicate_edges_and_isolated_nodes",
+            "test_cycle_and_self_loop_raise",
+            "test_empty_and_implicit_edge_nodes"
+          ]
+        },
+        {
+          "task_id": "intervals",
+          "title": "Interval merge and subtract",
+          "tag": "INTERVALS",
+          "difficulty": 2,
+          "test_names": [
+            "test_merge_touch_true_and_false",
+            "test_unsorted_nested_and_points",
+            "test_subtract_splits_and_trims",
+            "test_empty_and_invalid_intervals"
+          ]
+        },
+        {
+          "task_id": "retry_policy",
+          "title": "Exponential backoff & full jitter",
+          "tag": "BACKOFF",
+          "difficulty": 2,
+          "test_names": [
+            "test_exponential_bounds_and_determinism",
+            "test_cap_clamp_on_large_attempt",
+            "test_retry_after_override_and_cap",
+            "test_invalid_inputs_raise"
+          ]
+        },
+        {
+          "task_id": "json_patch",
+          "title": "RFC 6902 JSON Patch subset",
+          "tag": "JSON-PATCH",
+          "difficulty": 4,
+          "test_names": [
+            "test_add_replace_remove_and_immutability",
+            "test_json_pointer_unescape_order",
+            "test_array_append_and_sequential_shift",
+            "test_missing_path_and_invalid_op_errors"
+          ]
+        },
+        {
+          "task_id": "semver",
+          "title": "SemVer 2.0 parser & caret/tilde ranges",
+          "tag": "SEMVER",
+          "difficulty": 4,
+          "test_names": [
+            "test_strict_parse_and_leading_zeros",
+            "test_precedence_and_build_metadata",
+            "test_caret_ranges_zero_major_and_minor",
+            "test_tilde_and_compound_ranges"
+          ]
+        },
+        {
+          "task_id": "fsm",
+          "title": "Finite state machine with wildcards",
+          "tag": "FSM",
+          "difficulty": 2,
+          "test_names": [
+            "test_specific_beats_wildcard",
+            "test_invalid_raise_vs_ignore",
+            "test_run_trace_and_state_property",
+            "test_wildcard_precedence_and_bad_mode"
+          ]
+        },
+        {
+          "task_id": "md_table",
+          "title": "Markdown GFM table parser",
+          "tag": "MARKDOWN",
+          "difficulty": 3,
+          "test_names": [
+            "test_basic_table_and_alignments",
+            "test_escaped_pipes_inside_cells",
+            "test_ragged_rows_pad_and_truncate",
+            "test_invalid_separator_raises"
+          ]
+        },
+        {
+          "task_id": "mvcc_kv",
+          "title": "Snapshot MVCC key-value store",
+          "tag": "MVCC-STORE",
+          "difficulty": 3,
+          "test_names": [
+            "test_put_revisions_and_snapshot_get",
+            "test_delete_tombstone_preserves_history",
+            "test_scan_prefix_sorted_and_excludes_future",
+            "test_negative_rev_and_missing_keys"
+          ]
+        },
+        {
+          "task_id": "bloom",
+          "title": "Deterministic double-hash Bloom filter",
+          "tag": "BLOOM-FILTER",
+          "difficulty": 2,
+          "test_names": [
+            "test_deterministic_positions_no_salted_hash",
+            "test_no_false_negatives",
+            "test_estimated_fpr_monotonic",
+            "test_invalid_params_and_empty_filter"
+          ]
+        },
+        {
+          "task_id": "haversine",
+          "title": "Haversine distance & greedy geo-clustering",
+          "tag": "GEO-HAV",
+          "difficulty": 3,
+          "test_names": [
+            "test_known_distance_and_zero",
+            "test_antimeridian_short_arc",
+            "test_greedy_clustering_and_inclusive_boundary",
+            "test_invalid_coordinates_and_radius"
+          ]
+        },
+        {
+          "task_id": "config_merge",
+          "title": "Layered config merge & dotted path lookup",
+          "tag": "CONFIG-MERGE",
+          "difficulty": 3,
+          "test_names": [
+            "test_deep_merge_and_immutability",
+            "test_list_policy_replace_vs_extend",
+            "test_delete_sentinel_and_nested_delete",
+            "test_get_path_with_list_indices_and_defaults"
+          ]
+        }
+      ]
+    }
+  ],
+  "defaults": {
+    "effort": "low",
+    "max_output_tokens": 4096,
+    "budget_usd": 1.0,
+    "concurrency_cap": 10,
+    "lane_count": 10
+  }
+}

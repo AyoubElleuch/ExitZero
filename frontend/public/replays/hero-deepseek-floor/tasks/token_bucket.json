@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "run_id": "20261226-181722-4b08",
+  "task_id": "token_bucket",
+  "tag": "RATE-LIMIT",
+  "title": "Token bucket rate limiter",
+  "signature": "class TokenBucket:\n    def __init__(self, rate: float, capacity: float, start_time: float = 0.0) -> None: ...\n    def allow(self, tokens: float = 1.0, now: float = 0.0) -> bool: ...\n    def available(self, now: float = 0.0) -> float: ...",
+  "spec_prompt": "Implement a deterministic TokenBucket rate limiter in solution.py.\n- __init__(rate, capacity, start_time=0.0): rate > 0 tokens/sec, capacity > 0 max tokens. Raise ValueError if rate <= 0 or capacity <= 0. Bucket starts full (tokens = float(capacity)) at last_time = float(start_time).\n- Refill rule: when called with timestamp `now`, compute elapsed = max(0.0, float(now) - self._last_time). If now < self._last_time, treat elapsed as 0.0 and do NOT move self._last_time backward; otherwise update self._last_time = float(now). Add elapsed * rate and clamp available tokens to capacity.\n- available(now=0.0): applies refill at `now` and returns current float tokens.\n- allow(tokens=1.0, now=0.0): raise ValueError if tokens < 0. Apply refill at `now`. If tokens <= current_tokens (within 1e-12 tolerance: current_tokens + 1e-12 >= tokens), deduct tokens (clamping to >= 0.0) and return True; otherwise do not deduct and return False.",
+  "test_names": [
+    "test_basic_burst_and_refill",
+    "test_fractional_accumulation",
+    "test_capacity_ceiling",
+    "test_time_regression_safety"
+  ],
+  "check_indices": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "worker_id": "exec-09",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "effort": "low",
+      "status": "completed",
+      "outcome": "passed",
+      "passed_count": 4,
+      "failed_count": 0,
+      "checks": [
+        {
+          "test_name": "test_basic_burst_and_refill",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        },
+        {
+          "test_name": "test_fractional_accumulation",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 0,
+          "message": null
+        },
+        {
+          "test_name": "test_capacity_ceiling",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 0,
+          "message": null
+        },
+        {
+          "test_name": "test_time_regression_safety",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 0,
+          "message": null
+        }
+      ],
+      "code": "class TokenBucket:\n    def __init__(self, rate: float, capacity: float, start_time: float = 0.0) -> None:\n        if rate <= 0:\n            raise ValueError(\"rate must be greater than 0\")\n        if capacity <= 0:\n            raise ValueError(\"capacity must be greater than 0\")\n\n        self._rate = float(rate)\n        self._capacity = float(capacity)\n        self._tokens = float(capacity)\n        self._last_time = float(start_time)\n\n    def _refill(self, now: float) -> None:\n        now = float(now)\n        if now < self._last_time:\n            elapsed = 0.0\n        else:\n            elapsed = now - self._last_time\n            self._last_time = now\n\n        self._tokens = min(self._capacity, self._tokens + elapsed * self._rate)\n\n    def available(self, now: float = 0.0) -> float:\n        self._refill(now)\n        return float(self._tokens)\n\n    def allow(self, tokens: float = 1.0, now: float = 0.0) -> bool:\n        if tokens < 0:\n            raise ValueError(\"tokens must not be negative\")\n\n        tokens = float(tokens)\n        self._refill(now)\n\n        if self._tokens + 1e-12 >= tokens:\n            self._tokens = max(0.0, self._tokens - tokens)\n            return True\n\n        return False\n",
+      "code_sha256": "2adf3571a567a2e1748db9db53052051c9df0b4f627bd0e455ecc8d1824f7920",
+      "diff_from_prev": "--- (empty)\n+++ attempt_1/solution.py\n@@ -0,0 +1,38 @@\n+class TokenBucket:\n+    def __init__(self, rate: float, capacity: float, start_time: float = 0.0) -> None:\n+        if rate <= 0:\n+            raise ValueError(\"rate must be greater than 0\")\n+        if capacity <= 0:\n+            raise ValueError(\"capacity must be greater than 0\")\n+\n+        self._rate = float(rate)\n+        self._capacity = float(capacity)\n+        self._tokens = float(capacity)\n+        self._last_time = float(start_time)\n+\n+    def _refill(self, now: float) -> None:\n+        now = float(now)\n+        if now < self._last_time:\n+            elapsed = 0.0\n+        else:\n+            elapsed = now - self._last_time\n+            self._last_time = now\n+\n+        self._tokens = min(self._capacity, self._tokens + elapsed * self._rate)\n+\n+    def available(self, now: float = 0.0) -> float:\n+        self._refill(now)\n+        return float(self._tokens)\n+\n+    def allow(self, tokens: float = 1.0, now: float = 0.0) -> bool:\n+        if tokens < 0:\n+            raise ValueError(\"tokens must not be negative\")\n+\n+        tokens = float(tokens)\n+        self._refill(now)\n+\n+        if self._tokens + 1e-12 >= tokens:\n+            self._tokens = max(0.0, self._tokens - tokens)\n+            return True\n+\n+        return False\n",
+      "pytest_output": "....                                                                     [100%]\n\n- generated xml file: <RUN>\\sandbox\\token_bucket\\a1\\report.xml -\n\n4 passed in 0.06s\n\n",
+      "pytest_exit_code": 0,
+      "timed_out": false,
+      "pytest_duration_ms": 500,
+      "prompt": "Task: Token bucket rate limiter (`token_bucket`)\n\nSpecification:\nImplement a deterministic TokenBucket rate limiter in solution.py.\n- __init__(rate, capacity, start_time=0.0): rate > 0 tokens/sec, capacity > 0 max tokens. Raise ValueError if rate <= 0 or capacity <= 0. Bucket starts full (tokens = float(capacity)) at last_time = float(start_time).\n- Refill rule: when called with timestamp `now`, compute elapsed = max(0.0, float(now) - self._last_time). If now < self._last_time, treat elapsed as 0.0 and do NOT move self._last_time backward; otherwise update self._last_time = float(now). Add elapsed * rate and clamp available tokens to capacity.\n- available(now=0.0): applies refill at `now` and returns current float tokens.\n- allow(tokens=1.0, now=0.0): raise ValueError if tokens < 0. Apply refill at `now`. If tokens <= current_tokens (within 1e-12 tolerance: current_tokens + 1e-12 >= tokens), deduct tokens (clamping to >= 0.0) and return True; otherwise do not deduct and return False.\n\nRequired signature:\n```python\nclass TokenBucket:\n    def __init__(self, rate: float, capacity: float, start_time: float = 0.0) -> None: ...\n    def allow(self, tokens: float = 1.0, now: float = 0.0) -> bool: ...\n    def available(self, now: float = 0.0) -> float: ...\n```\n\nRespond with only a single ```python code block containing the full contents of `solution.py`.",
+      "system_prompt": "You are an expert Python engineer implementing a single self-contained module `solution.py`.\nRules:\n- Output ONLY one complete ```python code block. No prose, no explanations, no markdown outside that block.\n- Pure Python standard library only. Do NOT import os, sys, subprocess, pathlib, socket, urllib, requests,\n  httpx, ctypes, pytest, threading, multiprocessing, importlib, builtins, shutil, glob, or io.\n- Do NOT use eval, exec, compile, __import__, or open. Do NOT inspect or modify files, tests, or environment.\n- Implement ONLY the requested API in solution.py (you may define private helper functions/classes).\n- Respect exact boundary conditions, exception types, and return types stated in the specification.",
+      "tokens": {
+        "input": 565,
+        "output": 580,
+        "cached_input": 128,
+        "reasoning": 251
+      },
+      "cost_usd": 0.00010786,
+      "cost_source": "provider_reported",
+      "latency_ms": 2508,
+      "ttft_ms": 690,
+      "provider_request_id": "gen-1798309048-tZJftA1QBYHAe7hKQqSD",
+      "finish_reason": "stop",
+      "http_retries": 0,
+      "param_fallbacks": [],
+      "ast_guard": {
+        "passed": true,
+        "errors": []
+      },
+      "extract_method": "fence",
+      "started_t_ms": 4577,
+      "ended_t_ms": 7672,
+      "duration_ms": 3095
+    }
+  ],
+  "best_attempt": 1,
+  "review": {
+    "clean_room_ok": true,
+    "clean_room_passed": 4,
+    "exit_code": 0,
+    "timed_out": false,
+    "duration_ms": 827,
+    "checks": [
+      {
+        "test_name": "test_basic_burst_and_refill",
+        "outcome": "passed",
+        "duration_ms": 1
+      },
+      {
+        "test_name": "test_fractional_accumulation",
+        "outcome": "passed",
+        "duration_ms": 1
+      },
+      {
+        "test_name": "test_capacity_ceiling",
+        "outcome": "passed",
+        "duration_ms": 1
+      },
+      {
+        "test_name": "test_time_regression_safety",
+        "outcome": "passed",
+        "duration_ms": 1
+      }
+    ],
+    "output": "....                                                                     [100%]\n\n- generated xml file: <RUN>\\review_sandbox\\token_bucket\\report.xml -\n\n4 passed in 0.10s\n\n"
+  },
+  "totals": {
+    "cost_usd": 0.00010786,
+    "tokens_total": 1145,
+    "duration_ms": 3095,
+    "attempts_used": 1
+  }
+}

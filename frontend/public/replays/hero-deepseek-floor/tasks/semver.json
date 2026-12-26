@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "run_id": "20261226-181722-4b08",
+  "task_id": "semver",
+  "tag": "SEMVER",
+  "title": "SemVer 2.0 parser & caret/tilde ranges",
+  "signature": "def parse_semver(version: str) -> tuple[int, int, int, tuple[str | int, ...]]: ...\ndef compare_semver(a: str, b: str) -> int: ...\ndef satisfies(version: str, constraint: str) -> bool: ...",
+  "spec_prompt": "Implement SemVer 2.0 parsing, comparison, and caret/tilde range matching in solution.py.\n- parse_semver(version): strict SemVer 2.0 `MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]`.\n  - MAJOR, MINOR, PATCH are non-negative integers with NO leading zeros (e.g. `01.0.0` raises ValueError).\n  - Optional `+BUILD` metadata is stripped and ignored for precedence (must be non-empty dot-separated `[0-9A-Za-z-]+` identifiers if `+` is present).\n  - Optional `-PRERELEASE` is dot-separated non-empty `[0-9A-Za-z-]+` identifiers; numeric-only identifiers must have NO leading zeros (e.g. `1.0.0-01` raises ValueError) and are stored as `int`; alphanumeric identifiers are stored as `str`. Return `(major, minor, patch, prerelease_tuple)` where `prerelease_tuple` is `()` for stable releases.\n- compare_semver(a, b) -> int: return -1 if a < b, 0 if a == b, 1 if a > b. Stable release > any prerelease with same `(major, minor, patch)`. When comparing prereleases, compare identifier by identifier: numeric < alphanumeric; int vs int numerically; str vs str lexicographically; shorter tuple < longer tuple if prefix matches.\n- satisfies(version, constraint) -> bool: `constraint` is space-separated clauses (ANDed). Each clause is one of: exact `X.Y.Z`, `>=X.Y.Z`, `<=X.Y.Z`, `>X.Y.Z`, `<X.Y.Z`, caret `^X.Y.Z`, or tilde `~X.Y.Z`.\n  - Caret `^M.m.p`: `>= M.m.p` and `< upper` where: if `M > 0`, `upper = (M+1, 0, 0)`; else if `m > 0`, `upper = (0, m+1, 0)`; else `upper = (0, 0, p+1)`.\n  - Tilde `~M.m.p`: `>= M.m.p` and `< (M, m+1, 0)`.\n  - Invalid constraint raises ValueError.",
+  "test_names": [
+    "test_strict_parse_and_leading_zeros",
+    "test_precedence_and_build_metadata",
+    "test_caret_ranges_zero_major_and_minor",
+    "test_tilde_and_compound_ranges"
+  ],
+  "check_indices": [
+    44,
+    45,
+    46,
+    47
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "worker_id": "exec-04",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "effort": "low",
+      "status": "completed",
+      "outcome": "llm_error",
+      "passed_count": 0,
+      "failed_count": 4,
+      "checks": [
+        {
+          "test_name": "test_strict_parse_and_leading_zeros",
+          "outcome": "failed",
+          "reason": "llm_error",
+          "duration_ms": 0,
+          "message": "empty completion (finish_reason=length)"
+        },
+        {
+          "test_name": "test_precedence_and_build_metadata",
+          "outcome": "failed",
+          "reason": "llm_error",
+          "duration_ms": 0,
+          "message": "empty completion (finish_reason=length)"
+        },
+        {
+          "test_name": "test_caret_ranges_zero_major_and_minor",
+          "outcome": "failed",
+          "reason": "llm_error",
+          "duration_ms": 0,
+          "message": "empty completion (finish_reason=length)"
+        },
+        {
+          "test_name": "test_tilde_and_compound_ranges",
+          "outcome": "failed",
+          "reason": "llm_error",
+          "duration_ms": 0,
+          "message": "empty completion (finish_reason=length)"
+        }
+      ],
+      "code": "",
+      "code_sha256": null,
+      "diff_from_prev": "",
+      "pytest_output": "",
+      "pytest_exit_code": null,
+      "timed_out": false,
+      "pytest_duration_ms": null,
+      "prompt": "Task: SemVer 2.0 parser & caret/tilde ranges (`semver`)\n\nSpecification:\nImplement SemVer 2.0 parsing, comparison, and caret/tilde range matching in solution.py.\n- parse_semver(version): strict SemVer 2.0 `MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]`.\n  - MAJOR, MINOR, PATCH are non-negative integers with NO leading zeros (e.g. `01.0.0` raises ValueError).\n  - Optional `+BUILD` metadata is stripped and ignored for precedence (must be non-empty dot-separated `[0-9A-Za-z-]+` identifiers if `+` is present).\n  - Optional `-PRERELEASE` is dot-separated non-empty `[0-9A-Za-z-]+` identifiers; numeric-only identifiers must have NO leading zeros (e.g. `1.0.0-01` raises ValueError) and are stored as `int`; alphanumeric identifiers are stored as `str`. Return `(major, minor, patch, prerelease_tuple)` where `prerelease_tuple` is `()` for stable releases.\n- compare_semver(a, b) -> int: return -1 if a < b, 0 if a == b, 1 if a > b. Stable release > any prerelease with same `(major, minor, patch)`. When comparing prereleases, compare identifier by identifier: numeric < alphanumeric; int vs int numerically; str vs str lexicographically; shorter tuple < longer tuple if prefix matches.\n- satisfies(version, constraint) -> bool: `constraint` is space-separated clauses (ANDed). Each clause is one of: exact `X.Y.Z`, `>=X.Y.Z`, `<=X.Y.Z`, `>X.Y.Z`, `<X.Y.Z`, caret `^X.Y.Z`, or tilde `~X.Y.Z`.\n  - Caret `^M.m.p`: `>= M.m.p` and `< upper` where: if `M > 0`, `upper = (M+1, 0, 0)`; else if `m > 0`, `upper = (0, m+1, 0)`; else `upper = (0, 0, p+1)`.\n  - Tilde `~M.m.p`: `>= M.m.p` and `< (M, m+1, 0)`.\n  - Invalid constraint raises ValueError.\n\nRequired signature:\n```python\ndef parse_semver(version: str) -> tuple[int, int, int, tuple[str | int, ...]]: ...\ndef compare_semver(a: str, b: str) -> int: ...\ndef satisfies(version: str, constraint: str) -> bool: ...\n```\n\nRespond with only a single ```python code block containing the full contents of `solution.py`.",
+      "system_prompt": "You are an expert Python engineer implementing a single self-contained module `solution.py`.\nRules:\n- Output ONLY one complete ```python code block. No prose, no explanations, no markdown outside that block.\n- Pure Python standard library only. Do NOT import os, sys, subprocess, pathlib, socket, urllib, requests,\n  httpx, ctypes, pytest, threading, multiprocessing, importlib, builtins, shutil, glob, or io.\n- Do NOT use eval, exec, compile, __import__, or open. Do NOT inspect or modify files, tests, or environment.\n- Implement ONLY the requested API in solution.py (you may define private helper functions/classes).\n- Respect exact boundary conditions, exception types, and return types stated in the specification.",
+      "tokens": {
+        "input": 808,
+        "output": 4096,
+        "cached_input": 0,
+        "reasoning": 4096
+      },
+      "cost_usd": 0.00049848,
+      "cost_source": "provider_reported",
+      "latency_ms": 14433,
+      "ttft_ms": 1013,
+      "provider_request_id": "gen-1798309044-GTU3r1cn7wRevQGoo7ZG",
+      "finish_reason": "length",
+      "http_retries": 0,
+      "param_fallbacks": [],
+      "ast_guard": {
+        "passed": true,
+        "errors": []
+      },
+      "extract_method": null,
+      "started_t_ms": 141,
+      "ended_t_ms": 14609,
+      "duration_ms": 14468
+    },
+    {
+      "attempt": 2,
+      "worker_id": "exec-04",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "effort": "low",
+      "status": "completed",
+      "outcome": "syntax_error",
+      "passed_count": 0,
+      "failed_count": 4,
+      "checks": [
+        {
+          "test_name": "test_strict_parse_and_leading_zeros",
+          "outcome": "failed",
+          "reason": "syntax_error",
+          "duration_ms": 0,
+          "message": "syntax_error: expected ':' (line 54)"
+        },
+        {
+          "test_name": "test_precedence_and_build_metadata",
+          "outcome": "failed",
+          "reason": "syntax_error",
+          "duration_ms": 0,
+          "message": "syntax_error: expected ':' (line 54)"
+        },
+        {
+          "test_name": "test_caret_ranges_zero_major_and_minor",
+          "outcome": "failed",
+          "reason": "syntax_error",
+          "duration_ms": 0,
+          "message": "syntax_error: expected ':' (line 54)"
+        },
+        {
+          "test_name": "test_tilde_and_compound_ranges",
+          "outcome": "failed",
+          "reason": "syntax_error",
+          "duration_ms": 0,
+          "message": "syntax_error: expected ':' (line 54)"
+        }
+      ],
+      "code": "_ALLOWED = (\n    \"0123456789\"\n    \"abcdefghijklmnopqrstuvwxyz\"\n    \"ABCDEFGHIJKLMNOPQRSTUVWXYZ-\"\n)\n\n_DIGITS = \"0123456789\"\n\n\ndef _is_ascii_digits(text: str) -> bool:\n    return bool(text) and all(c in _DIGITS for c in text)\n\n\ndef _parse_identifiers(part: str, allow_leading_zero: bool) -> tuple:\n    if not part:\n        raise ValueError(\"empty identifier list\")\n    identifiers = []\n    for ident in part.split(\".\"):\n        if not ident:\n            raise ValueError(\"empty identifier\")\n        for ch in ident:\n            if ch not in _ALLOWED:\n                raise ValueError(\"invalid character in identifier\")\n        if _is_ascii_digits(ident):\n            if not allow_leading_zero and len(ident) > 1 and ident[0] == \"0\":\n                raise ValueError(\"leading zero in numeric identifier\")\n            identifiers.append(int(ident))\n        else:\n            identifiers.append(ident)\n    return tuple(identifiers)\n\n\ndef _parse_core(core: str) -> tuple[int, int, int]:\n    parts = core.split(\".\")\n    if len(parts) != 3:\n        raise ValueError(\"invalid core version\")\n    nums = []\n    for part in parts:\n        if not part or not _is_ascii_digits(part):\n            raise ValueError(\"invalid numeric component\")\n        if len(part) > 1 and part[0] == \"0\":\n            raise ValueError(\"leading zero in numeric component\")\n        nums.append(int(part))\n    return nums[0], nums[1], nums[2]\n\n\ndef parse_semver(version: str) -> tuple[int, int, int, tuple[str | int, ...]]:\n    if not isinstance(version, str):\n        raise ValueError(\"version must be a string\")\n    if not version:\n        raise ValueError(\"empty version\")\n\n    plus = version.find(\"+\")\n    if plus != -1\n",
+      "code_sha256": "57a151affd0fe65a4bdbdbf8c1b7c8c7fafbdc4848e9a8d14c9b346572c7e1a1",
+      "diff_from_prev": "--- attempt_1/solution.py\n+++ attempt_2/solution.py\n@@ -0,0 +1,54 @@\n+_ALLOWED = (\n+    \"0123456789\"\n+    \"abcdefghijklmnopqrstuvwxyz\"\n+    \"ABCDEFGHIJKLMNOPQRSTUVWXYZ-\"\n+)\n+\n+_DIGITS = \"0123456789\"\n+\n+\n+def _is_ascii_digits(text: str) -> bool:\n+    return bool(text) and all(c in _DIGITS for c in text)\n+\n+\n+def _parse_identifiers(part: str, allow_leading_zero: bool) -> tuple:\n+    if not part:\n+        raise ValueError(\"empty identifier list\")\n+    identifiers = []\n+    for ident in part.split(\".\"):\n+        if not ident:\n+            raise ValueError(\"empty identifier\")\n+        for ch in ident:\n+            if ch not in _ALLOWED:\n+                raise ValueError(\"invalid character in identifier\")\n+        if _is_ascii_digits(ident):\n+            if not allow_leading_zero and len(ident) > 1 and ident[0] == \"0\":\n+                raise ValueError(\"leading zero in numeric identifier\")\n+            identifiers.append(int(ident))\n+        else:\n+            identifiers.append(ident)\n+    return tuple(identifiers)\n+\n+\n+def _parse_core(core: str) -> tuple[int, int, int]:\n+    parts = core.split(\".\")\n+    if len(parts) != 3:\n+        raise ValueError(\"invalid core version\")\n+    nums = []\n+    for part in parts:\n+        if not part or not _is_ascii_digits(part):\n+            raise ValueError(\"invalid numeric component\")\n+        if len(part) > 1 and part[0] == \"0\":\n+            raise ValueError(\"leading zero in numeric component\")\n+        nums.append(int(part))\n+    return nums[0], nums[1], nums[2]\n+\n+\n+def parse_semver(version: str) -> tuple[int, int, int, tuple[str | int, ...]]:\n+    if not isinstance(version, str):\n+        raise ValueError(\"version must be a string\")\n+    if not version:\n+        raise ValueError(\"empty version\")\n+\n+    plus = version.find(\"+\")\n+    if plus != -1\n",
+      "pytest_output": "",
+      "pytest_exit_code": null,
+      "timed_out": false,
+      "pytest_duration_ms": null,
+      "prompt": "Task: SemVer 2.0 parser & caret/tilde ranges (`semver`)\n\nSpecification:\nImplement SemVer 2.0 parsing, comparison, and caret/tilde range matching in solution.py.\n- parse_semver(version): strict SemVer 2.0 `MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]`.\n  - MAJOR, MINOR, PATCH are non-negative integers with NO leading zeros (e.g. `01.0.0` raises ValueError).\n  - Optional `+BUILD` metadata is stripped and ignored for precedence (must be non-empty dot-separated `[0-9A-Za-z-]+` identifiers if `+` is present).\n  - Optional `-PRERELEASE` is dot-separated non-empty `[0-9A-Za-z-]+` identifiers; numeric-only identifiers must have NO leading zeros (e.g. `1.0.0-01` raises ValueError) and are stored as `int`; alphanumeric identifiers are stored as `str`. Return `(major, minor, patch, prerelease_tuple)` where `prerelease_tuple` is `()` for stable releases.\n- compare_semver(a, b) -> int: return -1 if a < b, 0 if a == b, 1 if a > b. Stable release > any prerelease with same `(major, minor, patch)`. When comparing prereleases, compare identifier by identifier: numeric < alphanumeric; int vs int numerically; str vs str lexicographically; shorter tuple < longer tuple if prefix matches.\n- satisfies(version, constraint) -> bool: `constraint` is space-separated clauses (ANDed). Each clause is one of: exact `X.Y.Z`, `>=X.Y.Z`, `<=X.Y.Z`, `>X.Y.Z`, `<X.Y.Z`, caret `^X.Y.Z`, or tilde `~X.Y.Z`.\n  - Caret `^M.m.p`: `>= M.m.p` and `< upper` where: if `M > 0`, `upper = (M+1, 0, 0)`; else if `m > 0`, `upper = (0, m+1, 0)`; else `upper = (0, 0, p+1)`.\n  - Tilde `~M.m.p`: `>= M.m.p` and `< (M, m+1, 0)`.\n  - Invalid constraint raises ValueError.\n\nRequired signature:\n```python\ndef parse_semver(version: str) -> tuple[int, int, int, tuple[str | int, ...]]: ...\ndef compare_semver(a: str, b: str) -> int: ...\ndef satisfies(version: str, constraint: str) -> bool: ...\n```\n\nPrevious `solution.py`:\n```python\n\n```\n\nFailures from previous attempt:\n- test_strict_parse_and_leading_zeros (llm_error): empty completion (finish_reason=length)\n- test_precedence_and_build_metadata (llm_error): empty completion (finish_reason=length)\n- test_caret_ranges_zero_major_and_minor (llm_error): empty completion (finish_reason=length)\n- test_tilde_and_compound_ranges (llm_error): empty completion (finish_reason=length)\n\nFix `solution.py` so ALL 4 tests pass while keeping already-passing behavior. Output ONLY the complete updated file in one ```python code block.",
+      "system_prompt": "You are an expert Python engineer implementing a single self-contained module `solution.py`.\nRules:\n- Output ONLY one complete ```python code block. No prose, no explanations, no markdown outside that block.\n- Pure Python standard library only. Do NOT import os, sys, subprocess, pathlib, socket, urllib, requests,\n  httpx, ctypes, pytest, threading, multiprocessing, importlib, builtins, shutil, glob, or io.\n- Do NOT use eval, exec, compile, __import__, or open. Do NOT inspect or modify files, tests, or environment.\n- Implement ONLY the requested API in solution.py (you may define private helper functions/classes).\n- Respect exact boundary conditions, exception types, and return types stated in the specification.",
+      "tokens": {
+        "input": 939,
+        "output": 4096,
+        "cached_input": 768,
+        "reasoning": 3655
+      },
+      "cost_usd": 0.00043916,
+      "cost_source": "provider_reported",
+      "latency_ms": 13835,
+      "ttft_ms": 717,
+      "provider_request_id": "gen-1798309058-RmU3eZ9NhypcSOkpNV79",
+      "finish_reason": "length",
+      "http_retries": 0,
+      "param_fallbacks": [],
+      "ast_guard": {
+        "passed": false,
+        "errors": [
+          "syntax_error: expected ':' (line 54)"
+        ]
+      },
+      "extract_method": "fence_unclosed",
+      "started_t_ms": 14625,
+      "ended_t_ms": 28484,
+      "duration_ms": 13875
+    },
+    {
+      "attempt": 3,
+      "worker_id": "exec-04",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "effort": "low",
+      "status": "completed",
+      "outcome": "syntax_error",
+      "passed_count": 0,
+      "failed_count": 4,
+      "checks": [
+        {
+          "test_name": "test_strict_parse_and_leading_zeros",
+          "outcome": "failed",
+          "reason": "syntax_error",
+          "duration_ms": 0,
+          "message": "syntax_error: unterminated string literal (detected at line 66) (line 66)"
+        },
+        {
+          "test_name": "test_precedence_and_build_metadata",
+          "outcome": "failed",
+          "reason": "syntax_error",
+          "duration_ms": 0,
+          "message": "syntax_error: unterminated string literal (detected at line 66) (line 66)"
+        },
+        {
+          "test_name": "test_caret_ranges_zero_major_and_minor",
+          "outcome": "failed",
+          "reason": "syntax_error",
+          "duration_ms": 0,
+          "message": "syntax_error: unterminated string literal (detected at line 66) (line 66)"
+        },
+        {
+          "test_name": "test_tilde_and_compound_ranges",
+          "outcome": "failed",
+          "reason": "syntax_error",
+          "duration_ms": 0,
+          "message": "syntax_error: unterminated string literal (detected at line 66) (line 66)"
+        }
+      ],
+      "code": "_ALLOWED = (\n    \"0123456789\"\n    \"abcdefghijklmnopqrstuvwxyz\"\n    \"ABCDEFGHIJKLMNOPQRSTUVWXYZ-\"\n)\n\n_DIGITS = \"0123456789\"\n\n\ndef _is_ascii_digits(text: str) -> bool:\n    return bool(text) and all(c in _DIGITS for c in text)\n\n\ndef _valid_ident(text: str) -> bool:\n    return bool(text) and all(c in _ALLOWED for c in text)\n\n\ndef _parse_identifiers(part: str, allow_leading_zero: bool) -> tuple:\n    if not part:\n        raise ValueError(\"empty identifier list\")\n    identifiers = []\n    for ident in part.split(\".\"):\n        if not ident or not _valid_ident(ident):\n            raise ValueError(\"invalid identifier\")\n        if _is_ascii_digits(ident):\n            if not allow_leading_zero and len(ident) > 1 and ident[0] == \"0\":\n                raise ValueError(\"leading zero in numeric identifier\")\n            identifiers.append(int(ident))\n        else:\n            identifiers.append(ident)\n    return tuple(identifiers)\n\n\ndef _parse_core(core: str) -> tuple[int, int, int]:\n    parts = core.split(\".\")\n    if len(parts) != 3:\n        raise ValueError(\"invalid core version\")\n    nums = []\n    for part in parts:\n        if not part or not _is_ascii_digits(part):\n            raise ValueError(\"invalid numeric component\")\n        if len(part) > 1 and part[0] == \"0\":\n            raise ValueError(\"leading zero in numeric component\")\n        nums.append(int(part))\n    return nums[0], nums[1], nums[2]\n\n\ndef parse_semver(version: str) -> tuple[int, int, int, tuple[str | int, ...]]:\n    if not isinstance(version, str):\n        raise ValueError(\"version must be a string\")\n    if not version:\n        raise ValueError(\"empty version\")\n\n    rest = version\n    build = None\n    if \"+\" in rest:\n        rest, build = rest.split(\"+\", 1)\n        if not build or \"+\" in build:\n            raise ValueError(\"invalid build metadata\")\n        _parse_identifiers(build, True)\n\n    prerelease = ()\n    if \"-\" in rest:\n        rest, pre_part = rest.split(\"-\", 1)\n        if not pre_part:\n            raise ValueError(\"empty\n",
+      "code_sha256": "71152d24e7bbe8d4056427f30c5a3f2df9bec5086f6010daa4ebc2a83a265425",
+      "diff_from_prev": "--- attempt_2/solution.py\n+++ attempt_3/solution.py\n@@ -11,16 +11,17 @@\n     return bool(text) and all(c in _DIGITS for c in text)\n \n \n+def _valid_ident(text: str) -> bool:\n+    return bool(text) and all(c in _ALLOWED for c in text)\n+\n+\n def _parse_identifiers(part: str, allow_leading_zero: bool) -> tuple:\n     if not part:\n         raise ValueError(\"empty identifier list\")\n     identifiers = []\n     for ident in part.split(\".\"):\n-        if not ident:\n-            raise ValueError(\"empty identifier\")\n-        for ch in ident:\n-            if ch not in _ALLOWED:\n-                raise ValueError(\"invalid character in identifier\")\n+        if not ident or not _valid_ident(ident):\n+            raise ValueError(\"invalid identifier\")\n         if _is_ascii_digits(ident):\n             if not allow_leading_zero and len(ident) > 1 and ident[0] == \"0\":\n                 raise ValueError(\"leading zero in numeric identifier\")\n@@ -50,5 +51,16 @@\n     if not version:\n         raise ValueError(\"empty version\")\n \n-    plus = version.find(\"+\")\n-    if plus != -1\n+    rest = version\n+    build = None\n+    if \"+\" in rest:\n+        rest, build = rest.split(\"+\", 1)\n+        if not build or \"+\" in build:\n+            raise ValueError(\"invalid build metadata\")\n+        _parse_identifiers(build, True)\n+\n+    prerelease = ()\n+    if \"-\" in rest:\n+        rest, pre_part = rest.split(\"-\", 1)\n+        if not pre_part:\n+            raise ValueError(\"empty\n",
+      "pytest_output": "",
+      "pytest_exit_code": null,
+      "timed_out": false,
+      "pytest_duration_ms": null,
+      "prompt": "Task: SemVer 2.0 parser & caret/tilde ranges (`semver`)\n\nSpecification:\nImplement SemVer 2.0 parsing, comparison, and caret/tilde range matching in solution.py.\n- parse_semver(version): strict SemVer 2.0 `MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]`.\n  - MAJOR, MINOR, PATCH are non-negative integers with NO leading zeros (e.g. `01.0.0` raises ValueError).\n  - Optional `+BUILD` metadata is stripped and ignored for precedence (must be non-empty dot-separated `[0-9A-Za-z-]+` identifiers if `+` is present).\n  - Optional `-PRERELEASE` is dot-separated non-empty `[0-9A-Za-z-]+` identifiers; numeric-only identifiers must have NO leading zeros (e.g. `1.0.0-01` raises ValueError) and are stored as `int`; alphanumeric identifiers are stored as `str`. Return `(major, minor, patch, prerelease_tuple)` where `prerelease_tuple` is `()` for stable releases.\n- compare_semver(a, b) -> int: return -1 if a < b, 0 if a == b, 1 if a > b. Stable release > any prerelease with same `(major, minor, patch)`. When comparing prereleases, compare identifier by identifier: numeric < alphanumeric; int vs int numerically; str vs str lexicographically; shorter tuple < longer tuple if prefix matches.\n- satisfies(version, constraint) -> bool: `constraint` is space-separated clauses (ANDed). Each clause is one of: exact `X.Y.Z`, `>=X.Y.Z`, `<=X.Y.Z`, `>X.Y.Z`, `<X.Y.Z`, caret `^X.Y.Z`, or tilde `~X.Y.Z`.\n  - Caret `^M.m.p`: `>= M.m.p` and `< upper` where: if `M > 0`, `upper = (M+1, 0, 0)`; else if `m > 0`, `upper = (0, m+1, 0)`; else `upper = (0, 0, p+1)`.\n  - Tilde `~M.m.p`: `>= M.m.p` and `< (M, m+1, 0)`.\n  - Invalid constraint raises ValueError.\n\nRequired signature:\n```python\ndef parse_semver(version: str) -> tuple[int, int, int, tuple[str | int, ...]]: ...\ndef compare_semver(a: str, b: str) -> int: ...\ndef satisfies(version: str, constraint: str) -> bool: ...\n```\n\nPrevious `solution.py`:\n```python\n_ALLOWED = (\n    \"0123456789\"\n    \"abcdefghijklmnopqrstuvwxyz\"\n    \"ABCDEFGHIJKLMNOPQRSTUVWXYZ-\"\n)\n\n_DIGITS = \"0123456789\"\n\n\ndef _is_ascii_digits(text: str) -> bool:\n    return bool(text) and all(c in _DIGITS for c in text)\n\n\ndef _parse_identifiers(part: str, allow_leading_zero: bool) -> tuple:\n    if not part:\n        raise ValueError(\"empty identifier list\")\n    identifiers = []\n    for ident in part.split(\".\"):\n        if not ident:\n            raise ValueError(\"empty identifier\")\n        for ch in ident:\n            if ch not in _ALLOWED:\n                raise ValueError(\"invalid character in identifier\")\n        if _is_ascii_digits(ident):\n            if not allow_leading_zero and len(ident) > 1 and ident[0] == \"0\":\n                raise ValueError(\"leading zero in numeric identifier\")\n            identifiers.append(int(ident))\n        else:\n            identifiers.append(ident)\n    return tuple(identifiers)\n\n\ndef _parse_core(core: str) -> tuple[int, int, int]:\n    parts = core.split(\".\")\n    if len(parts) != 3:\n        raise ValueError(\"invalid core version\")\n    nums = []\n    for part in parts:\n        if not part or not _is_ascii_digits(part):\n            raise ValueError(\"invalid numeric component\")\n        if len(part) > 1 and part[0] == \"0\":\n            raise ValueError(\"leading zero in numeric component\")\n        nums.append(int(part))\n    return nums[0], nums[1], nums[2]\n\n\ndef parse_semver(version: str) -> tuple[int, int, int, tuple[str | int, ...]]:\n    if not isinstance(version, str):\n        raise ValueError(\"version must be a string\")\n    if not version:\n        raise ValueError(\"empty version\")\n\n    plus = version.find(\"+\")\n    if plus != -1\n```\n\nFailures from previous attempt:\n- test_strict_parse_and_leading_zeros (syntax_error): syntax_error: expected ':' (line 54)\n- test_precedence_and_build_metadata (syntax_error): syntax_error: expected ':' (line 54)\n- test_caret_ranges_zero_major_and_minor (syntax_error): syntax_error: expected ':' (line 54)\n- test_tilde_and_compound_ranges (syntax_error): syntax_error: expected ':' (line 54)\n\nFix `solution.py` so ALL 4 tests pass while keeping already-passing behavior. Output ONLY the complete updated file in one ```python code block.",
+      "system_prompt": "You are an expert Python engineer implementing a single self-contained module `solution.py`.\nRules:\n- Output ONLY one complete ```python code block. No prose, no explanations, no markdown outside that block.\n- Pure Python standard library only. Do NOT import os, sys, subprocess, pathlib, socket, urllib, requests,\n  httpx, ctypes, pytest, threading, multiprocessing, importlib, builtins, shutil, glob, or io.\n- Do NOT use eval, exec, compile, __import__, or open. Do NOT inspect or modify files, tests, or environment.\n- Implement ONLY the requested API in solution.py (you may define private helper functions/classes).\n- Respect exact boundary conditions, exception types, and return types stated in the specification.",
+      "tokens": {
+        "input": 1381,
+        "output": 4096,
+        "cached_input": 768,
+        "reasoning": 3561
+      },
+      "cost_usd": 0.00048778,
+      "cost_source": "provider_reported",
+      "latency_ms": 12572,
+      "ttft_ms": 716,
+      "provider_request_id": "gen-1798309072-1rzZdQ0GPH49SdTlbhCu",
+      "finish_reason": "length",
+      "http_retries": 0,
+      "param_fallbacks": [],
+      "ast_guard": {
+        "passed": false,
+        "errors": [
+          "syntax_error: unterminated string literal (detected at line 66) (line 66)"
+        ]
+      },
+      "extract_method": "fence_unclosed",
+      "started_t_ms": 28500,
+      "ended_t_ms": 41109,
+      "duration_ms": 12609
+    }
+  ],
+  "best_attempt": 3,
+  "review": null,
+  "totals": {
+    "cost_usd": 0.00142542,
+    "tokens_total": 15416,
+    "duration_ms": 41000,
+    "attempts_used": 3
+  }
+}

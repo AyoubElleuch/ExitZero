@@ -1,0 +1,96 @@
+{
+  "pack_id": "core-72",
+  "pack_hash": "sha256:3a40d9548ffa5fe4dc5822fd28b3220d80123ecbd5b4587f260f72fd654113e1",
+  "generated_from": "exported_public_replays",
+  "models": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "short_label": "deepseek-v4.1-flas",
+      "n_runs": 1,
+      "median_checks_passed": 68,
+      "mean_checks_passed": 68.0,
+      "median_tasks_verified": 17,
+      "mean_cost_usd": 0.00692145,
+      "median_wall_time_ms": 46375,
+      "mean_first_pass_pct": 72.2,
+      "task_pass_matrix": [
+        {
+          "task_id": "token_bucket",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "sliding_window",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "ttl_kv",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "lru_ttl",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "csv_nested",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "cron_next",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "expr_eval",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "topo_sort",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "intervals",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "retry_policy",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "json_patch",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "semver",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "fsm",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "md_table",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "mvcc_kv",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "bloom",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "haversine",
+          "pass_rate": 0.0
+        },
+        {
+          "task_id": "config_merge",
+          "pass_rate": 0.0
+        }
+      ],
+      "run_ids": [
+        "20261226-181722-4b08"
+      ],
+      "latest_run_id": "20261226-181722-4b08"
+    }
+  ]
+}

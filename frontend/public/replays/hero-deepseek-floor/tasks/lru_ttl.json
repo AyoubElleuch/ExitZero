@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "run_id": "20261226-181722-4b08",
+  "task_id": "lru_ttl",
+  "tag": "LRU-TTL",
+  "title": "LRU + TTL cache",
+  "signature": "class LRUTTLCache:\n    def __init__(self, capacity: int) -> None: ...\n    def get(self, key: str, now: float, default: object = None) -> object: ...\n    def put(self, key: str, value: object, ttl: float | None, now: float) -> None: ...\n    def size(self, now: float) -> int: ...",
+  "spec_prompt": "Implement an LRUTTLCache combining least-recently-used eviction with per-key TTL in solution.py.\n- __init__(capacity): capacity >= 1 (int); raise ValueError if capacity < 1.\n- Expiry rule: an entry with finite expires_at = float(now) + float(ttl) is expired when `float(now) >= expires_at`. If ttl is None it never expires. If ttl < 0 raise ValueError. If ttl == 0 it expires immediately and must not remain in the cache.\n- Expired entries do NOT consume capacity and must be purged before checking capacity during put(), get(), or size().\n- get(key, now, default=None): purge expired entries or check key expiry. If key is live, mark it most-recently-used (MRU) and return its value; otherwise return default.\n- put(key, value, ttl, now): validate ttl; purge all expired entries at `now`. If ttl == 0, remove existing key if present and return without inserting. If key already exists, update its value and expires_at and move it to MRU. If key is new and live count == capacity, evict the least-recently-used (LRU) live entry, then insert key as MRU.\n- size(now): purge expired entries at `now` and return the count of live entries.",
+  "test_names": [
+    "test_lru_eviction_and_recency_refresh",
+    "test_expired_entries_free_capacity",
+    "test_overwrite_moves_to_mru",
+    "test_ttl_zero_and_invalid_args"
+  ],
+  "check_indices": [
+    12,
+    13,
+    14,
+    15
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "worker_id": "exec-02",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "effort": "low",
+      "status": "completed",
+      "outcome": "passed",
+      "passed_count": 4,
+      "failed_count": 0,
+      "checks": [
+        {
+          "test_name": "test_lru_eviction_and_recency_refresh",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        },
+        {
+          "test_name": "test_expired_entries_free_capacity",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        },
+        {
+          "test_name": "test_overwrite_moves_to_mru",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 2,
+          "message": null
+        },
+        {
+          "test_name": "test_ttl_zero_and_invalid_args",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        }
+      ],
+      "code": "from collections import OrderedDict\n\n\nclass LRUTTLCache:\n    def __init__(self, capacity: int) -> None:\n        if capacity < 1:\n            raise ValueError(\"capacity must be at least 1\")\n        self._capacity = capacity\n        self._entries = OrderedDict()\n\n    def _purge_expired(self, now: float) -> None:\n        current = float(now)\n        expired_keys = []\n        for key, (_, expires_at) in self._entries.items():\n            if expires_at is not None and current >= expires_at:\n                expired_keys.append(key)\n        for key in expired_keys:\n            del self._entries[key]\n\n    def get(self, key: str, now: float, default: object = None) -> object:\n        self._purge_expired(now)\n        entry = self._entries.get(key)\n        if entry is None:\n            return default\n        value, _ = entry\n        self._entries.move_to_end(key)\n        return value\n\n    def put(self, key: str, value: object, ttl: float | None, now: float) -> None:\n        if ttl is not None and ttl < 0:\n            raise ValueError(\"ttl must be non-negative\")\n\n        self._purge_expired(now)\n\n        if ttl == 0:\n            if key in self._entries:\n                del self._entries[key]\n            return\n\n        expires_at = None if ttl is None else float(now) + float(ttl)\n\n        if key in self._entries:\n            self._entries[key] = (value, expires_at)\n            self._entries.move_to_end(key)\n            return\n\n        if len(self._entries) >= self._capacity:\n            self._entries.popitem(last=False)\n\n        self._entries[key] = (value, expires_at)\n\n    def size(self, now: float) -> int:\n        self._purge_expired(now)\n        return len(self._entries)\n",
+      "code_sha256": "5d6e2f58ceafb1ca5e21a6742c278fe87eaf8513e9e9ac3d76a82224dd566a43",
+      "diff_from_prev": "--- (empty)\n+++ attempt_1/solution.py\n@@ -0,0 +1,54 @@\n+from collections import OrderedDict\n+\n+\n+class LRUTTLCache:\n+    def __init__(self, capacity: int) -> None:\n+        if capacity < 1:\n+            raise ValueError(\"capacity must be at least 1\")\n+        self._capacity = capacity\n+        self._entries = OrderedDict()\n+\n+    def _purge_expired(self, now: float) -> None:\n+        current = float(now)\n+        expired_keys = []\n+        for key, (_, expires_at) in self._entries.items():\n+            if expires_at is not None and current >= expires_at:\n+                expired_keys.append(key)\n+        for key in expired_keys:\n+            del self._entries[key]\n+\n+    def get(self, key: str, now: float, default: object = None) -> object:\n+        self._purge_expired(now)\n+        entry = self._entries.get(key)\n+        if entry is None:\n+            return default\n+        value, _ = entry\n+        self._entries.move_to_end(key)\n+        return value\n+\n+    def put(self, key: str, value: object, ttl: float | None, now: float) -> None:\n+        if ttl is not None and ttl < 0:\n+            raise ValueError(\"ttl must be non-negative\")\n+\n+        self._purge_expired(now)\n+\n+        if ttl == 0:\n+            if key in self._entries:\n+                del self._entries[key]\n+            return\n+\n+        expires_at = None if ttl is None else float(now) + float(ttl)\n+\n+        if key in self._entries:\n+            self._entries[key] = (value, expires_at)\n+            self._entries.move_to_end(key)\n+            return\n+\n+        if len(self._entries) >= self._capacity:\n+            self._entries.popitem(last=False)\n+\n+        self._entries[key] = (value, expires_at)\n+\n+    def size(self, now: float) -> int:\n+        self._purge_expired(now)\n+        return len(self._entries)\n",
+      "pytest_output": "....                                                                     [100%]\n\n- generated xml file: <RUN>\\sandbox\\lru_ttl\\a1\\report.xml -\n\n4 passed in 0.07s\n\n",
+      "pytest_exit_code": 0,
+      "timed_out": false,
+      "pytest_duration_ms": 500,
+      "prompt": "Task: LRU + TTL cache (`lru_ttl`)\n\nSpecification:\nImplement an LRUTTLCache combining least-recently-used eviction with per-key TTL in solution.py.\n- __init__(capacity): capacity >= 1 (int); raise ValueError if capacity < 1.\n- Expiry rule: an entry with finite expires_at = float(now) + float(ttl) is expired when `float(now) >= expires_at`. If ttl is None it never expires. If ttl < 0 raise ValueError. If ttl == 0 it expires immediately and must not remain in the cache.\n- Expired entries do NOT consume capacity and must be purged before checking capacity during put(), get(), or size().\n- get(key, now, default=None): purge expired entries or check key expiry. If key is live, mark it most-recently-used (MRU) and return its value; otherwise return default.\n- put(key, value, ttl, now): validate ttl; purge all expired entries at `now`. If ttl == 0, remove existing key if present and return without inserting. If key already exists, update its value and expires_at and move it to MRU. If key is new and live count == capacity, evict the least-recently-used (LRU) live entry, then insert key as MRU.\n- size(now): purge expired entries at `now` and return the count of live entries.\n\nRequired signature:\n```python\nclass LRUTTLCache:\n    def __init__(self, capacity: int) -> None: ...\n    def get(self, key: str, now: float, default: object = None) -> object: ...\n    def put(self, key: str, value: object, ttl: float | None, now: float) -> None: ...\n    def size(self, now: float) -> int: ...\n```\n\nRespond with only a single ```python code block containing the full contents of `solution.py`.",
+      "system_prompt": "You are an expert Python engineer implementing a single self-contained module `solution.py`.\nRules:\n- Output ONLY one complete ```python code block. No prose, no explanations, no markdown outside that block.\n- Pure Python standard library only. Do NOT import os, sys, subprocess, pathlib, socket, urllib, requests,\n  httpx, ctypes, pytest, threading, multiprocessing, importlib, builtins, shutil, glob, or io.\n- Do NOT use eval, exec, compile, __import__, or open. Do NOT inspect or modify files, tests, or environment.\n- Implement ONLY the requested API in solution.py (you may define private helper functions/classes).\n- Respect exact boundary conditions, exception types, and return types stated in the specification.",
+      "tokens": {
+        "input": 612,
+        "output": 1257,
+        "cached_input": 0,
+        "reasoning": 839
+      },
+      "cost_usd": 0.00013794,
+      "cost_source": "provider_reported",
+      "latency_ms": 7504,
+      "ttft_ms": 2186,
+      "provider_request_id": "gen-1798309044-ifCiCLXQyJZPx5B2tdfp",
+      "finish_reason": "stop",
+      "http_retries": 0,
+      "param_fallbacks": [],
+      "ast_guard": {
+        "passed": true,
+        "errors": []
+      },
+      "extract_method": "fence",
+      "started_t_ms": 125,
+      "ended_t_ms": 8219,
+      "duration_ms": 8094
+    }
+  ],
+  "best_attempt": 1,
+  "review": {
+    "clean_room_ok": true,
+    "clean_room_passed": 4,
+    "exit_code": 0,
+    "timed_out": false,
+    "duration_ms": 827,
+    "checks": [
+      {
+        "test_name": "test_lru_eviction_and_recency_refresh",
+        "outcome": "passed",
+        "duration_ms": 3
+      },
+      {
+        "test_name": "test_expired_entries_free_capacity",
+        "outcome": "passed",
+        "duration_ms": 1
+      },
+      {
+        "test_name": "test_overwrite_moves_to_mru",
+        "outcome": "passed",
+        "duration_ms": 1
+      },
+      {
+        "test_name": "test_ttl_zero_and_invalid_args",
+        "outcome": "passed",
+        "duration_ms": 2
+      }
+    ],
+    "output": "....                                                                     [100%]\n\n- generated xml file: \\\\?\\<RUN>\\review_sandbox\\lru_ttl\\report.xml -\n\n4 passed in 0.09s\n\n"
+  },
+  "totals": {
+    "cost_usd": 0.00013794,
+    "tokens_total": 1869,
+    "duration_ms": 8110,
+    "attempts_used": 1
+  }
+}

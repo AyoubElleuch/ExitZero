@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "run_id": "20261226-181722-4b08",
+  "task_id": "sliding_window",
+  "tag": "SLIDING-WIN",
+  "title": "Sliding window rate limiter",
+  "signature": "class SlidingWindowLimiter:\n    def __init__(self, limit: int, window_s: float) -> None: ...\n    def allow(self, key: str, now: float) -> bool: ...\n    def count(self, key: str, now: float) -> int: ...",
+  "spec_prompt": "Implement a deterministic per-key SlidingWindowLimiter in solution.py.\n- __init__(limit, window_s): limit >= 1 (int), window_s > 0 (float). Raise ValueError if limit < 1 or window_s <= 0.\n- Expiry rule (strict boundary): a recorded request timestamp `ts` is expired at `now` if `ts <= now - window_s` (i.e. only timestamps strictly greater than `now - window_s` count toward the active window).\n- allow(key, now): evict expired timestamps for `key` at `now`. If active count < limit, record `now` and return True; else do not record and return False.\n- count(key, now): evict expired timestamps for `key` at `now` and return the number of active timestamps.\n- Keys are completely independent.",
+  "test_names": [
+    "test_basic_limit_enforcement",
+    "test_exact_boundary_expiry",
+    "test_per_key_isolation",
+    "test_invalid_config_and_count"
+  ],
+  "check_indices": [
+    4,
+    5,
+    6,
+    7
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "worker_id": "exec-10",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "effort": "low",
+      "status": "completed",
+      "outcome": "passed",
+      "passed_count": 4,
+      "failed_count": 0,
+      "checks": [
+        {
+          "test_name": "test_basic_limit_enforcement",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        },
+        {
+          "test_name": "test_exact_boundary_expiry",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        },
+        {
+          "test_name": "test_per_key_isolation",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        },
+        {
+          "test_name": "test_invalid_config_and_count",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        }
+      ],
+      "code": "from typing import Dict, List\n\n\nclass SlidingWindowLimiter:\n    def __init__(self, limit: int, window_s: float) -> None:\n        if limit < 1:\n            raise ValueError(\"limit must be at least 1\")\n        if window_s <= 0:\n            raise ValueError(\"window_s must be positive\")\n\n        self.limit = limit\n        self.window_s = window_s\n        self._timestamps: Dict[str, List[float]] = {}\n\n    def _evict(self, key: str, now: float) -> List[float]:\n        cutoff = now - self.window_s\n        active = [ts for ts in self._timestamps.get(key, []) if ts > cutoff]\n        self._timestamps[key] = active\n        return active\n\n    def allow(self, key: str, now: float) -> bool:\n        active = self._evict(key, now)\n        if len(active) < self.limit:\n            active.append(now)\n            return True\n        return False\n\n    def count(self, key: str, now: float) -> int:\n        return len(self._evict(key, now))\n",
+      "code_sha256": "cbc612acfea4af4d710ade99b86aebd913a0a51488b030711daeb48a2e59998b",
+      "diff_from_prev": "--- (empty)\n+++ attempt_1/solution.py\n@@ -0,0 +1,29 @@\n+from typing import Dict, List\n+\n+\n+class SlidingWindowLimiter:\n+    def __init__(self, limit: int, window_s: float) -> None:\n+        if limit < 1:\n+            raise ValueError(\"limit must be at least 1\")\n+        if window_s <= 0:\n+            raise ValueError(\"window_s must be positive\")\n+\n+        self.limit = limit\n+        self.window_s = window_s\n+        self._timestamps: Dict[str, List[float]] = {}\n+\n+    def _evict(self, key: str, now: float) -> List[float]:\n+        cutoff = now - self.window_s\n+        active = [ts for ts in self._timestamps.get(key, []) if ts > cutoff]\n+        self._timestamps[key] = active\n+        return active\n+\n+    def allow(self, key: str, now: float) -> bool:\n+        active = self._evict(key, now)\n+        if len(active) < self.limit:\n+            active.append(now)\n+            return True\n+        return False\n+\n+    def count(self, key: str, now: float) -> int:\n+        return len(self._evict(key, now))\n",
+      "pytest_output": "....                                                                     [100%]\n\n- generated xml file: <RUN>\\sandbox\\sliding_window\\a1\\report.xml -\n\n4 passed in 0.06s\n\n",
+      "pytest_exit_code": 0,
+      "timed_out": false,
+      "pytest_duration_ms": 500,
+      "prompt": "Task: Sliding window rate limiter (`sliding_window`)\n\nSpecification:\nImplement a deterministic per-key SlidingWindowLimiter in solution.py.\n- __init__(limit, window_s): limit >= 1 (int), window_s > 0 (float). Raise ValueError if limit < 1 or window_s <= 0.\n- Expiry rule (strict boundary): a recorded request timestamp `ts` is expired at `now` if `ts <= now - window_s` (i.e. only timestamps strictly greater than `now - window_s` count toward the active window).\n- allow(key, now): evict expired timestamps for `key` at `now`. If active count < limit, record `now` and return True; else do not record and return False.\n- count(key, now): evict expired timestamps for `key` at `now` and return the number of active timestamps.\n- Keys are completely independent.\n\nRequired signature:\n```python\nclass SlidingWindowLimiter:\n    def __init__(self, limit: int, window_s: float) -> None: ...\n    def allow(self, key: str, now: float) -> bool: ...\n    def count(self, key: str, now: float) -> int: ...\n```\n\nRespond with only a single ```python code block containing the full contents of `solution.py`.",
+      "system_prompt": "You are an expert Python engineer implementing a single self-contained module `solution.py`.\nRules:\n- Output ONLY one complete ```python code block. No prose, no explanations, no markdown outside that block.\n- Pure Python standard library only. Do NOT import os, sys, subprocess, pathlib, socket, urllib, requests,\n  httpx, ctypes, pytest, threading, multiprocessing, importlib, builtins, shutil, glob, or io.\n- Do NOT use eval, exec, compile, __import__, or open. Do NOT inspect or modify files, tests, or environment.\n- Implement ONLY the requested API in solution.py (you may define private helper functions/classes).\n- Respect exact boundary conditions, exception types, and return types stated in the specification.",
+      "tokens": {
+        "input": 473,
+        "output": 554,
+        "cached_input": 0,
+        "reasoning": 302
+      },
+      "cost_usd": 0.00010743,
+      "cost_source": "provider_reported",
+      "latency_ms": 2780,
+      "ttft_ms": 872,
+      "provider_request_id": "gen-1798309050-rsjYHNCAArBdc9CiYhC9",
+      "finish_reason": "stop",
+      "http_retries": 0,
+      "param_fallbacks": [],
+      "ast_guard": {
+        "passed": true,
+        "errors": []
+      },
+      "extract_method": "fence",
+      "started_t_ms": 6422,
+      "ended_t_ms": 9766,
+      "duration_ms": 3344
+    }
+  ],
+  "best_attempt": 1,
+  "review": {
+    "clean_room_ok": true,
+    "clean_room_passed": 4,
+    "exit_code": 0,
+    "timed_out": false,
+    "duration_ms": 780,
+    "checks": [
+      {
+        "test_name": "test_basic_limit_enforcement",
+        "outcome": "passed",
+        "duration_ms": 1
+      },
+      {
+        "test_name": "test_exact_boundary_expiry",
+        "outcome": "passed",
+        "duration_ms": 1
+      },
+      {
+        "test_name": "test_per_key_isolation",
+        "outcome": "passed",
+        "duration_ms": 1
+      },
+      {
+        "test_name": "test_invalid_config_and_count",
+        "outcome": "passed",
+        "duration_ms": 1
+      }
+    ],
+    "output": "....                                                                     [100%]\n\n- generated xml file: <RUN>\\review_sandbox\\sliding_window\\report.xml -\n\n4 passed in 0.07s\n\n"
+  },
+  "totals": {
+    "cost_usd": 0.00010743,
+    "tokens_total": 1027,
+    "duration_ms": 3344,
+    "attempts_used": 1
+  }
+}

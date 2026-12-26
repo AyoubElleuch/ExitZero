@@ -15,6 +15,7 @@ from rich.table import Table
 
 from backend.config import Settings
 from backend.engine import RunConfig, RunEngine
+from backend.export import export_run
 from backend.models_cfg import load_models_config
 from backend.recorder import compute_prefix_sha256, read_events
 from backend.state import fold_events, format_log_line
@@ -130,6 +131,20 @@ def _cmd_smoke(args: argparse.Namespace) -> int:
     return asyncio.run(run_smoke(live=args.live, max_total_usd=args.max_total_usd))
 
 
+def _cmd_export(args: argparse.Namespace) -> int:
+    res = export_run(
+        args.run_id,
+        slug=args.slug,
+        title=args.title,
+        featured=args.featured,
+    )
+    console.print(
+        f"[green]Exported {res['run_id']} -> frontend/public/replays/{res['slug']}/ "
+        f"({res['total_bytes'] / 1024:.1f} KiB, sha256={res['exported_events_sha256'][:16]}...)[/green]"
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m backend.cli", description="ExitZero CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -159,6 +174,13 @@ def main(argv: list[str] | None = None) -> int:
     p_list = sub.add_parser("list", help="List recent recorded runs")
     p_list.add_argument("--limit", type=int, default=20)
     p_list.set_defaults(func=_cmd_list)
+
+    p_exp = sub.add_parser("export", help="Export and scrub a recorded run for static-replay")
+    p_exp.add_argument("run_id")
+    p_exp.add_argument("--slug", required=True)
+    p_exp.add_argument("--title", default=None)
+    p_exp.add_argument("--featured", action="store_true")
+    p_exp.set_defaults(func=_cmd_export)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

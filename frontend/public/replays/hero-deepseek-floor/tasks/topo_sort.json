@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "run_id": "20261226-181722-4b08",
+  "task_id": "topo_sort",
+  "tag": "DAG-SORT",
+  "title": "Deterministic topological sort",
+  "signature": "def topo_sort(nodes: list[str], edges: list[tuple[str, str]]) -> list[str]: ...",
+  "spec_prompt": "Implement deterministic Kahn's topological sort topo_sort(nodes, edges) -> list[str] in solution.py.\n- `nodes`: list of node names (may contain duplicates; deduplicate them). `edges`: list of directed `(src, dst)` pairs meaning `src` must appear before `dst`.\n- Any node appearing in `edges` that was not listed in `nodes` is included in the graph automatically.\n- Duplicate edges `(u, v)` must be deduplicated so they only contribute 1 to in-degree.\n- Tie-breaking: whenever multiple nodes have in-degree 0, ALWAYS pick the lexicographically smallest node name next (use a min-heap / `heapq`).\n- If the graph contains a cycle (including a self-loop `(u, u)`), raise ValueError.",
+  "test_names": [
+    "test_lexicographic_tie_breaking",
+    "test_duplicate_edges_and_isolated_nodes",
+    "test_cycle_and_self_loop_raise",
+    "test_empty_and_implicit_edge_nodes"
+  ],
+  "check_indices": [
+    28,
+    29,
+    30,
+    31
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "worker_id": "exec-08",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "effort": "low",
+      "status": "completed",
+      "outcome": "passed",
+      "passed_count": 4,
+      "failed_count": 0,
+      "checks": [
+        {
+          "test_name": "test_lexicographic_tie_breaking",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        },
+        {
+          "test_name": "test_duplicate_edges_and_isolated_nodes",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 0,
+          "message": null
+        },
+        {
+          "test_name": "test_cycle_and_self_loop_raise",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        },
+        {
+          "test_name": "test_empty_and_implicit_edge_nodes",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 0,
+          "message": null
+        }
+      ],
+      "code": "import heapq\n\n\ndef topo_sort(nodes: list[str], edges: list[tuple[str, str]]) -> list[str]:\n    all_nodes = set(nodes)\n    edge_set = set()\n\n    for u, v in edges:\n        edge_set.add((u, v))\n        all_nodes.add(u)\n        all_nodes.add(v)\n\n    adjacency = {node: [] for node in all_nodes}\n    in_degree = {node: 0 for node in all_nodes}\n\n    for u, v in edge_set:\n        adjacency[u].append(v)\n        in_degree[v] += 1\n\n    heap = [node for node in all_nodes if in_degree[node] == 0]\n    heapq.heapify(heap)\n\n    result = []\n    while heap:\n        u = heapq.heappop(heap)\n        result.append(u)\n\n        for v in adjacency[u]:\n            in_degree[v] -= 1\n            if in_degree[v] == 0:\n                heapq.heappush(heap, v)\n\n    if len(result) != len(all_nodes):\n        raise ValueError(\"Cycle detected in graph\")\n\n    return result\n",
+      "code_sha256": "8c2215149f989f017a7c15103a6fdd8769d07fa2ab481dde2f3928967a588224",
+      "diff_from_prev": "--- (empty)\n+++ attempt_1/solution.py\n@@ -0,0 +1,36 @@\n+import heapq\n+\n+\n+def topo_sort(nodes: list[str], edges: list[tuple[str, str]]) -> list[str]:\n+    all_nodes = set(nodes)\n+    edge_set = set()\n+\n+    for u, v in edges:\n+        edge_set.add((u, v))\n+        all_nodes.add(u)\n+        all_nodes.add(v)\n+\n+    adjacency = {node: [] for node in all_nodes}\n+    in_degree = {node: 0 for node in all_nodes}\n+\n+    for u, v in edge_set:\n+        adjacency[u].append(v)\n+        in_degree[v] += 1\n+\n+    heap = [node for node in all_nodes if in_degree[node] == 0]\n+    heapq.heapify(heap)\n+\n+    result = []\n+    while heap:\n+        u = heapq.heappop(heap)\n+        result.append(u)\n+\n+        for v in adjacency[u]:\n+            in_degree[v] -= 1\n+            if in_degree[v] == 0:\n+                heapq.heappush(heap, v)\n+\n+    if len(result) != len(all_nodes):\n+        raise ValueError(\"Cycle detected in graph\")\n+\n+    return result\n",
+      "pytest_output": "....                                                                     [100%]\n\n- generated xml file: <RUN>\\sandbox\\topo_sort\\a1\\report.xml -\n\n4 passed in 0.05s\n\n",
+      "pytest_exit_code": 0,
+      "timed_out": false,
+      "pytest_duration_ms": 468,
+      "prompt": "Task: Deterministic topological sort (`topo_sort`)\n\nSpecification:\nImplement deterministic Kahn's topological sort topo_sort(nodes, edges) -> list[str] in solution.py.\n- `nodes`: list of node names (may contain duplicates; deduplicate them). `edges`: list of directed `(src, dst)` pairs meaning `src` must appear before `dst`.\n- Any node appearing in `edges` that was not listed in `nodes` is included in the graph automatically.\n- Duplicate edges `(u, v)` must be deduplicated so they only contribute 1 to in-degree.\n- Tie-breaking: whenever multiple nodes have in-degree 0, ALWAYS pick the lexicographically smallest node name next (use a min-heap / `heapq`).\n- If the graph contains a cycle (including a self-loop `(u, u)`), raise ValueError.\n\nRequired signature:\n```python\ndef topo_sort(nodes: list[str], edges: list[tuple[str, str]]) -> list[str]: ...\n```\n\nRespond with only a single ```python code block containing the full contents of `solution.py`.",
+      "system_prompt": "You are an expert Python engineer implementing a single self-contained module `solution.py`.\nRules:\n- Output ONLY one complete ```python code block. No prose, no explanations, no markdown outside that block.\n- Pure Python standard library only. Do NOT import os, sys, subprocess, pathlib, socket, urllib, requests,\n  httpx, ctypes, pytest, threading, multiprocessing, importlib, builtins, shutil, glob, or io.\n- Do NOT use eval, exec, compile, __import__, or open. Do NOT inspect or modify files, tests, or environment.\n- Implement ONLY the requested API in solution.py (you may define private helper functions/classes).\n- Respect exact boundary conditions, exception types, and return types stated in the specification.",
+      "tokens": {
+        "input": 424,
+        "output": 598,
+        "cached_input": 128,
+        "reasoning": 356
+      },
+      "cost_usd": 9.415e-05,
+      "cost_source": "provider_reported",
+      "latency_ms": 2465,
+      "ttft_ms": 732,
+      "provider_request_id": "gen-1798309050-Y2bz332XfLZDdp0Flku8",
+      "finish_reason": "stop",
+      "http_retries": 0,
+      "param_fallbacks": [],
+      "ast_guard": {
+        "passed": true,
+        "errors": []
+      },
+      "extract_method": "fence",
+      "started_t_ms": 6657,
+      "ended_t_ms": 9625,
+      "duration_ms": 2984
+    }
+  ],
+  "best_attempt": 1,
+  "review": {
+    "clean_room_ok": true,
+    "clean_room_passed": 4,
+    "exit_code": 0,
+    "timed_out": false,
+    "duration_ms": 1031,
+    "checks": [
+      {
+        "test_name": "test_lexicographic_tie_breaking",
+        "outcome": "passed",
+        "duration_ms": 2
+      },
+      {
+        "test_name": "test_duplicate_edges_and_isolated_nodes",
+        "outcome": "passed",
+        "duration_ms": 3
+      },
+      {
+        "test_name": "test_cycle_and_self_loop_raise",
+        "outcome": "passed",
+        "duration_ms": 4
+      },
+      {
+        "test_name": "test_empty_and_implicit_edge_nodes",
+        "outcome": "passed",
+        "duration_ms": 2
+      }
+    ],
+    "output": "....                                                                     [100%]\n\n- generated xml file: <RUN>\\review_sandbox\\topo_sort\\report.xml -\n\n4 passed in 0.15s\n\n"
+  },
+  "totals": {
+    "cost_usd": 9.415e-05,
+    "tokens_total": 1022,
+    "duration_ms": 2984,
+    "attempts_used": 1
+  }
+}

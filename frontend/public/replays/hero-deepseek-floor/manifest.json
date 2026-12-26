@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "run_id": "20261226-181722-4b08",
+  "pack_id": "core-72",
+  "pack_version": "1.0.0",
+  "pack_hash": "sha256:3a40d9548ffa5fe4dc5822fd28b3220d80123ecbd5b4587f260f72fd654113e1",
+  "status": "completed",
+  "started_at": "2026-12-26T18:17:22.084Z",
+  "ended_at": "2026-12-26T18:18:08.484Z",
+  "wall_time_ms": 46375,
+  "models": {
+    "executor": "deepseek/deepseek-v4.1-flash-1214:floor",
+    "orchestrator": null
+  },
+  "config": {
+    "lane_count": 10,
+    "concurrency_cap": 10,
+    "effort": "low",
+    "max_output_tokens": 4096,
+    "budget_usd": 0.5,
+    "max_attempts": 3,
+    "pytest_timeout_s": 15.0,
+    "llm_review": false,
+    "cache_ttl": "5m",
+    "prompt_options": {
+      "spec": true,
+      "sig": true,
+      "trace": true
+    }
+  },
+  "pricing_snapshot": {
+    "deepseek/deepseek-v4.1-flash-1214:floor": {
+      "input_per_m": 0.02,
+      "output_per_m": 0.1,
+      "cache_read_per_m": 0.018,
+      "cache_write_per_m": null,
+      "context_length": 1048576,
+      "source": "fallback_snapshot"
+    }
+  },
+  "runner": {
+    "platform": "win32",
+    "python_version": "3.10.11",
+    "pytest_version": "8.3.4"
+  },
+  "baseline_run_id": null,
+  "totals": {
+    "status": "completed",
+    "wall_time_ms": 46375,
+    "sum_task_durations_ms": 245906,
+    "speedup_vs_sum": 5.30255526,
+    "checks_passed": 68,
+    "tasks_verified": 17,
+    "task_count": 18,
+    "first_pass_tasks": 13,
+    "retries_used": 7,
+    "retry_success_tasks": 4,
+    "cost_usd": 0.00692145,
+    "tokens": {
+      "input": 18004,
+      "output": 56977,
+      "cached_input": 3584,
+      "reasoning": 46592,
+      "total": 74981
+    },
+    "llm_calls": 25,
+    "events_sha256": "a258a129b7981923e4a1f30cf246611e9934ba1d9dbaea1c10256511a28872d3"
+  },
+  "provenance": {
+    "events_sha256_raw_prefix": "a258a129b7981923e4a1f30cf246611e9934ba1d9dbaea1c10256511a28872d3",
+    "exported_events_sha256": "103194fd0510a34c39bf9d0869374df74620c59ec92d83cc1da73ca8c2272c67",
+    "exporter_version": "1.0.0",
+    "scrubbed_for_public": true,
+    "scrub_stats": {
+      "strings_scrubbed": 39,
+      "replacements": 44
+    }
+  },
+  "title": "DeepSeek V4.1 Flash Floor — 68/72 verified, 4 retry rescues",
+  "featured": true
+}

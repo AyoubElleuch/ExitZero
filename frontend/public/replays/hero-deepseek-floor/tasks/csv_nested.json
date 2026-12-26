@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "run_id": "20261226-181722-4b08",
+  "task_id": "csv_nested",
+  "tag": "CSV->JSON",
+  "title": "RFC 4180 CSV to nested dicts",
+  "signature": "def parse_csv_nested(text: str) -> list[dict[str, object]]: ...",
+  "spec_prompt": "Implement parse_csv_nested(text: str) -> list[dict[str, object]] in solution.py using Python stdlib only (note: `csv.reader(text.splitlines())` works without `io`).\n- Parse RFC 4180 CSV (quoted fields containing commas, escaped double quotes `\"\"` inside quoted fields).\n- First non-empty line is the header row. If text has no rows or only a header row, return [].\n- Skip completely empty rows (rows where `len(row) == 0`).\n- Ragged row policy: if a data row has fewer columns than the header, pad missing values with `\"\"`. If a data row has more columns than the header, ignore the extra columns.\n- Dotted header keys (e.g. `user.name`, `user.addr.city`) create nested dicts (`{\"user\": {\"name\": ..., \"addr\": {\"city\": ...}}}`). All leaf values remain strings (`str`).\n- If a dotted path conflicts with a non-dict leaf already set in the same row (e.g. headers `a` and `a.b`), raise ValueError.",
+  "test_names": [
+    "test_basic_nested_headers",
+    "test_quoted_commas_and_escaped_quotes",
+    "test_ragged_rows_padded_and_truncated",
+    "test_empty_input_and_path_conflict"
+  ],
+  "check_indices": [
+    16,
+    17,
+    18,
+    19
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "worker_id": "exec-05",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "effort": "low",
+      "status": "completed",
+      "outcome": "passed",
+      "passed_count": 4,
+      "failed_count": 0,
+      "checks": [
+        {
+          "test_name": "test_basic_nested_headers",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        },
+        {
+          "test_name": "test_quoted_commas_and_escaped_quotes",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 0,
+          "message": null
+        },
+        {
+          "test_name": "test_ragged_rows_padded_and_truncated",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 0,
+          "message": null
+        },
+        {
+          "test_name": "test_empty_input_and_path_conflict",
+          "outcome": "passed",
+          "reason": null,
+          "duration_ms": 1,
+          "message": null
+        }
+      ],
+      "code": "import csv\n\n\ndef _set_nested(record: dict[str, object], key: str, value: str) -> None:\n    parts = key.split(\".\")\n    current = record\n\n    for part in parts[:-1]:\n        if part in current:\n            existing = current[part]\n            if not isinstance(existing, dict):\n                raise ValueError(\n                    f\"Conflicting dotted header path for key {key!r}\"\n                )\n        else:\n            nested: dict[str, object] = {}\n            current[part] = nested\n            existing = nested\n        current = existing  # type: ignore[assignment]\n\n    leaf = parts[-1]\n    if leaf in current and isinstance(current[leaf], dict):\n        raise ValueError(f\"Conflicting dotted header path for key {key!r}\")\n\n    current[leaf] = value\n\n\ndef parse_csv_nested(text: str) -> list[dict[str, object]]:\n    reader = csv.reader(text.splitlines())\n    header: list[str] | None = None\n    result: list[dict[str, object]] = []\n\n    for row in reader:\n        if len(row) == 0:\n            continue\n\n        if header is None:\n            header = row\n            continue\n\n        record: dict[str, object] = {}\n        for index, key in enumerate(header):\n            value = row[index] if index < len(row) else \"\"\n            _set_nested(record, key, value)\n\n        result.append(record)\n\n    if header is None:\n        return []\n\n    return result\n",
+      "code_sha256": "90c4d4d59f61ed7c94efc45a1d67b431588154526ed404d473596b8470912446",
+      "diff_from_prev": "--- (empty)\n+++ attempt_1/solution.py\n@@ -0,0 +1,51 @@\n+import csv\n+\n+\n+def _set_nested(record: dict[str, object], key: str, value: str) -> None:\n+    parts = key.split(\".\")\n+    current = record\n+\n+    for part in parts[:-1]:\n+        if part in current:\n+            existing = current[part]\n+            if not isinstance(existing, dict):\n+                raise ValueError(\n+                    f\"Conflicting dotted header path for key {key!r}\"\n+                )\n+        else:\n+            nested: dict[str, object] = {}\n+            current[part] = nested\n+            existing = nested\n+        current = existing  # type: ignore[assignment]\n+\n+    leaf = parts[-1]\n+    if leaf in current and isinstance(current[leaf], dict):\n+        raise ValueError(f\"Conflicting dotted header path for key {key!r}\")\n+\n+    current[leaf] = value\n+\n+\n+def parse_csv_nested(text: str) -> list[dict[str, object]]:\n+    reader = csv.reader(text.splitlines())\n+    header: list[str] | None = None\n+    result: list[dict[str, object]] = []\n+\n+    for row in reader:\n+        if len(row) == 0:\n+            continue\n+\n+        if header is None:\n+            header = row\n+            continue\n+\n+        record: dict[str, object] = {}\n+        for index, key in enumerate(header):\n+            value = row[index] if index < len(row) else \"\"\n+            _set_nested(record, key, value)\n+\n+        result.append(record)\n+\n+    if header is None:\n+        return []\n+\n+    return result\n",
+      "pytest_output": "....                                                                     [100%]\n\n- generated xml file: <RUN>\\sandbox\\csv_nested\\a1\\report.xml -\n\n4 passed in 0.06s\n\n",
+      "pytest_exit_code": 0,
+      "timed_out": false,
+      "pytest_duration_ms": 515,
+      "prompt": "Task: RFC 4180 CSV to nested dicts (`csv_nested`)\n\nSpecification:\nImplement parse_csv_nested(text: str) -> list[dict[str, object]] in solution.py using Python stdlib only (note: `csv.reader(text.splitlines())` works without `io`).\n- Parse RFC 4180 CSV (quoted fields containing commas, escaped double quotes `\"\"` inside quoted fields).\n- First non-empty line is the header row. If text has no rows or only a header row, return [].\n- Skip completely empty rows (rows where `len(row) == 0`).\n- Ragged row policy: if a data row has fewer columns than the header, pad missing values with `\"\"`. If a data row has more columns than the header, ignore the extra columns.\n- Dotted header keys (e.g. `user.name`, `user.addr.city`) create nested dicts (`{\"user\": {\"name\": ..., \"addr\": {\"city\": ...}}}`). All leaf values remain strings (`str`).\n- If a dotted path conflicts with a non-dict leaf already set in the same row (e.g. headers `a` and `a.b`), raise ValueError.\n\nRequired signature:\n```python\ndef parse_csv_nested(text: str) -> list[dict[str, object]]: ...\n```\n\nRespond with only a single ```python code block containing the full contents of `solution.py`.",
+      "system_prompt": "You are an expert Python engineer implementing a single self-contained module `solution.py`.\nRules:\n- Output ONLY one complete ```python code block. No prose, no explanations, no markdown outside that block.\n- Pure Python standard library only. Do NOT import os, sys, subprocess, pathlib, socket, urllib, requests,\n  httpx, ctypes, pytest, threading, multiprocessing, importlib, builtins, shutil, glob, or io.\n- Do NOT use eval, exec, compile, __import__, or open. Do NOT inspect or modify files, tests, or environment.\n- Implement ONLY the requested API in solution.py (you may define private helper functions/classes).\n- Respect exact boundary conditions, exception types, and return types stated in the specification.",
+      "tokens": {
+        "input": 488,
+        "output": 2827,
+        "cached_input": 0,
+        "reasoning": 2502
+      },
+      "cost_usd": 0.00029246,
+      "cost_source": "provider_reported",
+      "latency_ms": 15306,
+      "ttft_ms": 2618,
+      "provider_request_id": "gen-1798309044-eLjgcyHR7mAasDqg4Vk5",
+      "finish_reason": "stop",
+      "http_retries": 0,
+      "param_fallbacks": [],
+      "ast_guard": {
+        "passed": true,
+        "errors": []
+      },
+      "extract_method": "fence",
+      "started_t_ms": 157,
+      "ended_t_ms": 16016,
+      "duration_ms": 15875
+    }
+  ],
+  "best_attempt": 1,
+  "review": {
+    "clean_room_ok": true,
+    "clean_room_passed": 4,
+    "exit_code": 0,
+    "timed_out": false,
+    "duration_ms": 780,
+    "checks": [
+      {
+        "test_name": "test_basic_nested_headers",
+        "outcome": "passed",
+        "duration_ms": 1
+      },
+      {
+        "test_name": "test_quoted_commas_and_escaped_quotes",
+        "outcome": "passed",
+        "duration_ms": 1
+      },
+      {
+        "test_name": "test_ragged_rows_padded_and_truncated",
+        "outcome": "passed",
+        "duration_ms": 1
+      },
+      {
+        "test_name": "test_empty_input_and_path_conflict",
+        "outcome": "passed",
+        "duration_ms": 1
+      }
+    ],
+    "output": "....                                                                     [100%]\n\n- generated xml file: \\\\?\\<RUN>\\review_sandbox\\csv_nested\\report.xml -\n\n4 passed in 0.07s\n\n"
+  },
+  "totals": {
+    "cost_usd": 0.00029246,
+    "tokens_total": 3315,
+    "duration_ms": 15875,
+    "attempts_used": 1
+  }
+}

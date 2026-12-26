@@ -1,0 +1,932 @@
+{
+  "schema_version": 1,
+  "run_id": "20261226-181722-4b08",
+  "status": "completed",
+  "stage": "done",
+  "started_at": "2026-12-26T18:17:22.084Z",
+  "ended_at": "2026-12-26T18:18:08.484Z",
+  "wall_time_ms": 46375,
+  "sum_task_durations_ms": 245906,
+  "manifest": {
+    "schema_version": 1,
+    "run_id": "20261226-181722-4b08",
+    "pack_id": "core-72",
+    "pack_version": "1.0.0",
+    "pack_hash": "sha256:3a40d9548ffa5fe4dc5822fd28b3220d80123ecbd5b4587f260f72fd654113e1",
+    "status": "completed",
+    "started_at": "2026-12-26T18:17:22.084Z",
+    "ended_at": "2026-12-26T18:18:08.484Z",
+    "wall_time_ms": 46375,
+    "models": {
+      "executor": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "orchestrator": null
+    },
+    "config": {
+      "lane_count": 10,
+      "concurrency_cap": 10,
+      "effort": "low",
+      "max_output_tokens": 4096,
+      "budget_usd": 0.5,
+      "max_attempts": 3,
+      "pytest_timeout_s": 15.0,
+      "llm_review": false,
+      "cache_ttl": "5m",
+      "prompt_options": {
+        "spec": true,
+        "sig": true,
+        "trace": true
+      }
+    },
+    "pricing_snapshot": {
+      "deepseek/deepseek-v4.1-flash-1214:floor": {
+        "input_per_m": 0.02,
+        "output_per_m": 0.1,
+        "cache_read_per_m": 0.018,
+        "cache_write_per_m": null,
+        "context_length": 1048576,
+        "source": "fallback_snapshot"
+      }
+    },
+    "runner": {
+      "platform": "win32",
+      "python_version": "3.10.11",
+      "pytest_version": "8.3.4"
+    },
+    "baseline_run_id": null,
+    "totals": {
+      "status": "completed",
+      "wall_time_ms": 46375,
+      "sum_task_durations_ms": 245906,
+      "speedup_vs_sum": 5.30255526,
+      "checks_passed": 68,
+      "tasks_verified": 17,
+      "task_count": 18,
+      "first_pass_tasks": 13,
+      "retries_used": 7,
+      "retry_success_tasks": 4,
+      "cost_usd": 0.00692145,
+      "tokens": {
+        "input": 18004,
+        "output": 56977,
+        "cached_input": 3584,
+        "reasoning": 46592,
+        "total": 74981
+      },
+      "llm_calls": 25,
+      "events_sha256": "a258a129b7981923e4a1f30cf246611e9934ba1d9dbaea1c10256511a28872d3"
+    },
+    "provenance": {
+      "events_sha256_raw_prefix": "a258a129b7981923e4a1f30cf246611e9934ba1d9dbaea1c10256511a28872d3",
+      "exported_events_sha256": "103194fd0510a34c39bf9d0869374df74620c59ec92d83cc1da73ca8c2272c67",
+      "exporter_version": "1.0.0",
+      "scrubbed_for_public": true,
+      "scrub_stats": {
+        "strings_scrubbed": 39,
+        "replacements": 44
+      }
+    },
+    "title": "DeepSeek V4.1 Flash Floor — 68/72 verified, 4 retry rescues",
+    "featured": true
+  },
+  "plan": {
+    "policy": "lpt_history",
+    "orchestrator_kind": "local_scheduler",
+    "queue_order": [
+      "cron_next",
+      "lru_ttl",
+      "json_patch",
+      "semver",
+      "csv_nested",
+      "expr_eval",
+      "md_table",
+      "mvcc_kv",
+      "haversine",
+      "config_merge",
+      "token_bucket",
+      "sliding_window",
+      "topo_sort",
+      "intervals",
+      "retry_policy",
+      "fsm",
+      "bloom",
+      "ttl_kv"
+    ],
+    "assignments": [
+      {
+        "lane_id": "exec-01",
+        "task_id": "cron_next"
+      },
+      {
+        "lane_id": "exec-02",
+        "task_id": "lru_ttl"
+      },
+      {
+        "lane_id": "exec-03",
+        "task_id": "json_patch"
+      },
+      {
+        "lane_id": "exec-04",
+        "task_id": "semver"
+      },
+      {
+        "lane_id": "exec-05",
+        "task_id": "csv_nested"
+      },
+      {
+        "lane_id": "exec-06",
+        "task_id": "expr_eval"
+      },
+      {
+        "lane_id": "exec-07",
+        "task_id": "md_table"
+      },
+      {
+        "lane_id": "exec-08",
+        "task_id": "mvcc_kv"
+      },
+      {
+        "lane_id": "exec-09",
+        "task_id": "haversine"
+      },
+      {
+        "lane_id": "exec-10",
+        "task_id": "config_merge"
+      }
+    ],
+    "estimated_durations_ms": {
+      "token_bucket": 6000,
+      "sliding_window": 6000,
+      "ttl_kv": 5000,
+      "lru_ttl": 8000,
+      "csv_nested": 7000,
+      "cron_next": 9000,
+      "expr_eval": 7000,
+      "topo_sort": 6000,
+      "intervals": 6000,
+      "retry_policy": 6000,
+      "json_patch": 8000,
+      "semver": 8000,
+      "fsm": 6000,
+      "md_table": 7000,
+      "mvcc_kv": 7000,
+      "bloom": 6000,
+      "haversine": 7000,
+      "config_merge": 7000
+    },
+    "history_source_runs": 0,
+    "duration_ms": 8
+  },
+  "review_summary": {
+    "clean_room_ok_tasks": 17,
+    "total_candidates": 17,
+    "tasks_verified_total": 17,
+    "orchestrator_summary": null,
+    "root_causes": [],
+    "duration_ms": 5218,
+    "orchestrator_cost_usd": 0.0
+  },
+  "budget_events": [],
+  "throttle_summary": {
+    "throttle_count": 0,
+    "total_throttled_ms": 0,
+    "by_scope": {}
+  },
+  "tasks_summary": [
+    {
+      "task_id": "token_bucket",
+      "tag": "RATE-LIMIT",
+      "title": "Token bucket rate limiter",
+      "verified": true,
+      "attempts_used": 1,
+      "best_attempt": 1,
+      "final_passed_count": 4,
+      "cost_usd": 0.00010786,
+      "duration_ms": 3095,
+      "worker_ids": [
+        "exec-09"
+      ]
+    },
+    {
+      "task_id": "sliding_window",
+      "tag": "SLIDING-WIN",
+      "title": "Sliding window rate limiter",
+      "verified": true,
+      "attempts_used": 1,
+      "best_attempt": 1,
+      "final_passed_count": 4,
+      "cost_usd": 0.00010743,
+      "duration_ms": 3344,
+      "worker_ids": [
+        "exec-10"
+      ]
+    },
+    {
+      "task_id": "ttl_kv",
+      "tag": "TTL-STORE",
+      "title": "TTL key-value store",
+      "verified": true,
+      "attempts_used": 2,
+      "best_attempt": 2,
+      "final_passed_count": 4,
+      "cost_usd": 0.00016476,
+      "duration_ms": 6220,
+      "worker_ids": [
+        "exec-02"
+      ]
+    },
+    {
+      "task_id": "lru_ttl",
+      "tag": "LRU-TTL",
+      "title": "LRU + TTL cache",
+      "verified": true,
+      "attempts_used": 1,
+      "best_attempt": 1,
+      "final_passed_count": 4,
+      "cost_usd": 0.00013794,
+      "duration_ms": 8110,
+      "worker_ids": [
+        "exec-02"
+      ]
+    },
+    {
+      "task_id": "csv_nested",
+      "tag": "CSV->JSON",
+      "title": "RFC 4180 CSV to nested dicts",
+      "verified": true,
+      "attempts_used": 1,
+      "best_attempt": 1,
+      "final_passed_count": 4,
+      "cost_usd": 0.00029246,
+      "duration_ms": 15875,
+      "worker_ids": [
+        "exec-05"
+      ]
+    },
+    {
+      "task_id": "cron_next",
+      "tag": "CRON",
+      "title": "5-field cron next-fire calculator",
+      "verified": true,
+      "attempts_used": 2,
+      "best_attempt": 2,
+      "final_passed_count": 4,
+      "cost_usd": 0.0008342,
+      "duration_ms": 39030,
+      "worker_ids": [
+        "exec-01"
+      ]
+    },
+    {
+      "task_id": "expr_eval",
+      "tag": "CALC",
+      "title": "Arithmetic expression evaluator",
+      "verified": true,
+      "attempts_used": 1,
+      "best_attempt": 1,
+      "final_passed_count": 4,
+      "cost_usd": 0.000412,
+      "duration_ms": 18062,
+      "worker_ids": [
+        "exec-06"
+      ]
+    },
+    {
+      "task_id": "topo_sort",
+      "tag": "DAG-SORT",
+      "title": "Deterministic topological sort",
+      "verified": true,
+      "attempts_used": 1,
+      "best_attempt": 1,
+      "final_passed_count": 4,
+      "cost_usd": 9.415e-05,
+      "duration_ms": 2984,
+      "worker_ids": [
+        "exec-08"
+      ]
+    },
+    {
+      "task_id": "intervals",
+      "tag": "INTERVALS",
+      "title": "Interval merge and subtract",
+      "verified": true,
+      "attempts_used": 1,
+      "best_attempt": 1,
+      "final_passed_count": 4,
+      "cost_usd": 0.00030888,
+      "duration_ms": 15390,
+      "worker_ids": [
+        "exec-09"
+      ]
+    },
+    {
+      "task_id": "retry_policy",
+      "tag": "BACKOFF",
+      "title": "Exponential backoff & full jitter",
+      "verified": true,
+      "attempts_used": 1,
+      "best_attempt": 1,
+      "final_passed_count": 4,
+      "cost_usd": 8.679e-05,
+      "duration_ms": 2608,
+      "worker_ids": [
+        "exec-02"
+      ]
+    },
+    {
+      "task_id": "json_patch",
+      "tag": "JSON-PATCH",
+      "title": "RFC 6902 JSON Patch subset",
+      "verified": true,
+      "attempts_used": 2,
+      "best_attempt": 2,
+      "final_passed_count": 4,
+      "cost_usd": 0.00087884,
+      "duration_ms": 27516,
+      "worker_ids": [
+        "exec-03"
+      ]
+    },
+    {
+      "task_id": "semver",
+      "tag": "SEMVER",
+      "title": "SemVer 2.0 parser & caret/tilde ranges",
+      "verified": false,
+      "attempts_used": 3,
+      "best_attempt": 3,
+      "final_passed_count": 0,
+      "cost_usd": 0.00142542,
+      "duration_ms": 41000,
+      "worker_ids": [
+        "exec-04"
+      ]
+    },
+    {
+      "task_id": "fsm",
+      "tag": "FSM",
+      "title": "Finite state machine with wildcards",
+      "verified": true,
+      "attempts_used": 1,
+      "best_attempt": 1,
+      "final_passed_count": 4,
+      "cost_usd": 7.846e-05,
+      "duration_ms": 3187,
+      "worker_ids": [
+        "exec-08"
+      ]
+    },
+    {
+      "task_id": "md_table",
+      "tag": "MARKDOWN",
+      "title": "Markdown GFM table parser",
+      "verified": true,
+      "attempts_used": 3,
+      "best_attempt": 3,
+      "final_passed_count": 4,
+      "cost_usd": 0.00134265,
+      "duration_ms": 39250,
+      "worker_ids": [
+        "exec-07"
+      ]
+    },
+    {
+      "task_id": "mvcc_kv",
+      "tag": "MVCC-STORE",
+      "title": "Snapshot MVCC key-value store",
+      "verified": true,
+      "attempts_used": 1,
+      "best_attempt": 1,
+      "final_passed_count": 4,
+      "cost_usd": 0.00020196,
+      "duration_ms": 6469,
+      "worker_ids": [
+        "exec-08"
+      ]
+    },
+    {
+      "task_id": "bloom",
+      "tag": "BLOOM-FILTER",
+      "title": "Deterministic double-hash Bloom filter",
+      "verified": true,
+      "attempts_used": 1,
+      "best_attempt": 1,
+      "final_passed_count": 4,
+      "cost_usd": 8.175e-05,
+      "duration_ms": 3141,
+      "worker_ids": [
+        "exec-10"
+      ]
+    },
+    {
+      "task_id": "haversine",
+      "tag": "GEO-HAV",
+      "title": "Haversine distance & greedy geo-clustering",
+      "verified": true,
+      "attempts_used": 1,
+      "best_attempt": 1,
+      "final_passed_count": 4,
+      "cost_usd": 0.00015333,
+      "duration_ms": 4390,
+      "worker_ids": [
+        "exec-09"
+      ]
+    },
+    {
+      "task_id": "config_merge",
+      "tag": "CONFIG-MERGE",
+      "title": "Layered config merge & dotted path lookup",
+      "verified": true,
+      "attempts_used": 1,
+      "best_attempt": 1,
+      "final_passed_count": 4,
+      "cost_usd": 0.00021257,
+      "duration_ms": 6235,
+      "worker_ids": [
+        "exec-10"
+      ]
+    }
+  ],
+  "checks_summary": {
+    "passed": 68,
+    "failed": 4,
+    "total": 72
+  },
+  "cost": {
+    "cost_usd_total": 0.00692145,
+    "cost_by_model": {
+      "deepseek/deepseek-v4.1-flash-1214:floor": 0.00692145
+    },
+    "tokens": {
+      "input": 18004,
+      "output": 56977,
+      "cached_input": 3584,
+      "reasoning": 46592,
+      "total": 74981
+    },
+    "llm_calls": 25,
+    "exact_cost_ratio": 1.0,
+    "budget_usd": 0.5,
+    "active_llm_limit": 10
+  },
+  "llm_calls": [
+    {
+      "call_id": "call-0009-a1",
+      "worker_id": "exec-09",
+      "task_id": "haversine",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 603,
+      "output_tokens": 870,
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00015333,
+      "cost_source": "provider_reported",
+      "latency_ms": 3850,
+      "ttft_ms": 1110,
+      "provider_request_id": "gen-1798309044-5k31g1R65RUdKb55GF4u",
+      "started_t_ms": 187,
+      "ended_t_ms": 4047
+    },
+    {
+      "call_id": "call-0010-a1",
+      "worker_id": "exec-10",
+      "task_id": "config_merge",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 617,
+      "output_tokens": 1447,
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00021257,
+      "cost_source": "provider_reported",
+      "latency_ms": 5511,
+      "ttft_ms": 1072,
+      "provider_request_id": "gen-1798309044-QcafDwh34Bac7IiheXuW",
+      "started_t_ms": 202,
+      "ended_t_ms": 5719
+    },
+    {
+      "call_id": "call-0008-a1",
+      "worker_id": "exec-08",
+      "task_id": "mvcc_kv",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 586,
+      "output_tokens": 1375,
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00020196,
+      "cost_source": "provider_reported",
+      "latency_ms": 5803,
+      "ttft_ms": 1272,
+      "provider_request_id": "gen-1798309044-8KaXUZbxrMe2upCqmLs7",
+      "started_t_ms": 172,
+      "ended_t_ms": 5984
+    },
+    {
+      "call_id": "call-0011-a1",
+      "worker_id": "exec-09",
+      "task_id": "token_bucket",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 565,
+      "output_tokens": 580,
+      "cached_input_tokens": 128,
+      "cost_usd": 0.00010786,
+      "cost_source": "provider_reported",
+      "latency_ms": 2508,
+      "ttft_ms": 690,
+      "provider_request_id": "gen-1798309048-tZJftA1QBYHAe7hKQqSD",
+      "started_t_ms": 4577,
+      "ended_t_ms": 7077
+    },
+    {
+      "call_id": "call-0002-a1",
+      "worker_id": "exec-02",
+      "task_id": "lru_ttl",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 612,
+      "output_tokens": 1257,
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00013794,
+      "cost_source": "provider_reported",
+      "latency_ms": 7504,
+      "ttft_ms": 2186,
+      "provider_request_id": "gen-1798309044-ifCiCLXQyJZPx5B2tdfp",
+      "started_t_ms": 125,
+      "ended_t_ms": 7625
+    },
+    {
+      "call_id": "call-0013-a1",
+      "worker_id": "exec-08",
+      "task_id": "topo_sort",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 424,
+      "output_tokens": 598,
+      "cached_input_tokens": 128,
+      "cost_usd": 9.415e-05,
+      "cost_source": "provider_reported",
+      "latency_ms": 2465,
+      "ttft_ms": 732,
+      "provider_request_id": "gen-1798309050-Y2bz332XfLZDdp0Flku8",
+      "started_t_ms": 6657,
+      "ended_t_ms": 9125
+    },
+    {
+      "call_id": "call-0012-a1",
+      "worker_id": "exec-10",
+      "task_id": "sliding_window",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 473,
+      "output_tokens": 554,
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00010743,
+      "cost_source": "provider_reported",
+      "latency_ms": 2780,
+      "ttft_ms": 872,
+      "provider_request_id": "gen-1798309050-rsjYHNCAArBdc9CiYhC9",
+      "started_t_ms": 6422,
+      "ended_t_ms": 9219
+    },
+    {
+      "call_id": "call-0015-a1",
+      "worker_id": "exec-02",
+      "task_id": "retry_policy",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 488,
+      "output_tokens": 454,
+      "cached_input_tokens": 128,
+      "cost_usd": 8.679e-05,
+      "cost_source": "provider_reported",
+      "latency_ms": 2073,
+      "ttft_ms": 684,
+      "provider_request_id": "gen-1798309052-uHdNBgVHN9H64iAiygwP",
+      "started_t_ms": 8234,
+      "ended_t_ms": 10312
+    },
+    {
+      "call_id": "call-0016-a1",
+      "worker_id": "exec-08",
+      "task_id": "fsm",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 565,
+      "output_tokens": 286,
+      "cached_input_tokens": 128,
+      "cost_usd": 7.846e-05,
+      "cost_source": "provider_reported",
+      "latency_ms": 2526,
+      "ttft_ms": 1771,
+      "provider_request_id": "gen-1798309054-LoW2SE0cBjoqKUfBikcH",
+      "started_t_ms": 9641,
+      "ended_t_ms": 12172
+    },
+    {
+      "call_id": "call-0017-a1",
+      "worker_id": "exec-10",
+      "task_id": "bloom",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 574,
+      "output_tokens": 309,
+      "cached_input_tokens": 128,
+      "cost_usd": 8.175e-05,
+      "cost_source": "provider_reported",
+      "latency_ms": 2541,
+      "ttft_ms": 1720,
+      "provider_request_id": "gen-1798309054-fq8WjToXACcG4LWdfUos",
+      "started_t_ms": 9782,
+      "ended_t_ms": 12327
+    },
+    {
+      "call_id": "call-0018-a1",
+      "worker_id": "exec-02",
+      "task_id": "ttl_kv",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 507,
+      "output_tokens": 663,
+      "cached_input_tokens": 128,
+      "cost_usd": 0.00010978,
+      "cost_source": "provider_reported",
+      "latency_ms": 2969,
+      "ttft_ms": 799,
+      "provider_request_id": "gen-1798309055-j0xKHheM9FOQJF5dYdQO",
+      "started_t_ms": 10844,
+      "ended_t_ms": 13812
+    },
+    {
+      "call_id": "call-0007-a1",
+      "worker_id": "exec-07",
+      "task_id": "md_table",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 536,
+      "output_tokens": 4096,
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00046856,
+      "cost_source": "provider_reported",
+      "latency_ms": 13929,
+      "ttft_ms": 971,
+      "provider_request_id": "gen-1798309044-Rmeri59rIp8B29h6AAIi",
+      "started_t_ms": 172,
+      "ended_t_ms": 14109
+    },
+    {
+      "call_id": "call-0004-a1",
+      "worker_id": "exec-04",
+      "task_id": "semver",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 808,
+      "output_tokens": 4096,
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00049848,
+      "cost_source": "provider_reported",
+      "latency_ms": 14433,
+      "ttft_ms": 1013,
+      "provider_request_id": "gen-1798309044-GTU3r1cn7wRevQGoo7ZG",
+      "started_t_ms": 141,
+      "ended_t_ms": 14577
+    },
+    {
+      "call_id": "call-0005-a1",
+      "worker_id": "exec-05",
+      "task_id": "csv_nested",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 488,
+      "output_tokens": 2827,
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00029246,
+      "cost_source": "provider_reported",
+      "latency_ms": 15306,
+      "ttft_ms": 2618,
+      "provider_request_id": "gen-1798309044-eLjgcyHR7mAasDqg4Vk5",
+      "started_t_ms": 157,
+      "ended_t_ms": 15469
+    },
+    {
+      "call_id": "call-0019-a2",
+      "worker_id": "exec-02",
+      "task_id": "ttl_kv",
+      "attempt": 2,
+      "purpose": "repair",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 974,
+      "output_tokens": 355,
+      "cached_input_tokens": 0,
+      "cost_usd": 5.498e-05,
+      "cost_source": "provider_reported",
+      "latency_ms": 2592,
+      "ttft_ms": 1613,
+      "provider_request_id": "gen-1798309058-Gs83LQcTeJYZc1Mvy29X",
+      "started_t_ms": 13859,
+      "ended_t_ms": 16452
+    },
+    {
+      "call_id": "call-0006-a1",
+      "worker_id": "exec-06",
+      "task_id": "expr_eval",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 515,
+      "output_tokens": 4017,
+      "cached_input_tokens": 0,
+      "cost_usd": 0.000412,
+      "cost_source": "provider_reported",
+      "latency_ms": 17494,
+      "ttft_ms": 2143,
+      "provider_request_id": "gen-1798309044-6ex3hocNmzo3VdbbvGpx",
+      "started_t_ms": 157,
+      "ended_t_ms": 17657
+    },
+    {
+      "call_id": "call-0003-a1",
+      "worker_id": "exec-03",
+      "task_id": "json_patch",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 536,
+      "output_tokens": 4096,
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00042032,
+      "cost_source": "provider_reported",
+      "latency_ms": 19301,
+      "ttft_ms": 1746,
+      "provider_request_id": "gen-1798309044-l1PdmCqXffXxBZCCVTSH",
+      "started_t_ms": 125,
+      "ended_t_ms": 19437
+    },
+    {
+      "call_id": "call-0001-a1",
+      "worker_id": "exec-01",
+      "task_id": "cron_next",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 679,
+      "output_tokens": 4096,
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00042318,
+      "cost_source": "provider_reported",
+      "latency_ms": 21975,
+      "ttft_ms": 2629,
+      "provider_request_id": "gen-1798309044-ExQwsUW3r9xevFyXtrai",
+      "started_t_ms": 47,
+      "ended_t_ms": 22094
+    },
+    {
+      "call_id": "call-0014-a1",
+      "worker_id": "exec-09",
+      "task_id": "intervals",
+      "attempt": 1,
+      "purpose": "code",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 639,
+      "output_tokens": 2961,
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00030888,
+      "cost_source": "provider_reported",
+      "latency_ms": 14834,
+      "ttft_ms": 1320,
+      "provider_request_id": "gen-1798309051-BHna8JuB4vs1TDt2B0ZI",
+      "started_t_ms": 7687,
+      "ended_t_ms": 22532
+    },
+    {
+      "call_id": "call-0022-a2",
+      "worker_id": "exec-03",
+      "task_id": "json_patch",
+      "attempt": 2,
+      "purpose": "repair",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 2151,
+      "output_tokens": 2342,
+      "cached_input_tokens": 128,
+      "cost_usd": 0.00045852,
+      "cost_source": "provider_reported",
+      "latency_ms": 7029,
+      "ttft_ms": 800,
+      "provider_request_id": "gen-1798309064-n4t0UDBuxcydRqAp8ZrS",
+      "started_t_ms": 20094,
+      "ended_t_ms": 27125
+    },
+    {
+      "call_id": "call-0020-a2",
+      "worker_id": "exec-07",
+      "task_id": "md_table",
+      "attempt": 2,
+      "purpose": "repair",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 667,
+      "output_tokens": 4096,
+      "cached_input_tokens": 0,
+      "cost_usd": 0.00048297,
+      "cost_source": "provider_reported",
+      "latency_ms": 13254,
+      "ttft_ms": 869,
+      "provider_request_id": "gen-1798309058-Z5YVCAgGUC060ytyho9W",
+      "started_t_ms": 14141,
+      "ended_t_ms": 27391
+    },
+    {
+      "call_id": "call-0021-a2",
+      "worker_id": "exec-04",
+      "task_id": "semver",
+      "attempt": 2,
+      "purpose": "repair",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 939,
+      "output_tokens": 4096,
+      "cached_input_tokens": 768,
+      "cost_usd": 0.00043916,
+      "cost_source": "provider_reported",
+      "latency_ms": 13835,
+      "ttft_ms": 717,
+      "provider_request_id": "gen-1798309058-RmU3eZ9NhypcSOkpNV79",
+      "started_t_ms": 14625,
+      "ended_t_ms": 28452
+    },
+    {
+      "call_id": "call-0023-a2",
+      "worker_id": "exec-01",
+      "task_id": "cron_next",
+      "attempt": 2,
+      "purpose": "repair",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 810,
+      "output_tokens": 3961,
+      "cached_input_tokens": 640,
+      "cost_usd": 0.00041102,
+      "cost_source": "provider_reported",
+      "latency_ms": 16180,
+      "ttft_ms": 2105,
+      "provider_request_id": "gen-1798309067-F06hNJniiCZXGxPOG6PE",
+      "started_t_ms": 22125,
+      "ended_t_ms": 38312
+    },
+    {
+      "call_id": "call-0024-a3",
+      "worker_id": "exec-07",
+      "task_id": "md_table",
+      "attempt": 3,
+      "purpose": "repair",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 867,
+      "output_tokens": 3449,
+      "cached_input_tokens": 512,
+      "cost_usd": 0.00039112,
+      "cost_source": "provider_reported",
+      "latency_ms": 11302,
+      "ttft_ms": 745,
+      "provider_request_id": "gen-1798309071-hz5qLRiVk20qdKj73GL3",
+      "started_t_ms": 27422,
+      "ended_t_ms": 38734
+    },
+    {
+      "call_id": "call-0025-a3",
+      "worker_id": "exec-04",
+      "task_id": "semver",
+      "attempt": 3,
+      "purpose": "repair",
+      "model": "deepseek/deepseek-v4.1-flash-1214:floor",
+      "input_tokens": 1381,
+      "output_tokens": 4096,
+      "cached_input_tokens": 768,
+      "cost_usd": 0.00048778,
+      "cost_source": "provider_reported",
+      "latency_ms": 12572,
+      "ttft_ms": 716,
+      "provider_request_id": "gen-1798309072-1rzZdQ0GPH49SdTlbhCu",
+      "started_t_ms": 28500,
+      "ended_t_ms": 41077
+    }
+  ],
+  "provenance": {
+    "events_sha256_raw_prefix": "a258a129b7981923e4a1f30cf246611e9934ba1d9dbaea1c10256511a28872d3",
+    "exported_events_sha256": "103194fd0510a34c39bf9d0869374df74620c59ec92d83cc1da73ca8c2272c67",
+    "event_count": 1177,
+    "scrubbed_for_public": true,
+    "scrub_stats": {
+      "strings_scrubbed": 39,
+      "replacements": 44
+    }
+  }
+}

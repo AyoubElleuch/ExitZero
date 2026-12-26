@@ -22,7 +22,6 @@ class Settings(BaseSettings):
     )
 
     openrouter_api_key: Optional[str] = Field(default=None, alias="OPENROUTER_API_KEY")
-    moonshot_api_key: Optional[str] = Field(default=None, alias="MOONSHOT_API_KEY")
     executor_model: Optional[str] = Field(default=None, alias="EXECUTOR_MODEL")
     orchestrator_model: Optional[str] = Field(default=None, alias="ORCHESTRATOR_MODEL")
     run_budget_usd: float = Field(default=2.0, alias="RUN_BUDGET_USD", gt=0.0)
@@ -54,6 +53,4 @@ class Settings(BaseSettings):
         """Return configured secret for a named provider env var."""
         if env_name == "OPENROUTER_API_KEY":
             return self.openrouter_api_key or None
-        if env_name == "MOONSHOT_API_KEY":
-            return self.moonshot_api_key or None
         return None

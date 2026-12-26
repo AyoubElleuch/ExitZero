@@ -264,15 +264,14 @@ async def run_smoke(live: bool, max_total_usd: float) -> int:
     pricing_cfg = json.loads((settings.config_dir / "pricing_fallback.json").read_text(encoding="utf-8"))
     prices = pricing_cfg.get("models", {})
 
-    secrets = [s for s in [settings.openrouter_api_key, settings.moonshot_api_key] if s]
+    secrets = [s for s in [settings.openrouter_api_key] if s]
     if not live:
         print("Dry-run mode: pass --live to execute real paid API probes.")
-        print(f"Configured keys: OPENROUTER={'SET' if settings.openrouter_api_key else 'UNSET'}, "
-              f"MOONSHOT={'SET' if settings.moonshot_api_key else 'UNSET'}")
+        print(f"Configured keys: OPENROUTER={'SET' if settings.openrouter_api_key else 'UNSET'}")
         return 0
 
     if not secrets:
-        print("ERROR: Both OPENROUTER_API_KEY and MOONSHOT_API_KEY are unset. Add key(s) to .env first.")
+        print("ERROR: OPENROUTER_API_KEY is unset. Add key to .env first.")
         return 2
 
     results: dict[str, Any] = {

@@ -26,3 +26,6 @@ frontend/dist-static/
 Thumbs.db
 *.tmp
 *.log
+
+# Stray dirs created when an env var like %SystemDrive% fails to expand
+%*%/

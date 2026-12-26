@@ -1,6 +1,9 @@
 import React from "react";
 import { useHudStore } from "../state/store";
 
+// Set VITE_REPO_URL at build time (e.g. https://github.com/<owner>/ExitZero) to show the real clone URL.
+const REPO_URL = (import.meta.env.VITE_REPO_URL as string | undefined) || "https://github.com/<your-handle>/ExitZero";
+
 export const RunLocallyModal: React.FC = () => {
   const open = useHudStore((s) => s.runLocallyOpen);
   const setOpen = useHudStore((s) => s.setRunLocallyOpen);
@@ -20,10 +23,11 @@ export const RunLocallyModal: React.FC = () => {
           verified by local <code>pytest</code> sandboxes on Windows, macOS, or Linux:
         </p>
         <pre className="code-block" style={{ marginBottom: 12 }}>
-{`git clone https://github.com/<your-handle>/ExitZero
+{`git clone ${REPO_URL}
 cd ExitZero
 cp .env.example .env   # add OPENROUTER_API_KEY
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+npm --prefix frontend install
 npm start`}
         </pre>
         <div style={{ fontSize: 10, color: "var(--text-dim)" }}>

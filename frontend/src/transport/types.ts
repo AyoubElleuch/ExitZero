@@ -273,8 +273,15 @@ export interface CatalogModelItem {
   curated: boolean;
 }
 
+export interface CustomThemeItem {
+  id: string;
+  name: string;
+  swatches: [string, string, string, string];
+}
+
 export interface UserPreferencesData {
   favorite_models: string[];
+  custom_themes?: CustomThemeItem[];
   settings: {
     selected_model?: string;
     selected_pack?: "core-72" | "hard-72" | "extreme-72";
@@ -283,6 +290,7 @@ export interface UserPreferencesData {
     prompt_sig?: boolean;
     prompt_trace?: boolean;
     low_fx?: boolean;
+    active_theme?: string;
   };
   data_dir?: string;
 }
@@ -294,6 +302,7 @@ export interface DataSource {
   getUserPreferences?(): Promise<UserPreferencesData>;
   saveUserPreferences?(patch: Partial<{
     favorite_models: string[];
+    custom_themes: CustomThemeItem[];
     selected_model: string;
     selected_pack: "core-72" | "hard-72" | "extreme-72";
     selected_effort: "low" | "high" | "max";
@@ -301,6 +310,7 @@ export interface DataSource {
     prompt_sig: boolean;
     prompt_trace: boolean;
     low_fx: boolean;
+    active_theme: string;
   }>): Promise<UserPreferencesData>;
   resetUserPreferences?(): Promise<{ reset: boolean }>;
   saveReportToDisk?(runId: string, markdown: string): Promise<{ saved: boolean; path: string }>;

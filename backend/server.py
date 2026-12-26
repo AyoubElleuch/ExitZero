@@ -49,6 +49,8 @@ class UserPreferencesIn(BaseModel):
     prompt_sig: Optional[bool] = None
     prompt_trace: Optional[bool] = None
     low_fx: Optional[bool] = None
+    active_theme: Optional[str] = None
+    custom_themes: Optional[list[dict[str, Any]]] = None
 
 
 class SaveReportIn(BaseModel):
@@ -382,16 +384,17 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         )
         return build_bench_summary(run_dirs, pack_id=pack.pack_id, pack_hash=pack.pack_hash)
 
-    def _prefs_paths() -> tuple[Path, Path]:
+    def _prefs_paths() -> tuple[Path, Path, Path]:
         prefs_dir = cfg_settings.data_dir / "preferences"
         prefs_dir.mkdir(parents=True, exist_ok=True)
-        return prefs_dir / "favorites.json", prefs_dir / "settings.json"
+        return prefs_dir / "favorites.json", prefs_dir / "settings.json", prefs_dir / "custom_themes.json"
 
     @app.get("/api/user-data/preferences")
     async def api_get_user_prefs() -> dict[str, Any]:
-        fav_path, set_path = _prefs_paths()
+        fav_path, set_path, themes_path = _prefs_paths()
         favorites: list[str] = []
         settings_obj: dict[str, Any] = {}
+        custom_themes: list[dict[str, Any]] = []
         if fav_path.exists():
             try:
                 raw = json.loads(fav_path.read_text(encoding="utf-8"))
@@ -406,18 +409,38 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                     settings_obj = raw
             except Exception:
                 settings_obj = {}
+        if themes_path.exists():
+            try:
+                raw = json.loads(themes_path.read_text(encoding="utf-8"))
+                if isinstance(raw, dict) and isinstance(raw.get("custom_themes"), list):
+                    custom_themes = [t for t in raw["custom_themes"] if isinstance(t, dict)]
+            except Exception:
+                custom_themes = []
         return {
             "favorite_models": favorites,
             "settings": settings_obj,
+            "custom_themes": custom_themes,
             "data_dir": "data/preferences/",
         }
 
     @app.post("/api/user-data/preferences")
     async def api_save_user_prefs(req: UserPreferencesIn) -> dict[str, Any]:
-        fav_path, set_path = _prefs_paths()
+        fav_path, set_path, themes_path = _prefs_paths()
         if req.favorite_models is not None:
             clean_favs = list(dict.fromkeys(str(x).strip() for x in req.favorite_models if str(x).strip()))
             write_json_atomic(fav_path, {"favorite_models": clean_favs})
+
+        if req.custom_themes is not None:
+            clean_themes: list[dict[str, Any]] = []
+            for item in req.custom_themes[:32]:
+                if not isinstance(item, dict):
+                    continue
+                tid = str(item.get("id", "")).strip()
+                name = str(item.get("name", "")).strip()[:40]
+                sw = item.get("swatches")
+                if tid and name and isinstance(sw, list) and len(sw) == 4 and all(isinstance(c, str) for c in sw):
+                    clean_themes.append({"id": tid, "name": name, "swatches": [c.strip() for c in sw]})
+            write_json_atomic(themes_path, {"custom_themes": clean_themes})
 
         existing_settings: dict[str, Any] = {}
         if set_path.exists():
@@ -425,7 +448,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                 existing_settings = json.loads(set_path.read_text(encoding="utf-8"))
             except Exception:
                 existing_settings = {}
-        for k in ("selected_model", "selected_pack", "selected_effort", "max_output_tokens", "prompt_sig", "prompt_trace", "low_fx"):
+        for k in ("selected_model", "selected_pack", "selected_effort", "max_output_tokens", "prompt_sig", "prompt_trace", "low_fx", "active_theme"):
             val = getattr(req, k)
             if val is not None:
                 existing_settings[k] = val
@@ -436,7 +459,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     async def api_reset_user_prefs(body: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(body, dict):
             raise HTTPException(status_code=400, detail="body_must_be_object")
-        fav_path, set_path = _prefs_paths()
+        fav_path, set_path, _themes_path = _prefs_paths()
         for p in (fav_path, set_path):
             if p.exists():
                 p.unlink()

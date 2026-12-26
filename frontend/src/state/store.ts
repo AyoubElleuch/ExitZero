@@ -4,39 +4,39 @@ import type {
   AppConfig,
   BenchData,
   CatalogModelItem,
+  CustomThemeItem,
   ProvidersStatus,
   RunListItem,
 } from "../transport/types";
+import {
+  applyThemeToDocument,
+  loadLocalCustomThemes,
+  persistActiveThemeDual,
+  persistCustomThemesDual,
+  THEME_STORAGE_KEY,
+  type ThemeId,
+} from "../utils/customThemes";
 import { applyEvent, initialState } from "./reducer";
 import type { RunEnvelope, RunState } from "./types";
 
+export type { ThemeId };
 export type HudMode = "live" | "replay" | "static-replay";
 export type MeterTab = "COST" | "CHECKS" | "WALL" | "TOKENS";
-export type ThemeId = "obsidian" | "alabaster" | "espresso" | "fog" | "phosphor";
 
-const THEME_STORAGE_KEY = "exitzero_theme_v1";
+const INITIAL_CUSTOM_THEMES: CustomThemeItem[] = loadLocalCustomThemes();
 
 function loadSavedTheme(): ThemeId {
   try {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (raw === "obsidian" || raw === "alabaster" || raw === "espresso" || raw === "fog" || raw === "phosphor") {
-      document.documentElement.setAttribute("data-theme", raw);
+    if (raw) {
+      applyThemeToDocument(raw, INITIAL_CUSTOM_THEMES);
       return raw;
     }
   } catch {
     // ignore
   }
-  document.documentElement.setAttribute("data-theme", "obsidian");
+  applyThemeToDocument("obsidian", INITIAL_CUSTOM_THEMES);
   return "obsidian";
-}
-
-function saveTheme(t: ThemeId): void {
-  document.documentElement.setAttribute("data-theme", t);
-  try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, t);
-  } catch {
-    // ignore
-  }
 }
 
 export interface HudLayoutSizes {
@@ -148,6 +148,7 @@ export interface HudStore {
 
   // UI state
   theme: ThemeId;
+  customThemes: CustomThemeItem[];
   layout: HudLayoutSizes;
   hoveredTaskId: string | null;
   selectedInspector: SelectedInspector | null;
@@ -178,6 +179,9 @@ export interface HudStore {
   setPromptSig: (v: boolean) => void;
   setPromptTrace: (v: boolean) => void;
   setTheme: (theme: ThemeId) => void;
+  setCustomThemes: (themes: CustomThemeItem[]) => void;
+  upsertCustomTheme: (theme: CustomThemeItem, activate?: boolean) => void;
+  deleteCustomTheme: (id: string) => void;
   setLayoutPatch: (patch: Partial<HudLayoutSizes>) => void;
   resetLayout: () => void;
   setHoveredTaskId: (taskId: string | null) => void;
@@ -226,6 +230,7 @@ export const useHudStore = create<HudStore>((set) => ({
   cacheTtl: "5m",
 
   theme: loadSavedTheme(),
+  customThemes: INITIAL_CUSTOM_THEMES,
   layout: loadSavedLayout(),
   hoveredTaskId: null,
   selectedInspector: null,
@@ -278,10 +283,39 @@ export const useHudStore = create<HudStore>((set) => ({
   setMaxOutputTokens: (maxOutputTokens) => set({ maxOutputTokens }),
   setPromptSig: (promptSig) => set({ promptSig }),
   setPromptTrace: (promptTrace) => set({ promptTrace }),
-  setTheme: (theme) => {
-    saveTheme(theme);
-    set({ theme });
-  },
+  setTheme: (theme) =>
+    set((s) => {
+      applyThemeToDocument(theme, s.customThemes);
+      persistActiveThemeDual(theme);
+      return { theme };
+    }),
+  setCustomThemes: (customThemes) =>
+    set((s) => {
+      applyThemeToDocument(s.theme, customThemes);
+      return { customThemes };
+    }),
+  upsertCustomTheme: (item, activate = true) =>
+    set((s) => {
+      const idx = s.customThemes.findIndex((t) => t.id === item.id);
+      const nextList =
+        idx >= 0
+          ? s.customThemes.map((t, i) => (i === idx ? item : t))
+          : [...s.customThemes, item];
+      persistCustomThemesDual(nextList);
+      const nextTheme = activate ? item.id : s.theme;
+      applyThemeToDocument(nextTheme, nextList);
+      if (activate) persistActiveThemeDual(nextTheme);
+      return { customThemes: nextList, theme: nextTheme };
+    }),
+  deleteCustomTheme: (id) =>
+    set((s) => {
+      const nextList = s.customThemes.filter((t) => t.id !== id);
+      persistCustomThemesDual(nextList);
+      const nextTheme = s.theme === id ? "obsidian" : s.theme;
+      applyThemeToDocument(nextTheme, nextList);
+      if (s.theme === id) persistActiveThemeDual(nextTheme);
+      return { customThemes: nextList, theme: nextTheme };
+    }),
   setLayoutPatch: (patch) =>
     set((s) => {
       const next = { ...s.layout, ...patch };

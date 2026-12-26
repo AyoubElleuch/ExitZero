@@ -25,6 +25,12 @@ import { IS_STATIC_REPLAY } from "./config";
 import { DebugPage } from "./pages/DebugPage";
 import { findNextRetryMs, ReplayEngine, type ReplaySpeed } from "./replay/ReplayEngine";
 import { useHudStore } from "./state/store";
+import {
+  applyThemeToDocument,
+  loadLocalCustomThemes,
+  saveLocalCustomThemes,
+  THEME_STORAGE_KEY,
+} from "./utils/customThemes";
 import { LiveApiSource } from "./transport/LiveApiSource";
 import { StaticFileSource } from "./transport/StaticFileSource";
 import type { DataSource } from "./transport/types";
@@ -101,6 +107,32 @@ export const App: React.FC = () => {
         if (prefs.settings?.max_output_tokens) store.setMaxOutputTokens(prefs.settings.max_output_tokens);
         if (typeof prefs.settings?.prompt_sig === "boolean") store.setPromptSig(prefs.settings.prompt_sig);
         if (typeof prefs.settings?.prompt_trace === "boolean") store.setPromptTrace(prefs.settings.prompt_trace);
+
+        // Dual-sync custom themes (disk data/preferences/custom_themes.json + localStorage)
+        const localThemes = loadLocalCustomThemes();
+        const diskThemes = Array.isArray(prefs.custom_themes) ? prefs.custom_themes : [];
+        const byId = new Map<string, typeof localThemes[number]>();
+        for (const t of diskThemes) byId.set(t.id, t);
+        for (const t of localThemes) if (!byId.has(t.id)) byId.set(t.id, t);
+        const mergedThemes = Array.from(byId.values());
+        store.setCustomThemes(mergedThemes);
+        saveLocalCustomThemes(mergedThemes);
+        if (mergedThemes.length !== diskThemes.length && dataSource.saveUserPreferences) {
+          dataSource.saveUserPreferences({ custom_themes: mergedThemes }).catch(() => {});
+        }
+        const savedDiskTheme = prefs.settings?.active_theme;
+        const localTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+        if (!localTheme && savedDiskTheme) {
+          applyThemeToDocument(savedDiskTheme, mergedThemes);
+          useHudStore.setState({ theme: savedDiskTheme });
+          try {
+            window.localStorage.setItem(THEME_STORAGE_KEY, savedDiskTheme);
+          } catch {
+            // ignore
+          }
+        } else {
+          applyThemeToDocument(useHudStore.getState().theme, mergedThemes);
+        }
       } else {
         store.setFavoriteModels(localFavs);
       }

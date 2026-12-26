@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DEFAULT_LAYOUT, useHudStore, type ThemeId } from "../state/store";
+import type { CustomThemeItem } from "../transport/types";
+import { applyThemeToDocument } from "../utils/customThemes";
+import { CustomThemeModal } from "./CustomThemeModal";
 
 interface ThemeDef {
   id: ThemeId;
@@ -44,7 +47,10 @@ export const THEMES: ThemeDef[] = [
 
 export const ThemePicker: React.FC = () => {
   const theme = useHudStore((s) => s.theme);
+  const customThemes = useHudStore((s) => s.customThemes);
   const setTheme = useHudStore((s) => s.setTheme);
+  const upsertCustomTheme = useHudStore((s) => s.upsertCustomTheme);
+  const deleteCustomTheme = useHudStore((s) => s.deleteCustomTheme);
   const layout = useHudStore((s) => s.layout);
   const resetLayout = useHudStore((s) => s.resetLayout);
   const lowFx = useHudStore((s) => s.lowFx);
@@ -52,12 +58,20 @@ export const ThemePicker: React.FC = () => {
 
   const [open, setOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [editorState, setEditorState] = useState<{
+    open: boolean;
+    editing: CustomThemeItem | null;
+  }>({ open: false, editing: null });
   const [pos, setPos] = useState<{ top: number; right: number }>({ top: 52, right: 16 });
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
-  const active = THEMES.find((t) => t.id === theme) || THEMES[0];
+  const activeBuiltin = THEMES.find((t) => t.id === theme);
+  const activeCustom = customThemes.find((t) => t.id === theme);
+  const activeName = activeBuiltin?.name || activeCustom?.name || "Obsidian";
+  const activeSwatches = activeBuiltin?.swatches || activeCustom?.swatches || THEMES[0].swatches;
+
   const isCustomLayout = (Object.keys(DEFAULT_LAYOUT) as Array<keyof typeof DEFAULT_LAYOUT>).some(
     (k) => layout[k] !== DEFAULT_LAYOUT[k]
   );
@@ -98,6 +112,27 @@ export const ThemePicker: React.FC = () => {
     };
   }, [open]);
 
+  const openCustomBuilder = (editing: CustomThemeItem | null) => {
+    setOpen(false);
+    setEditorState({ open: true, editing });
+  };
+
+  const handleCancelEditor = () => {
+    // Revert live preview back to the active theme
+    applyThemeToDocument(theme, customThemes);
+    setEditorState({ open: false, editing: null });
+  };
+
+  const handleSaveCustom = (saved: CustomThemeItem) => {
+    upsertCustomTheme(saved, true);
+    setEditorState({ open: false, editing: null });
+  };
+
+  const handleDeleteCustom = (id: string) => {
+    deleteCustomTheme(id);
+    setEditorState({ open: false, editing: null });
+  };
+
   return (
     <>
       <button
@@ -120,7 +155,7 @@ export const ThemePicker: React.FC = () => {
           <div
             ref={popoverRef}
             className="mp-popover settings-popover"
-            style={{ top: pos.top, right: pos.right, width: 264 }}
+            style={{ top: pos.top, right: pos.right, width: 274 }}
           >
             <div className="rp-header">
               <span>SETTINGS</span>
@@ -133,14 +168,24 @@ export const ThemePicker: React.FC = () => {
               onClick={() => setAppearanceOpen((v) => !v)}
             >
               <span className="settings-label">Appearance</span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
                 <span className="theme-swatch-mini" aria-hidden="true">
-                  <span style={{ background: active.swatches[0] }} />
-                  <span style={{ background: active.swatches[2] }} />
-                  <span style={{ background: active.swatches[3] }} />
+                  <span style={{ background: activeSwatches[0] }} />
+                  <span style={{ background: activeSwatches[2] }} />
+                  <span style={{ background: activeSwatches[3] }} />
                 </span>
-                <span style={{ fontSize: 10, color: "var(--text-primary)", fontWeight: 600 }}>
-                  {active.name}
+                <span
+                  style={{
+                    fontSize: 10,
+                    color: "var(--text-primary)",
+                    fontWeight: 600,
+                    maxWidth: 96,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {activeName}
                 </span>
                 <span style={{ fontSize: 10, color: "var(--text-secondary)" }}>
                   {appearanceOpen ? "▾" : "▸"}
@@ -174,6 +219,93 @@ export const ThemePicker: React.FC = () => {
                     </div>
                   );
                 })}
+
+                {customThemes.length > 0 && <div className="mp-separator" />}
+
+                {customThemes.map((ct) => {
+                  const isSelected = ct.id === theme;
+                  return (
+                    <div
+                      key={ct.id}
+                      className={`mp-row ${isSelected ? "selected" : ""}`}
+                      onClick={() => setTheme(ct.id)}
+                    >
+                      <div className="mp-row-main">
+                        <div className="mp-row-top">
+                          <span className="mp-row-label">{ct.name}</span>
+                        </div>
+                        <div className="mp-row-sub">
+                          <span className="mp-row-id">Custom palette</span>
+                        </div>
+                      </div>
+                      <div className="ct-row-right">
+                        <div className="theme-swatches" aria-hidden="true">
+                          {ct.swatches.map((hex, i) => (
+                            <span key={i} style={{ background: hex }} />
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          className="ct-icon-btn"
+                          title={`Edit ${ct.name}`}
+                          aria-label={`Edit ${ct.name}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openCustomBuilder(ct);
+                          }}
+                        >
+                          ✎
+                        </button>
+                        <button
+                          type="button"
+                          className="row-del-btn compact"
+                          title={`Delete ${ct.name}`}
+                          aria-label={`Delete ${ct.name}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteCustomTheme(ct.id);
+                          }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                <div className="mp-separator" />
+
+                <div
+                  className="mp-row ct-add-row"
+                  onClick={() => openCustomBuilder(null)}
+                >
+                  <div className="mp-row-main">
+                    <div className="mp-row-top">
+                      <span className="mp-row-label">+ Custom</span>
+                    </div>
+                    <div className="mp-row-sub">
+                      <span className="mp-row-id">Create your own 4-color theme</span>
+                    </div>
+                  </div>
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ color: "var(--blue)", flexShrink: 0 }}
+                    aria-hidden="true"
+                  >
+                    <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+                    <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+                    <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+                    <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+                    <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z" />
+                  </svg>
+                </div>
               </div>
             )}
 
@@ -216,6 +348,17 @@ export const ThemePicker: React.FC = () => {
           </div>,
           document.body
         )}
+
+      {editorState.open && (
+        <CustomThemeModal
+          initial={editorState.editing}
+          existingCount={customThemes.length}
+          anchorPos={pos}
+          onSave={handleSaveCustom}
+          onDelete={editorState.editing ? handleDeleteCustom : undefined}
+          onCancel={handleCancelEditor}
+        />
+      )}
     </>
   );
 };

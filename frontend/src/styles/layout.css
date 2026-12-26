@@ -12,13 +12,19 @@
 .stage-frame {
   position: relative;
   background: var(--bg-canvas);
-  border: 1px solid var(--border-hairline);
-  box-shadow: var(--stage-shadow);
+  border: none;
+  box-shadow: none;
   transform-origin: center center;
   display: grid;
   grid-template-rows: 54px minmax(180px, 1fr) 6px var(--bottom-h, 194px) 36px;
   overflow: hidden;
   user-select: none;
+  flex-shrink: 0;
+}
+
+.stage-frame.square-mode {
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--stage-shadow);
 }
 
 .hud-header {
@@ -72,7 +78,7 @@
 
 .hud-footer-bar {
   display: grid;
-  grid-template-columns: 520px 1fr;
+  grid-template-columns: minmax(340px, 42%) 1fr;
   border-top: 1px solid var(--border-hairline);
   background: var(--bg-inset);
   align-items: center;

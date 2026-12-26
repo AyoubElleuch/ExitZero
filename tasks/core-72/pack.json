@@ -2,7 +2,7 @@
   "pack_id": "core-72",
   "version": "1.0.0",
   "title": "Core 72 — stdlib systems & parsing",
-  "check_count": 36,
+  "check_count": 72,
   "tasks": [
     "token_bucket",
     "sliding_window",
@@ -12,6 +12,15 @@
     "cron_next",
     "expr_eval",
     "topo_sort",
-    "intervals"
+    "intervals",
+    "retry_policy",
+    "json_patch",
+    "semver",
+    "fsm",
+    "md_table",
+    "mvcc_kv",
+    "bloom",
+    "haversine",
+    "config_merge"
   ]
 }

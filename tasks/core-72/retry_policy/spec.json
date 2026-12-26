@@ -1,0 +1,16 @@
+{
+  "task_id": "retry_policy",
+  "title": "Exponential backoff & full jitter",
+  "tag": "BACKOFF",
+  "difficulty": 2,
+  "entry_file": "solution.py",
+  "signature": "import random\n\ndef compute_delay(\n    attempt: int,\n    base_s: float,\n    cap_s: float,\n    rng: random.Random,\n    retry_after_s: float | None = None,\n) -> float: ...",
+  "prompt": "Implement compute_delay(attempt, base_s, cap_s, rng, retry_after_s=None) -> float in solution.py.\n- Validation: raise ValueError if attempt < 0, base_s <= 0, cap_s <= 0, or (retry_after_s is not None and retry_after_s < 0).\n- `attempt` is 0-indexed (0, 1, 2, ...).\n- Full jitter formula: `upper = min(float(cap_s), float(base_s) * (2 ** int(attempt)))`; `jittered = rng.uniform(0.0, upper)`.\n- `retry_after_s` override rule: if `retry_after_s is not None`, do NOT call `rng.uniform`; instead return `min(float(cap_s), float(retry_after_s))`.\n- Return a float in `[0.0, cap_s]`.",
+  "test_names": [
+    "test_exponential_bounds_and_determinism",
+    "test_cap_clamp_on_large_attempt",
+    "test_retry_after_override_and_cap",
+    "test_invalid_inputs_raise"
+  ],
+  "pytest_timeout_s": 15.0
+}

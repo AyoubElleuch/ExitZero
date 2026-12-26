@@ -1,0 +1,16 @@
+{
+  "task_id": "md_table",
+  "title": "Markdown GFM table parser",
+  "tag": "MARKDOWN",
+  "difficulty": 3,
+  "entry_file": "solution.py",
+  "signature": "def parse_md_table(text: str) -> dict[str, object]: ...",
+  "prompt": "Implement parse_md_table(text: str) -> dict[str, object] in solution.py.\n- Input is a GitHub-Flavored Markdown table string with at least 2 non-empty lines: header row, separator/alignment row, and 0 or more data rows. Ignore leading/trailing blank lines.\n- Cell splitting: split each row on unescaped `|` characters (an escaped `\\|` stays inside the cell and unescapes to `|`). Strip a single optional leading `|` and optional trailing `|` before splitting cells, then `.strip()` each cell.\n- Alignment row validation: must have the exact same column count as header row. Each cell (stripped) must match regex `^:?-{3,}:?$` (at least 3 dashes, optional leading/trailing colon). Mapping: `:---:` -> `'center'`, `---:` -> `'right'`, `:---` or `---` -> `'left'`. If fewer than 2 non-empty lines or invalid separator row or column count mismatch on separator, raise ValueError.\n- Data rows: ragged rows with fewer cells than headers are padded with `\"\"`; extra cells beyond `len(headers)` are truncated.\n- Return `{\"headers\": list[str], \"alignments\": list[str], \"rows\": list[list[str]]}`.",
+  "test_names": [
+    "test_basic_table_and_alignments",
+    "test_escaped_pipes_inside_cells",
+    "test_ragged_rows_pad_and_truncate",
+    "test_invalid_separator_raises"
+  ],
+  "pytest_timeout_s": 15.0
+}

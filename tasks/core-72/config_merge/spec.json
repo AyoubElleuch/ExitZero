@@ -1,0 +1,16 @@
+{
+  "task_id": "config_merge",
+  "title": "Layered config merge & dotted path lookup",
+  "tag": "CONFIG-MERGE",
+  "difficulty": 3,
+  "entry_file": "solution.py",
+  "signature": "def merge_configs(base: dict[str, object], override: dict[str, object], list_policy: str = \"replace\") -> dict[str, object]: ...\ndef get_path(cfg: dict[str, object], path: str, default: object = None) -> object: ...",
+  "prompt": "Implement merge_configs and get_path in solution.py.\n- merge_configs(base, override, list_policy='replace') -> dict:\n  - Validate `list_policy in ('replace', 'extend')`; else raise ValueError.\n  - NEVER mutate `base` or `override` (deep-copy values).\n  - For each key `k, v` in `override`:\n    - Delete sentinel: if `v == {'__delete__': True}`, remove `k` from the merged dict if present (do not insert the sentinel).\n    - If both `merged[k]` and `v` are dicts, recursively merge them with the same `list_policy`.\n    - If both `merged[k]` and `v` are lists: if `list_policy == 'replace'`, replace with deep copy of `v`; if `list_policy == 'extend'`, concatenate `merged[k] + deepcopy(v)`.\n    - Otherwise set `merged[k] = deepcopy(v)`.\n- get_path(cfg, path, default=None) -> object:\n  - If `path == ''`, return `cfg`.\n  - Split `path` on `.`. For each segment: if current node is a dict, look up segment as string key; if current node is a list, segment must be a non-negative integer string (`seg.isdigit()`) within bounds `0 <= idx < len(node)`. If any segment is missing, out of bounds, or traverses a non-container, return `default`.",
+  "test_names": [
+    "test_deep_merge_and_immutability",
+    "test_list_policy_replace_vs_extend",
+    "test_delete_sentinel_and_nested_delete",
+    "test_get_path_with_list_indices_and_defaults"
+  ],
+  "pytest_timeout_s": 15.0
+}

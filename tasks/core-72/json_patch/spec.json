@@ -1,0 +1,16 @@
+{
+  "task_id": "json_patch",
+  "title": "RFC 6902 JSON Patch subset",
+  "tag": "JSON-PATCH",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "def apply_patch(doc: object, ops: list[dict[str, object]]) -> object: ...",
+  "prompt": "Implement RFC 6902 JSON Patch apply_patch(doc, ops) -> object in solution.py.\n- Deep-copy `doc` first so the caller's input is NEVER mutated.\n- Supported ops: `add`, `remove`, `replace` (raise ValueError on unknown op or missing required fields).\n- JSON Pointer (`path`): must be `\"\"` (root) or start with `/` (otherwise raise ValueError). Split segments after leading `/` and unescape each segment by replacing `~1` with `/` FIRST, then `~0` with `~` (RFC 6901 order).\n- Dict traversal: for `replace`/`remove`, missing key raises KeyError. For `add`, sets/overwrites key.\n- List traversal: segment must be non-negative integer index (no leading zeros except `\"0\"`) or `\"-\"` (allowed ONLY on final segment of `add` to append). Out-of-bounds index raises IndexError (for `add`, index == len(list) appends; index > len(list) raises IndexError). For `remove`/`replace`, `\"-\"` or out-of-bounds raises IndexError. If intermediate parent does not exist, raise KeyError (for dict) or IndexError (for list).\n- Operations apply sequentially so later ops observe array index shifts from earlier ops.",
+  "test_names": [
+    "test_add_replace_remove_and_immutability",
+    "test_json_pointer_unescape_order",
+    "test_array_append_and_sequential_shift",
+    "test_missing_path_and_invalid_op_errors"
+  ],
+  "pytest_timeout_s": 15.0
+}

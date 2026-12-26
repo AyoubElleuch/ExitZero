@@ -1,0 +1,16 @@
+{
+  "task_id": "mvcc_kv",
+  "title": "Snapshot MVCC key-value store",
+  "tag": "MVCC-STORE",
+  "difficulty": 3,
+  "entry_file": "solution.py",
+  "signature": "class MVCCStore:\n    def put(self, key: str, value: object) -> int: ...\n    def delete(self, key: str) -> int: ...\n    def get(self, key: str, rev: int | None = None) -> object: ...\n    def scan(self, prefix: str, rev: int | None = None) -> list[tuple[str, object]]: ...",
+  "prompt": "Implement an in-memory snapshot MVCCStore in solution.py.\n- Revision counter starts at 0. Every `put(key, value)` or `delete(key)` increments the global revision by 1 and returns the new integer revision (`1, 2, 3, ...`).\n- `put(key, value)` records `(rev, value)` in key's version history.\n- `delete(key)` records a tombstone at the new `rev` so any read at `>= rev` sees the key as absent (returning None), while reads at `< rev` still see the earlier value.\n- `get(key, rev=None)`: if `rev is None`, use current latest revision. If `rev < 0`, raise ValueError. Find the latest version of `key` with version_rev <= rev. Return its value, or None if no version exists <= rev or the latest version <= rev is a tombstone.\n- `scan(prefix, rev=None)`: if `rev is None`, use current latest revision. If `rev < 0`, raise ValueError. Return a sorted list of `(key, value)` pairs for all keys starting with `prefix` whose latest version at `<= rev` exists and is NOT a tombstone (keys first written after `rev` are excluded).",
+  "test_names": [
+    "test_put_revisions_and_snapshot_get",
+    "test_delete_tombstone_preserves_history",
+    "test_scan_prefix_sorted_and_excludes_future",
+    "test_negative_rev_and_missing_keys"
+  ],
+  "pytest_timeout_s": 15.0
+}

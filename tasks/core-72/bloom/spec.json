@@ -1,0 +1,16 @@
+{
+  "task_id": "bloom",
+  "title": "Deterministic double-hash Bloom filter",
+  "tag": "BLOOM-FILTER",
+  "difficulty": 2,
+  "entry_file": "solution.py",
+  "signature": "class BloomFilter:\n    def __init__(self, m: int, k: int) -> None: ...\n    def positions(self, item: str) -> list[int]: ...\n    def add(self, item: str) -> None: ...\n    def __contains__(self, item: str) -> bool: ...\n    def estimated_fpr(self) -> float: ...",
+  "prompt": "Implement a deterministic BloomFilter using SHA-256 double hashing in solution.py (NEVER use Python's salted built-in `hash()`).\n- __init__(m, k): bit array size `m >= 1` and hash count `k >= 1`; raise ValueError if `m < 1` or `k < 1`.\n- positions(item: str) -> list[int]: compute `digest = hashlib.sha256(item.encode('utf-8')).digest()`. Derive `h1 = int.from_bytes(digest[0:8], 'big')` and `h2 = int.from_bytes(digest[8:16], 'big') | 1` (odd so it is non-zero). Return `[(h1 + i * h2) % m for i in range(k)]`.\n- add(item): set all bits at `positions(item)` and increment `n` (number of `add()` calls, counting every call).\n- __contains__(item): return True iff every bit at `positions(item)` is set.\n- estimated_fpr() -> float: return standard theoretical false-positive rate `(1.0 - math.exp(-k * n / m)) ** k` (0.0 when n == 0).",
+  "test_names": [
+    "test_deterministic_positions_no_salted_hash",
+    "test_no_false_negatives",
+    "test_estimated_fpr_monotonic",
+    "test_invalid_params_and_empty_filter"
+  ],
+  "pytest_timeout_s": 15.0
+}

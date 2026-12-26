@@ -1,0 +1,16 @@
+{
+  "task_id": "haversine",
+  "title": "Haversine distance & greedy geo-clustering",
+  "tag": "GEO-HAV",
+  "difficulty": 3,
+  "entry_file": "solution.py",
+  "signature": "def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float: ...\ndef cluster_points(points: list[tuple[float, float]], radius_km: float) -> list[list[int]]: ...",
+  "prompt": "Implement haversine_km and input-order greedy cluster_points in solution.py.\n- Earth radius constant: `EARTH_RADIUS_KM = 6371.0088`.\n- Coordinate validation: raise ValueError if any `lat` not in `[-90.0, 90.0]` or any `lon` not in `[-180.0, 180.0]`.\n- haversine_km(lat1, lon1, lat2, lon2) -> float: compute great-circle distance in kilometers using the haversine formula. Must handle antimeridian wrap (e.g. lon `179.9` to `-179.9` is ~22 km at equator, NOT ~40,000 km). Clamp `a` to `[0.0, 1.0]` before `math.sqrt` to avoid floating-point domain errors.\n- cluster_points(points, radius_km) -> list[list[int]]: raise ValueError if `radius_km < 0`. Iterate point indices `0..len(points)-1` in input order. For each point `i`, compare against existing clusters' **first (seed) point** in cluster creation order: join the FIRST cluster whose seed point satisfies `haversine_km(seed, point_i) <= radius_km + 1e-9`; otherwise start a new cluster `[i]` with point `i` as its seed. Return list of index lists.",
+  "test_names": [
+    "test_known_distance_and_zero",
+    "test_antimeridian_short_arc",
+    "test_greedy_clustering_and_inclusive_boundary",
+    "test_invalid_coordinates_and_radius"
+  ],
+  "pytest_timeout_s": 15.0
+}

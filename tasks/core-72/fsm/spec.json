@@ -1,0 +1,16 @@
+{
+  "task_id": "fsm",
+  "title": "Finite state machine with wildcards",
+  "tag": "FSM",
+  "difficulty": 2,
+  "entry_file": "solution.py",
+  "signature": "class StateMachine:\n    def __init__(self, initial: str, transitions: dict[tuple[str, str], str], on_invalid: str = \"raise\") -> None: ...\n    @property\n    def state(self) -> str: ...\n    def step(self, event: str) -> str: ...\n    def run(self, events: list[str]) -> list[str]: ...",
+  "prompt": "Implement a deterministic StateMachine in solution.py.\n- __init__(initial, transitions, on_invalid='raise'): `transitions` maps `(state, event) -> next_state`. `on_invalid` must be `'raise'` or `'ignore'` (else raise ValueError).\n- Transition lookup precedence on `step(event)` from current state `s`:\n  1. Exact match `(s, event)`\n  2. Wildcard event on current state `(s, '*')`\n  3. Wildcard state on specific event `('*', event)`\n  4. Double wildcard `('*', '*')`\n- If a rule matches, update current state to `next_state` and return `next_state`.\n- If no rule matches: if `on_invalid == 'raise'`, raise ValueError; if `on_invalid == 'ignore'`, stay in current state and return current state.\n- run(events): apply `step(ev)` for each event in `events` and return the trace list `[initial_state_before_run, state_after_ev1, state_after_ev2, ...]` (length `len(events) + 1`).",
+  "test_names": [
+    "test_specific_beats_wildcard",
+    "test_invalid_raise_vs_ignore",
+    "test_run_trace_and_state_property",
+    "test_wildcard_precedence_and_bad_mode"
+  ],
+  "pytest_timeout_s": 15.0
+}

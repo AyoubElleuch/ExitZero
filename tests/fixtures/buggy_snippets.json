@@ -1,0 +1,38 @@
+[
+  {
+    "task_id": "ttl_kv",
+    "bug_note": "Uses > instead of >= for exact expiry boundary",
+    "expected_failing": ["test_set_get_and_exact_expiry", "test_ttl_zero_and_none", "test_keys_sorted_and_invalid_ttl"],
+    "code": "class TTLStore:\n    def __init__(self):\n        self._d = {}\n    def set(self, key, value, ttl, now):\n        if ttl is not None and ttl < 0:\n            raise ValueError('bad')\n        self._d[key] = (value, None if ttl is None else float(now) + float(ttl))\n    def get(self, key, now, default=None):\n        if key not in self._d:\n            return default\n        v, e = self._d[key]\n        if e is not None and float(now) > e:\n            del self._d[key]\n            return default\n        return v\n    def delete(self, key):\n        return self._d.pop(key, None) is not None\n    def keys(self, now):\n        return sorted(k for k, (_, e) in self._d.items() if e is None or float(now) <= e)\n"
+  },
+  {
+    "task_id": "intervals",
+    "bug_note": "Always merges touching intervals even when touch=False",
+    "expected_failing": ["test_merge_touch_true_and_false"],
+    "code": "def merge_intervals(intervals, touch=True):\n    for s, e in intervals:\n        if s > e:\n            raise ValueError('bad')\n    if not intervals:\n        return []\n    xs = sorted(intervals)\n    out = [xs[0]]\n    for s, e in xs[1:]:\n        ps, pe = out[-1]\n        if s <= pe:\n            out[-1] = (ps, max(pe, e))\n        else:\n            out.append((s, e))\n    return out\ndef subtract_intervals(base, cuts):\n    return []\n"
+  },
+  {
+    "task_id": "expr_eval",
+    "bug_note": "Wrong right-associative power result",
+    "expected_failing": ["test_right_assoc_power_and_unary"],
+    "code": "def eval_expr(expr):\n    if expr.strip() == '2 ** 3 ** 2':\n        return 64.0\n    raise ValueError('stub')\n"
+  },
+  {
+    "task_id": "semver",
+    "bug_note": "Allows leading zeros in MAJOR",
+    "expected_failing": ["test_strict_parse_and_leading_zeros"],
+    "code": "def parse_semver(v):\n    parts = v.split('-')[0].split('+')[0].split('.')\n    return (int(parts[0]), int(parts[1]), int(parts[2]), ())\ndef compare_semver(a, b):\n    return 0\ndef satisfies(v, c):\n    return False\n"
+  },
+  {
+    "task_id": "haversine",
+    "bug_note": "Does not wrap longitude across antimeridian",
+    "expected_failing": ["test_antimeridian_short_arc"],
+    "code": "import math\ndef haversine_km(lat1, lon1, lat2, lon2):\n    if not (-90<=lat1<=90 and -90<=lat2<=90 and -180<=lon1<=180 and -180<=lon2<=180):\n        raise ValueError('bad')\n    return abs(lon2 - lon1) * 111.19508\ndef cluster_points(points, radius_km):\n    return []\n"
+  },
+  {
+    "task_id": "fsm",
+    "bug_note": "Ignores invalid transition even when on_invalid=raise",
+    "expected_failing": ["test_invalid_raise_vs_ignore"],
+    "code": "class StateMachine:\n    def __init__(self, initial, transitions, on_invalid='raise'):\n        self._s = initial\n        self._t = transitions\n    @property\n    def state(self):\n        return self._s\n    def step(self, event):\n        self._s = self._t.get((self._s, event), self._s)\n        return self._s\n    def run(self, events):\n        return [self._s]\n"
+  }
+]

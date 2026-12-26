@@ -1,0 +1,16 @@
+{
+  "task_id": "semver",
+  "title": "SemVer 2.0 parser & caret/tilde ranges",
+  "tag": "SEMVER",
+  "difficulty": 4,
+  "entry_file": "solution.py",
+  "signature": "def parse_semver(version: str) -> tuple[int, int, int, tuple[str | int, ...]]: ...\ndef compare_semver(a: str, b: str) -> int: ...\ndef satisfies(version: str, constraint: str) -> bool: ...",
+  "prompt": "Implement SemVer 2.0 parsing, comparison, and caret/tilde range matching in solution.py.\n- parse_semver(version): strict SemVer 2.0 `MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]`.\n  - MAJOR, MINOR, PATCH are non-negative integers with NO leading zeros (e.g. `01.0.0` raises ValueError).\n  - Optional `+BUILD` metadata is stripped and ignored for precedence (must be non-empty dot-separated `[0-9A-Za-z-]+` identifiers if `+` is present).\n  - Optional `-PRERELEASE` is dot-separated non-empty `[0-9A-Za-z-]+` identifiers; numeric-only identifiers must have NO leading zeros (e.g. `1.0.0-01` raises ValueError) and are stored as `int`; alphanumeric identifiers are stored as `str`. Return `(major, minor, patch, prerelease_tuple)` where `prerelease_tuple` is `()` for stable releases.\n- compare_semver(a, b) -> int: return -1 if a < b, 0 if a == b, 1 if a > b. Stable release > any prerelease with same `(major, minor, patch)`. When comparing prereleases, compare identifier by identifier: numeric < alphanumeric; int vs int numerically; str vs str lexicographically; shorter tuple < longer tuple if prefix matches.\n- satisfies(version, constraint) -> bool: `constraint` is space-separated clauses (ANDed). Each clause is one of: exact `X.Y.Z`, `>=X.Y.Z`, `<=X.Y.Z`, `>X.Y.Z`, `<X.Y.Z`, caret `^X.Y.Z`, or tilde `~X.Y.Z`.\n  - Caret `^M.m.p`: `>= M.m.p` and `< upper` where: if `M > 0`, `upper = (M+1, 0, 0)`; else if `m > 0`, `upper = (0, m+1, 0)`; else `upper = (0, 0, p+1)`.\n  - Tilde `~M.m.p`: `>= M.m.p` and `< (M, m+1, 0)`.\n  - Invalid constraint raises ValueError.",
+  "test_names": [
+    "test_strict_parse_and_leading_zeros",
+    "test_precedence_and_build_metadata",
+    "test_caret_ranges_zero_major_and_minor",
+    "test_tilde_and_compound_ranges"
+  ],
+  "pytest_timeout_s": 15.0
+}

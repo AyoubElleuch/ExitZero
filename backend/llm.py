@@ -245,11 +245,12 @@ class LlmClient:
             if sys_parts:
                 body["system"] = "\n\n".join(sys_parts)
             if (
-                effort in ("high", "max")
+                effort in ("medium", "high", "max")
                 and "thinking" not in stripped_params
                 and max_output_tokens >= 2048
             ):
-                budget = min(max_output_tokens - 1024, 4096 if effort == "high" else 8192)
+                budget_map = {"medium": 2048, "high": 4096, "max": 8192}
+                budget = min(max_output_tokens - 1024, budget_map.get(effort, 4096))
                 if budget >= 1024:
                     body["thinking"] = {"type": "enabled", "budget_tokens": budget}
             return body
@@ -264,7 +265,7 @@ class LlmClient:
             effort_style == "top_level"
             and effort in profile.allowed_efforts
             and "reasoning_effort" not in stripped_params
-            and not (profile.omit_effort_if_unsupported and profile.provider in ("google", "custom"))
+            and not (profile.omit_effort_if_unsupported and profile.provider == "custom")
         ):
             body["reasoning_effort"] = effort
         elif (

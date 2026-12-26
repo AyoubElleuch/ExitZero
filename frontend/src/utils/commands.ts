@@ -1,8 +1,10 @@
+import type { EffortLevel } from "../transport/types";
+
 export type ParsedCommand =
-  | { kind: "run"; model?: string; effort?: "low" | "high" | "max" }
+  | { kind: "run"; model?: string; effort?: EffortLevel }
   | { kind: "cancel" }
   | { kind: "model"; model: string }
-  | { kind: "effort"; effort: "low" | "high" | "max" }
+  | { kind: "effort"; effort: EffortLevel }
   | { kind: "replay"; target: string }
   | { kind: "live" }
   | { kind: "speed"; speed: "0.5" | "1" | "2" | "4" | "fit45" }
@@ -21,12 +23,12 @@ export function parseCommand(raw: string): ParsedCommand {
 
   if (cmd === "/run") {
     let model: string | undefined;
-    let effort: "low" | "high" | "max" | undefined;
+    let effort: EffortLevel | undefined;
     for (const arg of parts.slice(1)) {
       if (arg.startsWith("model=")) model = arg.slice(6);
       else if (arg.startsWith("effort=")) {
         const eff = arg.slice(7);
-        if (eff === "low" || eff === "high" || eff === "max") effort = eff;
+        if (eff === "low" || eff === "medium" || eff === "high" || eff === "max") effort = eff;
         else return { kind: "error", message: `Invalid effort: ${eff}` };
       }
     }
@@ -40,8 +42,8 @@ export function parseCommand(raw: string): ParsedCommand {
 
   if (cmd === "/effort") {
     const eff = parts[1];
-    if (eff === "low" || eff === "high" || eff === "max") return { kind: "effort", effort: eff };
-    return { kind: "error", message: "Usage: /effort low|high|max" };
+    if (eff === "low" || eff === "medium" || eff === "high" || eff === "max") return { kind: "effort", effort: eff };
+    return { kind: "error", message: "Usage: /effort low|medium|high|max" };
   }
 
   if (cmd === "/replay") {

@@ -5,6 +5,7 @@ import type {
   BenchData,
   CatalogModelItem,
   CustomThemeItem,
+  EffortLevel,
   ProvidersStatus,
   RunListItem,
 } from "../transport/types";
@@ -139,7 +140,7 @@ export interface HudStore {
   favoriteModels: string[];
   selectedPack: PackId;
   selectedModel: string;
-  selectedEffort: "low" | "high" | "max";
+  selectedEffort: EffortLevel;
   maxOutputTokens: number;
   budgetUsd: number;
   promptSig: boolean;
@@ -174,7 +175,7 @@ export interface HudStore {
   setFavoriteModels: (ids: string[]) => void;
   setSelectedPack: (pack: PackId) => void;
   setSelectedModel: (model: string) => void;
-  setSelectedEffort: (effort: "low" | "high" | "max") => void;
+  setSelectedEffort: (effort: EffortLevel) => void;
   setMaxOutputTokens: (n: number) => void;
   setPromptSig: (v: boolean) => void;
   setPromptTrace: (v: boolean) => void;

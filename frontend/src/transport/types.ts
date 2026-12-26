@@ -249,10 +249,12 @@ export interface OverviewInspector {
   };
 }
 
+export type EffortLevel = "low" | "medium" | "high" | "max";
+
 export interface StartRunPayload {
   pack_id: string;
   model: string;
-  effort: "low" | "high" | "max";
+  effort: EffortLevel;
   max_output_tokens: number;
   budget_usd: number;
   concurrency_cap: number;
@@ -270,6 +272,7 @@ export interface CatalogModelItem {
   provider: string;
   context_length: number;
   pricing: PricingEntry | null;
+  efforts?: EffortLevel[];
   curated: boolean;
 }
 
@@ -285,7 +288,7 @@ export interface UserPreferencesData {
   settings: {
     selected_model?: string;
     selected_pack?: "core-72" | "hard-72" | "extreme-72";
-    selected_effort?: "low" | "high" | "max";
+    selected_effort?: EffortLevel;
     max_output_tokens?: number;
     prompt_sig?: boolean;
     prompt_trace?: boolean;

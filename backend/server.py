@@ -44,7 +44,7 @@ class UserPreferencesIn(BaseModel):
     favorite_models: Optional[list[str]] = None
     selected_model: Optional[str] = None
     selected_pack: Optional[str] = None
-    selected_effort: Optional[Literal["low", "high", "max"]] = None
+    selected_effort: Optional[Literal["low", "medium", "high", "max"]] = None
     max_output_tokens: Optional[int] = Field(default=None, ge=1024, le=16384)
     prompt_sig: Optional[bool] = None
     prompt_trace: Optional[bool] = None
@@ -63,7 +63,7 @@ class StartRunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     pack_id: str = "core-72"
     model: str
-    effort: Literal["low", "high", "max"] = "low"
+    effort: Literal["low", "medium", "high", "max"] = "low"
     max_output_tokens: int = Field(4096, ge=1024, le=16384)
     budget_usd: float = Field(2.0, gt=0.0, le=25.0)
     concurrency_cap: int = Field(10, ge=1, le=10)
@@ -257,7 +257,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         if not registry.has_model(req.model):
             raise HTTPException(status_code=422, detail=f"Model not in allowlist: {req.model}")
         prof = registry.resolve_profile(req.model)
-        if req.effort not in prof.allowed_efforts:
+        if prof.allowed_efforts and req.effort not in prof.allowed_efforts and req.effort != "low":
             raise HTTPException(status_code=422, detail=f"Effort {req.effort} not allowed for {req.model}")
         if prof.requires_api_key and not cfg_settings.api_key_for_env(prof.api_key_env):
             raise HTTPException(

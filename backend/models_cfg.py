@@ -157,12 +157,52 @@ class ModelRegistry:
             return model_id in self._all_openrouter or base_id in self._all_openrouter
         return False
 
+    def _infer_direct_efforts(self, provider: str, raw_id: str, meta: Optional[dict[str, Any]] = None) -> list[str]:
+        """Resolve reasoning effort levels for direct-provider models using live metadata + OpenRouter cross-ref."""
+        # 1. If the provider endpoint itself returned supported_parameters (e.g. LiteLLM / OpenRouter-compatible)
+        if meta and isinstance(meta.get("supported_parameters"), list):
+            sp = set(meta["supported_parameters"])
+            if "reasoning_effort" in sp:
+                return ["low", "medium", "high", "max"]
+            if "reasoning" in sp or "include_reasoning" in sp:
+                return ["low", "high", "max"]
+            return []
+
+        # 2. Cross-reference against OpenRouter's public live catalog (no API key needed)
+        or_prefix = {"openai": "openai", "google": "google", "anthropic": "anthropic"}.get(provider)
+        if or_prefix and self._all_openrouter:
+            candidates = [f"{or_prefix}/{raw_id}", f"{or_prefix}/{raw_id.replace('-', '.')}"]
+            for cand in candidates:
+                hit = self._all_openrouter.get(cand)
+                if hit and "efforts" in hit:
+                    return list(hit["efforts"])
+
+        # 3. Clean provider-aware fallback for brand-new or private models
+        low = raw_id.lower()
+        if provider == "openai":
+            if low.startswith(("o1", "o3", "o4", "gpt-5", "gpt-6")) or "codex" in low:
+                return ["low", "medium", "high", "max"]
+            return []
+        if provider == "google":
+            if any(k in low for k in ("gemini-2.5", "gemini-3", "gemini-4", "thinking")):
+                return ["low", "medium", "high", "max"]
+            return []
+        if provider == "anthropic":
+            if any(k in low for k in ("3-7", "3.7", "-4", ".4", "-5", ".5", "opus-4", "sonnet-4")):
+                return ["low", "medium", "high", "max"]
+            return []
+        return ["low", "medium", "high", "max"]
+
     def list_catalog_models(self) -> list[dict[str, Any]]:
         """Return curated models + live discovered models from ALL configured providers."""
         items: dict[str, dict[str, Any]] = {}
 
         # 1. Direct provider discovered models (OpenAI, Google, Anthropic, Custom)
         for mid, entry in self._direct_catalog.items():
+            raw_id = mid.split("::", 1)[1] if "::" in mid else mid
+            efforts = entry.get("efforts")
+            if efforts is None:
+                efforts = self._infer_direct_efforts(entry["provider"], raw_id, entry.get("raw_meta"))
             items[mid] = {
                 "id": mid,
                 "label": entry["name"],
@@ -170,12 +210,20 @@ class ModelRegistry:
                 "provider": entry["provider"],
                 "context_length": entry["context_length"],
                 "pricing": entry["pricing"],
+                "efforts": efforts,
                 "curated": True,
             }
 
         # 2. Curated OpenRouter models from config/models.json
         for mid in self.model_ids:
             prof = self.resolve_profile(mid)
+            base_id = mid.split(":")[0]
+            live_entry = self._all_openrouter.get(mid) or self._all_openrouter.get(base_id)
+            efforts = (
+                live_entry["efforts"]
+                if live_entry and "efforts" in live_entry
+                else list(prof.allowed_efforts)
+            )
             items[mid] = {
                 "id": mid,
                 "label": prof.label,
@@ -183,6 +231,7 @@ class ModelRegistry:
                 "provider": prof.provider,
                 "context_length": prof.context_length,
                 "pricing": self.get_pricing(mid),
+                "efforts": efforts,
                 "curated": True,
             }
 
@@ -196,6 +245,7 @@ class ModelRegistry:
                     "provider": "openrouter",
                     "context_length": entry["context_length"],
                     "pricing": entry["pricing"],
+                    "efforts": entry.get("efforts", ["low", "high", "max"]),
                     "curated": False,
                 }
         return list(items.values())
@@ -222,7 +272,7 @@ class ModelRegistry:
                 extra_body={},
                 supports_cache_ttl=False,
                 context_length=ctx,
-                allowed_efforts=("low", "high", "max"),
+                allowed_efforts=("low", "medium", "high", "max"),
                 omit_effort_if_unsupported=not is_reasoning,
                 api_protocol="openai",
                 upstream_model=raw_model,
@@ -243,7 +293,7 @@ class ModelRegistry:
                 extra_body={},
                 supports_cache_ttl=False,
                 context_length=int(entry.get("context_length") or 1_048_576),
-                allowed_efforts=("low", "high", "max"),
+                allowed_efforts=("low", "medium", "high", "max"),
                 omit_effort_if_unsupported=True,
                 api_protocol="openai",
                 upstream_model=raw_model,
@@ -264,7 +314,7 @@ class ModelRegistry:
                 extra_body={},
                 supports_cache_ttl=False,
                 context_length=int(entry.get("context_length") or 200_000),
-                allowed_efforts=("low", "high", "max"),
+                allowed_efforts=("low", "medium", "high", "max"),
                 omit_effort_if_unsupported=True,
                 api_protocol="anthropic",
                 upstream_model=raw_model,
@@ -318,7 +368,7 @@ class ModelRegistry:
                 extra_body=dict(p.get("extra_body") or {}),
                 supports_cache_ttl=bool(p.get("supports_cache_ttl", False)),
                 context_length=int(live_entry.get("context_length") or 128000),
-                allowed_efforts=("low", "high", "max"),
+                allowed_efforts=tuple(live_entry.get("efforts") or ("low", "medium", "high", "max")),
                 omit_effort_if_unsupported=True,
                 api_protocol="openai",
                 upstream_model=model_id,
@@ -335,6 +385,13 @@ class ModelRegistry:
         live = self._live_pricing.get(model_id) or {}
         ctx = int(live.get("context_length") or m.get("context_length") or 128000)
 
+        base_id = model_id.split(":")[0]
+        live_or = self._all_openrouter.get(model_id) or self._all_openrouter.get(base_id)
+        if live_or and "efforts" in live_or:
+            resolved_efforts = tuple(live_or["efforts"])
+        else:
+            resolved_efforts = tuple(m.get("allowed_efforts") or ("low", "medium", "high", "max"))
+
         return ModelProfile(
             model_id=model_id,
             provider=prov_name,
@@ -348,7 +405,7 @@ class ModelRegistry:
             extra_body=extra_body,
             supports_cache_ttl=bool(overrides.get("supports_cache_ttl", p.get("supports_cache_ttl", False))),
             context_length=ctx,
-            allowed_efforts=tuple(m.get("allowed_efforts") or ("low", "high", "max")),
+            allowed_efforts=resolved_efforts,
             omit_effort_if_unsupported=bool(overrides.get("omit_effort_if_unsupported", False)),
             api_protocol="openai",
             upstream_model=model_id,
@@ -404,9 +461,17 @@ class ModelRegistry:
         for mid, m in by_id.items():
             p = m.get("pricing") or {}
             ctx = int(m["context_length"]) if m.get("context_length") else 128000
+            sp = set(m.get("supported_parameters") or [])
+            if "reasoning_effort" in sp:
+                efforts = ["low", "medium", "high", "max"]
+            elif "reasoning" in sp or "include_reasoning" in sp:
+                efforts = ["low", "high", "max"]
+            else:
+                efforts = []
             all_or[mid] = {
                 "name": str(m.get("name") or mid),
                 "context_length": ctx,
+                "efforts": efforts,
                 "pricing": {
                     "input_per_m": _per_m(p.get("prompt")),
                     "output_per_m": _per_m(p.get("completion")),
@@ -586,6 +651,7 @@ class ModelRegistry:
                 "short_label": raw_id.split("/")[-1][:18],
                 "provider": "custom",
                 "context_length": int(m.get("context_length") or 128000),
+                "raw_meta": m,
                 "pricing": {
                     "input_per_m": None,
                     "output_per_m": None,

@@ -127,10 +127,11 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     @app.middleware("http")
     async def security_and_headers_middleware(request: Request, call_next):
-        if request.method == "POST":
+        if request.method in ("POST", "DELETE"):
             origin = request.headers.get("origin")
             if origin is not None and origin not in allowed_origins:
                 return JSONResponse({"detail": "origin_not_allowed"}, status_code=403)
+        if request.method == "POST":
             ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
             if ctype != "application/json":
                 return JSONResponse({"detail": "content_type_must_be_json"}, status_code=415)
@@ -298,6 +299,16 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         if not ok:
             raise HTTPException(status_code=409, detail="run_not_active")
         return {"cancelled": True, "run_id": run_id}
+
+    @app.delete("/api/runs/{run_id}")
+    async def api_delete_run(run_id: str) -> dict[str, Any]:
+        import shutil
+
+        rdir = _validate_run_dir(cfg_settings.runs_dir, run_id)
+        if manager.active_run_id == run_id:
+            raise HTTPException(status_code=409, detail="cannot_delete_active_run")
+        shutil.rmtree(rdir)
+        return {"deleted": True, "run_id": run_id}
 
     @app.get("/api/runs/{run_id}")
     async def api_get_run(run_id: str) -> dict[str, Any]:

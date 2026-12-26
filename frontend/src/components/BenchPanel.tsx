@@ -2,7 +2,10 @@ import React, { useRef } from "react";
 import { useHudStore } from "../state/store";
 import { formatDurationMs, formatUsd } from "../utils/format";
 
-export const BenchPanel: React.FC<{ onLoadReplay?: (runId: string) => void }> = ({ onLoadReplay }) => {
+export const BenchPanel: React.FC<{
+  onLoadReplay?: (runId: string) => void;
+  onRequestDeleteModel?: (modelLabel: string, runIds: string[], packLabel: string) => void;
+}> = ({ onLoadReplay, onRequestDeleteModel }) => {
   const bench = useHudStore((s) => s.benchData);
   const selectedPack = useHudStore((s) => s.selectedPack);
   const cycleIdxRef = useRef<Record<string, number>>({});
@@ -49,10 +52,28 @@ export const BenchPanel: React.FC<{ onLoadReplay?: (runId: string) => void }> = 
                   row.median_wall_time_ms
                 )} · click to replay heat`}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, marginBottom: 3 }}>
-                  <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{row.short_label}</span>
-                  <span style={{ color: "var(--emerald)" }}>
-                    {row.median_checks_passed}/72 <span style={{ color: "var(--text-dim)" }}>(n={row.n_runs})</span>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 9, marginBottom: 3, gap: 6 }}>
+                  <span style={{ color: "var(--text-primary)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {row.short_label}
+                  </span>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                    <span style={{ color: "var(--emerald)" }}>
+                      {row.median_checks_passed}/72 <span style={{ color: "var(--text-dim)" }}>(n={row.n_runs})</span>
+                    </span>
+                    {onRequestDeleteModel && (
+                      <button
+                        type="button"
+                        className="row-del-btn compact"
+                        title={`Delete all ${row.n_runs} recorded heat(s) for ${row.short_label}`}
+                        aria-label={`Delete ${row.short_label} heats`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRequestDeleteModel(row.short_label, row.run_ids, packLabel);
+                        }}
+                      >
+                        ×
+                      </button>
+                    )}
                   </span>
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(18, 1fr)", gap: 2, marginBottom: 3 }}>

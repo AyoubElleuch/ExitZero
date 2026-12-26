@@ -532,6 +532,65 @@
   color: var(--text-primary);
 }
 
+.pill-btn.danger {
+  border-color: rgba(255, 77, 94, 0.65);
+  background: var(--red-soft);
+  color: var(--red);
+  font-weight: 600;
+}
+
+.pill-btn.danger:hover:not(:disabled) {
+  border-color: var(--red);
+  background: rgba(255, 77, 94, 0.28);
+  color: #fff;
+}
+
+.row-del-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 100ms ease, background 100ms ease, border-color 100ms ease;
+}
+
+.row-del-btn.compact {
+  width: 16px;
+  height: 16px;
+  font-size: 11px;
+}
+
+.row-del-btn:hover {
+  color: var(--red);
+  background: var(--red-soft);
+  border-color: rgba(255, 77, 94, 0.45);
+}
+
+.rp-status-tag {
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: var(--red-soft);
+  color: var(--red);
+  border: 1px solid rgba(255, 77, 94, 0.35);
+  flex-shrink: 0;
+}
+
+.confirm-card {
+  width: 420px;
+}
+
 .pill-btn.sm {
   height: 22px;
   padding: 0 7px;

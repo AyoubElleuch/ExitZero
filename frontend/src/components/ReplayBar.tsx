@@ -1,6 +1,7 @@
 import React from "react";
 import type { ReplaySpeed } from "../replay/ReplayEngine";
 import { useHudStore } from "../state/store";
+import type { RunListItem } from "../transport/types";
 import { formatDurationMs } from "../utils/format";
 import { RunPicker } from "./RunPicker";
 
@@ -10,6 +11,7 @@ interface ReplayBarProps {
   onSpeed: (sp: ReplaySpeed) => void;
   onNextRetry: () => void;
   onSelectRun: (runIdOrSlug: string) => void;
+  onRequestDeleteRun?: (run: RunListItem) => void;
   onReturnLive?: () => void;
 }
 
@@ -19,6 +21,7 @@ export const ReplayBar: React.FC<ReplayBarProps> = ({
   onSpeed,
   onNextRetry,
   onSelectRun,
+  onRequestDeleteRun,
   onReturnLive,
 }) => {
   const hudMode = useHudStore((s) => s.hudMode);
@@ -78,6 +81,7 @@ export const ReplayBar: React.FC<ReplayBarProps> = ({
             runs={runsList}
             value={replaySlug || activeRunId || ""}
             onSelect={onSelectRun}
+            onRequestDelete={onRequestDeleteRun}
           />
         </>
       )}

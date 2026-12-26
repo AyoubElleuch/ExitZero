@@ -298,6 +298,7 @@ export interface DataSource {
   saveReportToDisk?(runId: string, markdown: string): Promise<{ saved: boolean; path: string }>;
   getProvidersStatus(force?: boolean): Promise<ProvidersStatus>;
   listRuns(): Promise<RunListItem[]>;
+  deleteRun?(runId: string): Promise<{ deleted: boolean; run_id: string }>;
   getBench(packId?: string): Promise<BenchData>;
   getRunEvents(runId: string, afterSeq?: number): Promise<{ events: RunEnvelope[]; last_seq: number; terminal: boolean }>;
   getOverviewInspector(runId: string): Promise<OverviewInspector>;

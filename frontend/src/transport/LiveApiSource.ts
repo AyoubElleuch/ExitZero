@@ -92,6 +92,12 @@ export class LiveApiSource implements LiveDataSource {
     return res.runs;
   }
 
+  async deleteRun(runId: string): Promise<{ deleted: boolean; run_id: string }> {
+    return fetchJson<{ deleted: boolean; run_id: string }>(`/api/runs/${encodeURIComponent(runId)}`, {
+      method: "DELETE",
+    });
+  }
+
   async getBench(packId = "core-72"): Promise<BenchData> {
     return fetchJson<BenchData>(`/api/bench?pack_id=${encodeURIComponent(packId)}`);
   }

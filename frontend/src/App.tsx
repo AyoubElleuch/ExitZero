@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AssemblePanel } from "./components/AssemblePanel";
 import { BenchPanel } from "./components/BenchPanel";
 import { CommandBar } from "./components/CommandBar";
+import { ConfirmModal } from "./components/ConfirmModal";
 import { Header } from "./components/Header";
 import { InspectorDrawer } from "./components/InspectorDrawer";
 import { MeterPanel } from "./components/MeterPanel";
@@ -41,6 +42,12 @@ export const App: React.FC = () => {
 
   const unsubWsRef = useRef<(() => void) | null>(null);
   const replayRef = useRef<ReplayEngine | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    title: string;
+    detail: string;
+    runIds: string[];
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const hudMode = useHudStore((s) => s.hudMode);
   const streamConnected = useHudStore((s) => s.streamConnected);
@@ -316,6 +323,29 @@ export const App: React.FC = () => {
     [dataSource]
   );
 
+  const handleConfirmDelete = useCallback(async () => {
+    if (!deleteTarget || !liveApi) return;
+    setDeleting(true);
+    const store = useHudStore.getState();
+    try {
+      for (const rid of deleteTarget.runIds) {
+        await liveApi.deleteRun(rid);
+      }
+      const deletedSet = new Set(deleteTarget.runIds);
+      if (store.activeRunId && deletedSet.has(store.activeRunId)) {
+        stopSubscriptions();
+        store.setHudMode("live");
+        store.resetRunState();
+      }
+      await refreshMetadata();
+      setDeleteTarget(null);
+    } catch (e) {
+      store.setToastError(String(e));
+    } finally {
+      setDeleting(false);
+    }
+  }, [deleteTarget, liveApi, stopSubscriptions, refreshMetadata]);
+
   const showDisconnectBanner = hudMode === "live" && runState.run_id !== null && runState.status === "running" && !streamConnected;
 
   return (
@@ -353,7 +383,19 @@ export const App: React.FC = () => {
 
       <section className="hud-bottom">
         <RunLogPanel />
-        <BenchPanel onLoadReplay={(id) => loadReplay(id, true)} />
+        <BenchPanel
+          onLoadReplay={(id) => loadReplay(id, true)}
+          onRequestDeleteModel={
+            liveApi
+              ? (modelLabel, runIds, packLabel) =>
+                  setDeleteTarget({
+                    title: `Delete ${modelLabel} (${packLabel})?`,
+                    detail: `This will permanently delete ${runIds.length} recorded run${runIds.length === 1 ? "" : "s"} for ${modelLabel} from your local runs/ folder and remove it from the ${packLabel} bench.`,
+                    runIds,
+                  })
+              : undefined
+          }
+        />
         <MeterPanel />
       </section>
 
@@ -386,6 +428,16 @@ export const App: React.FC = () => {
           if (nxt !== null) eng.seek(nxt);
         }}
         onSelectRun={(target) => loadReplay(target, true)}
+        onRequestDeleteRun={
+          liveApi
+            ? (run) =>
+                setDeleteTarget({
+                  title: `Delete recorded run?`,
+                  detail: `Permanently delete "${run.run_id}" (${run.executor_model.split("/").pop() || run.executor_model} · ${run.checks_passed}/72 · ${run.status}) from your local runs/ folder?`,
+                  runIds: [run.run_id],
+                })
+            : undefined
+        }
         onReturnLive={
           !IS_STATIC_REPLAY
             ? () => {
@@ -400,6 +452,15 @@ export const App: React.FC = () => {
 
       <InspectorDrawer dataSource={dataSource} />
       <RunLocallyModal />
+      <ConfirmModal
+        open={deleteTarget !== null}
+        title={deleteTarget?.title || ""}
+        detail={deleteTarget?.detail || ""}
+        confirmLabel="Delete permanently"
+        busy={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+      />
     </StageFrame>
   );
 };

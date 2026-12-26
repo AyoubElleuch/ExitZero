@@ -6,9 +6,10 @@ interface RunPickerProps {
   runs: RunListItem[];
   value: string;
   onSelect: (runIdOrSlug: string) => void;
+  onRequestDelete?: (run: RunListItem) => void;
 }
 
-export const RunPicker: React.FC<RunPickerProps> = ({ runs, value, onSelect }) => {
+export const RunPicker: React.FC<RunPickerProps> = ({ runs, value, onSelect, onRequestDelete }) => {
   const [open, setOpen] = useState(false);
   const [popoverPos, setPopoverPos] = useState<{ bottom: number; left: number; width: number }>({
     bottom: 60,
@@ -94,6 +95,7 @@ export const RunPicker: React.FC<RunPickerProps> = ({ runs, value, onSelect }) =
                 const key = r.slug || r.run_id;
                 const isSelected = key === value;
                 const perfect = r.checks_passed >= 72;
+                const isIncomplete = r.status !== "completed";
                 const shortModel = r.executor_model
                   ? r.executor_model.split("/").pop() || r.executor_model
                   : r.label || r.run_id;
@@ -110,6 +112,9 @@ export const RunPicker: React.FC<RunPickerProps> = ({ runs, value, onSelect }) =
                     <div className="mp-row-main">
                       <div className="mp-row-top">
                         <span className="mp-row-label">{r.label || shortModel}</span>
+                        {isIncomplete && (
+                          <span className="rp-status-tag">{r.status}</span>
+                        )}
                       </div>
                       <div className="mp-row-sub">
                         <span className="mp-row-id">{r.run_id}</span>
@@ -119,11 +124,24 @@ export const RunPicker: React.FC<RunPickerProps> = ({ runs, value, onSelect }) =
                         </span>
                       </div>
                     </div>
-                    <span
-                      className={`rp-score ${perfect ? "perfect" : ""}`}
-                    >
+                    <span className={`rp-score ${perfect ? "perfect" : ""}`}>
                       {r.checks_passed}/72
                     </span>
+                    {onRequestDelete && !r.is_active && (
+                      <button
+                        type="button"
+                        className="row-del-btn"
+                        title={`Delete run ${r.run_id}`}
+                        aria-label={`Delete run ${r.run_id}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpen(false);
+                          onRequestDelete(r);
+                        }}
+                      >
+                        ×
+                      </button>
+                    )}
                   </div>
                 );
               })}

@@ -26,15 +26,15 @@ def block_real_outbound_httpx(request: pytest.FixtureRequest, monkeypatch: pytes
     orig_async_send = httpx.AsyncClient.send
     orig_sync_send = httpx.Client.send
 
-    async def guarded_async_send(self: httpx.AsyncClient, req: httpx.Request, *args, **kwargs):
-        if isinstance(self._transport, httpx.MockTransport) or req.url.host in local_hosts:
-            return await orig_async_send(self, req, *args, **kwargs)
-        raise RuntimeError(f"Blocked outbound httpx AsyncClient request to {req.url} (pass --live to allow)")
+    async def guarded_async_send(self: httpx.AsyncClient, request: httpx.Request, *args, **kwargs):
+        if isinstance(self._transport, httpx.MockTransport) or request.url.host in local_hosts:
+            return await orig_async_send(self, request, *args, **kwargs)
+        raise RuntimeError(f"Blocked outbound httpx AsyncClient request to {request.url} (pass --live to allow)")
 
-    def guarded_sync_send(self: httpx.Client, req: httpx.Request, *args, **kwargs):
-        if isinstance(self._transport, httpx.MockTransport) or req.url.host in local_hosts:
-            return orig_sync_send(self, req, *args, **kwargs)
-        raise RuntimeError(f"Blocked outbound httpx Client request to {req.url} (pass --live to allow)")
+    def guarded_sync_send(self: httpx.Client, request: httpx.Request, *args, **kwargs):
+        if isinstance(self._transport, httpx.MockTransport) or request.url.host in local_hosts:
+            return orig_sync_send(self, request, *args, **kwargs)
+        raise RuntimeError(f"Blocked outbound httpx Client request to {request.url} (pass --live to allow)")
 
     monkeypatch.setattr(httpx.AsyncClient, "send", guarded_async_send)
     monkeypatch.setattr(httpx.Client, "send", guarded_sync_send)

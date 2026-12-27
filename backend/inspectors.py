@@ -572,6 +572,10 @@ def _extract_run_for_compare(run_dir: Path) -> tuple[dict[str, Any], dict[str, d
     cost_usd = r8(float(tot.get("cost_usd") if tot.get("cost_usd") is not None else (state.get("cost") or {}).get("total_usd") or 0.0))
     wall_ms = int(tot.get("wall_time_ms") or state.get("wall_time_ms") or state.get("t_ms") or 0)
     retries_used = int(tot.get("retries_used") or 0)
+    first_pass_tasks = int(tot.get("first_pass_tasks") or 0)
+    tokens_total = int((tot.get("tokens") or {}).get("total") or 0)
+    lane_count = int(cfg.get("lane_count") or (manifest.get("config") or {}).get("lane_count") or 10)
+    time_per_solved_ms = int(round(wall_ms / tasks_verified)) if tasks_verified > 0 else None
 
     short = model_id.split("/")[-1].split("::")[-1]
     summary = {
@@ -580,14 +584,19 @@ def _extract_run_for_compare(run_dir: Path) -> tuple[dict[str, Any], dict[str, d
         "short_label": short,
         "effort": effort,
         "pack_id": pack_id,
+        "lane_count": lane_count,
         "status": str(manifest.get("status") or state.get("status") or "unknown"),
         "checks_passed": checks_passed,
         "check_count": check_count,
         "tasks_verified": tasks_verified,
         "task_count": task_count,
+        "first_pass_tasks": first_pass_tasks,
+        "first_pass_pct": round((first_pass_tasks / max(1, task_count)) * 100.0, 1),
         "cost_usd": cost_usd,
         "wall_time_ms": wall_ms,
+        "time_per_solved_task_ms": time_per_solved_ms,
         "retries_used": retries_used,
+        "tokens_total": tokens_total,
     }
 
     tasks_map: dict[str, dict[str, Any]] = {}
@@ -708,6 +717,8 @@ def build_run_comparison(
             "tasks": sum_b["tasks_verified"] - sum_a["tasks_verified"],
             "cost_usd": r8(sum_b["cost_usd"] - sum_a["cost_usd"]),
             "wall_time_ms": sum_b["wall_time_ms"] - sum_a["wall_time_ms"],
+            "retries_used": sum_b["retries_used"] - sum_a["retries_used"],
+            "tokens_total": sum_b["tokens_total"] - sum_a["tokens_total"],
         },
         "counts": counts,
         "tasks": rows,

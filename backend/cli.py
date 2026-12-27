@@ -101,8 +101,8 @@ def _format_ci_markdown(report: dict[str, Any]) -> str:
         f"- **Run ID**: `{report['run_id']}`",
         f"- **Pack**: `{report['pack_id']}`",
         f"- **Model**: `{report['model']}` (`effort={report['effort']}`)",
-        f"- **Score**: **{report['checks_passed']}/{report['check_count']}** checks ({report['pass_pct']:.1f}%) · {report['tasks_verified']}/{report['task_count']} tasks",
-        f"- **Cost / Time**: `${report['cost_usd']:.4f}` · `{report['wall_time_s']:.1f}s`",
+        f"- **Score**: **{report['checks_passed']}/{report['check_count']}** checks ({report['pass_pct']:.1f}%) · {report['tasks_verified']}/{report['task_count']} tasks (1st-pass: {report.get('first_pass_tasks', 0)}, retries: {report.get('retries_used', 0)})",
+        f"- **Cost / Time / Tokens**: `${report['cost_usd']:.4f}` · `{report['wall_time_s']:.1f}s` (`{report['time_per_solved_task_s']:.2f}s/solved`) · `{report.get('tokens_total', 0):,}` tok" if report.get("time_per_solved_task_s") is not None else f"- **Cost / Time / Tokens**: `${report['cost_usd']:.4f}` · `{report['wall_time_s']:.1f}s` · `{report.get('tokens_total', 0):,}` tok",
         "",
         "| Gate | Result | Actual | Threshold |",
         "|------|--------|--------|-----------|",
@@ -131,7 +131,11 @@ def _cmd_list(args: argparse.Namespace) -> int:
     table.add_column("Model")
     table.add_column("Checks", justify="right")
     table.add_column("Tasks", justify="right")
+    table.add_column("1st-Pass", justify="right")
+    table.add_column("Retries", justify="right")
     table.add_column("Wall (s)", justify="right")
+    table.add_column("s/Solved", justify="right")
+    table.add_column("Tokens", justify="right")
     table.add_column("Cost ($)", justify="right")
 
     if runs_dir.exists():
@@ -143,9 +147,15 @@ def _cmd_list(args: argparse.Namespace) -> int:
             try:
                 m = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
                 tot = m.get("totals") or {}
-                wall_s = f"{(m.get('wall_time_ms') or 0) / 1000:.1f}"
+                wall_ms = int(m.get("wall_time_ms") or tot.get("wall_time_ms") or 0)
+                wall_s = f"{wall_ms / 1000:.1f}"
+                tasks_ver = int(tot.get("tasks_verified") or 0)
+                s_per_solved = f"{(wall_ms / 1000.0) / tasks_ver:.2f}" if tasks_ver > 0 else "-"
                 checks = f"{tot.get('checks_passed', '-')}/{tot.get('task_count', 18) * 4}" if tot else "-"
                 tasks = f"{tot.get('tasks_verified', '-')}/{tot.get('task_count', 18)}" if tot else "-"
+                first_pass = str(tot.get("first_pass_tasks", "-")) if tot else "-"
+                retries = str(tot.get("retries_used", "-")) if tot else "-"
+                tokens = f"{int((tot.get('tokens') or {}).get('total') or 0):,}" if tot else "-"
                 cost = f"{tot.get('cost_usd', 0.0):.4f}" if tot else "-"
                 table.add_row(
                     m.get("run_id", d.name),
@@ -153,7 +163,11 @@ def _cmd_list(args: argparse.Namespace) -> int:
                     str((m.get("models") or {}).get("executor", "-")),
                     checks,
                     tasks,
+                    first_pass,
+                    retries,
                     wall_s,
+                    s_per_solved,
+                    tokens,
                     cost,
                 )
             except Exception:
@@ -198,14 +212,17 @@ def _cmd_run(args: argparse.Namespace) -> int:
     sha = compute_prefix_sha256(engine.run_dir)
     assert sha == tot.get("events_sha256"), "events_sha256 mismatch!"
 
+    tasks_verified_n = int(tot.get("tasks_verified") or 0)
+    wall_ms_n = int(tot.get("wall_time_ms") or 0)
+    s_per_solved_str = f"{(wall_ms_n / 1000.0) / tasks_verified_n:.2f}s/solved" if tasks_verified_n > 0 else "n/a"
     summary_text = (
         f"Run ID:      {engine.run_id}\n"
         f"Status:      {tot.get('status')}\n"
         f"Model:       {model_id} (effort={cfg.effort}, lanes={cfg.lane_count})\n"
         f"Verified:    {tot.get('checks_passed')}/{tot.get('task_count', 18) * 4} checks · "
-        f"{tot.get('tasks_verified')}/{tot.get('task_count', 18)} tasks "
+        f"{tasks_verified_n}/{tot.get('task_count', 18)} tasks "
         f"(first-pass {tot.get('first_pass_tasks')}, retries {tot.get('retries_used')})\n"
-        f"Timing:      wall {tot.get('wall_time_ms', 0)/1000:.2f}s · "
+        f"Timing:      wall {wall_ms_n/1000:.2f}s · {s_per_solved_str} · "
         f"sum-tasks {tot.get('sum_task_durations_ms', 0)/1000:.2f}s · "
         f"speedup {tot.get('speedup_vs_sum', 0):.2f}x\n"
         f"Cost:        ${tot.get('cost_usd', 0.0):.5f} ({tot.get('llm_calls')} calls, "
@@ -243,6 +260,9 @@ def _cmd_ci(args: argparse.Namespace) -> int:
         tasks_verified = int(tot.get("tasks_verified") or 0)
         cost_usd = float(tot.get("cost_usd") or 0.0)
         wall_ms = int(tot.get("wall_time_ms") or m.get("wall_time_ms") or state.get("wall_time_ms") or 0)
+        first_pass_tasks = int(tot.get("first_pass_tasks") or 0)
+        retries_used = int(tot.get("retries_used") or 0)
+        tokens_total = int((tot.get("tokens") or {}).get("total") or 0)
         failed_tasks = [tid for tid, t in (state.get("tasks") or {}).items() if not t.get("verified")]
     else:
         if args.pack_file:
@@ -287,6 +307,9 @@ def _cmd_ci(args: argparse.Namespace) -> int:
         tasks_verified = int(tot.get("tasks_verified") or 0)
         cost_usd = float(tot.get("cost_usd") or 0.0)
         wall_ms = int(tot.get("wall_time_ms") or state.get("wall_time_ms") or 0)
+        first_pass_tasks = int(tot.get("first_pass_tasks") or 0)
+        retries_used = int(tot.get("retries_used") or 0)
+        tokens_total = int((tot.get("tokens") or {}).get("total") or 0)
         failed_tasks = [tid for tid, t in (state.get("tasks") or {}).items() if not t.get("verified")]
 
     verdict = evaluate_ci_gates(
@@ -301,11 +324,16 @@ def _cmd_ci(args: argparse.Namespace) -> int:
         max_cost_usd=args.max_cost,
         max_wall_s=args.max_wall_s,
     )
+    time_per_solved_task_s = round((wall_ms / 1000.0) / tasks_verified, 3) if tasks_verified > 0 else None
     report = {
         "run_id": run_id,
         "pack_id": pack_id,
         "model": model_id,
         "effort": effort,
+        "first_pass_tasks": first_pass_tasks,
+        "retries_used": retries_used,
+        "tokens_total": tokens_total,
+        "time_per_solved_task_s": time_per_solved_task_s,
         "failed_tasks": failed_tasks,
         **verdict,
     }

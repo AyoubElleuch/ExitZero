@@ -84,7 +84,7 @@ export const BenchPanel: React.FC<{
       </div>
 
       {models.length === 0 ? (
-        <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: "var(--text-dim)" }}>
+        <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, color: "var(--text-secondary)" }}>
           No recorded heats yet — run /run or load a replay
         </div>
       ) : (
@@ -101,7 +101,7 @@ export const BenchPanel: React.FC<{
                   row.median_wall_time_ms
                 )} · click to replay heat`}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 9, marginBottom: 3, gap: 6 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 10.5, marginBottom: 3, gap: 6 }}>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 5, minWidth: 0, color: "var(--text-primary)", fontWeight: 600 }}>
                     <ModelLogo modelId={row.model} label={row.short_label} size={13} />
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>

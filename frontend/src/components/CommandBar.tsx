@@ -42,18 +42,24 @@ export const CommandBar: React.FC<{ onCommand: (cmd: ParsedCommand) => void }> =
         aria-label="ExitZero command bar"
       />
       {toastError && (
-        <span style={{ fontSize: 9, color: "var(--red)", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={toastError}>
+        <span style={{ fontSize: 10, color: "var(--red)", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={toastError}>
           {toastError}
         </span>
       )}
       {hudMode === "live" && !isRunning && (
-        <button type="button" className="pill-btn active" onClick={() => onCommand({ kind: "run" })}>
-          RUN
+        <button type="button" className="run-cta-btn compact" onClick={() => onCommand({ kind: "run" })} title="Start live benchmark run (/run)">
+          <svg width="9" height="9" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M4 2.5v11l9.5-5.5L4 2.5z" />
+          </svg>
+          <span>RUN</span>
         </button>
       )}
       {isRunning && (
-        <button type="button" className="pill-btn" style={{ borderColor: "var(--red)", color: "var(--red)" }} onClick={() => onCommand({ kind: "cancel" })}>
-          CANCEL
+        <button type="button" className="run-cta-btn compact stop" onClick={() => onCommand({ kind: "cancel" })} title="Cancel active run (/cancel)">
+          <svg width="8" height="8" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <rect x="3" y="3" width="10" height="10" rx="1.5" />
+          </svg>
+          <span>STOP</span>
         </button>
       )}
     </form>

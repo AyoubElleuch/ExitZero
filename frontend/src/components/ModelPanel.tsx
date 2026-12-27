@@ -104,7 +104,7 @@ export const ModelPanel: React.FC = () => {
       <ModelPicker value={selectedModel} disabled={locked} onChange={setSelectedModel} />
 
       <div style={{ marginTop: 7 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "var(--text-dim)", marginBottom: 5 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 5 }}>
           <span>MAX OUTPUT TOKENS</span>
           <span style={{ color: "var(--text-primary)" }}>{maxOutputTokens}</span>
         </div>

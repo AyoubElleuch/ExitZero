@@ -451,7 +451,11 @@ export const App: React.FC = () => {
 
   return (
     <StageFrame>
-      <Header onSelectPack={handleSelectPack} />
+      <Header
+        onSelectPack={handleSelectPack}
+        onRun={() => handleCommand({ kind: "run" })}
+        onCancel={() => handleCommand({ kind: "cancel" })}
+      />
 
       <main className="hud-main">
         <aside className="hud-col-left">

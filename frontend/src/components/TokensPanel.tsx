@@ -63,22 +63,22 @@ export const TokensPanel: React.FC = () => {
         })}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 10px", fontSize: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 10px", fontSize: 11 }}>
         <div>
           <strong>{formatTokens(cost.tokens.total)}</strong>{" "}
-          <span style={{ color: "var(--text-dim)" }}>tokens</span>
+          <span style={{ color: "var(--text-secondary)" }}>tokens</span>
         </div>
         <div>
           <strong>{cost.llm_calls}</strong>{" "}
-          <span style={{ color: "var(--text-dim)" }}>API calls</span>
+          <span style={{ color: "var(--text-secondary)" }}>API calls</span>
         </div>
         <div>
           <strong style={{ color: "var(--emerald)" }}>{formatTokens(cost.tokens.cached_input)}</strong>{" "}
-          <span style={{ color: "var(--text-dim)" }}>cached</span>
+          <span style={{ color: "var(--text-secondary)" }}>cached</span>
         </div>
         <div>
           <strong>{(avgLatMs / 1000).toFixed(2)}s</strong>{" "}
-          <span style={{ color: "var(--text-dim)" }}>mean call</span>
+          <span style={{ color: "var(--text-secondary)" }}>mean call</span>
         </div>
       </div>
     </section>

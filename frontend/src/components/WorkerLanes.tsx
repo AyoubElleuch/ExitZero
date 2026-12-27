@@ -97,7 +97,7 @@ const LaneRow = React.memo<LaneRowProps>(
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {taskTag || "IDLE"}
           </span>
-          <span style={{ color: "var(--text-dim)", fontSize: 9 }}>{doneCount}</span>
+          <span style={{ color: "var(--text-dim)", fontSize: 10 }}>{doneCount}</span>
         </button>
 
         <div className={`lane-status ${lane.status}`}>

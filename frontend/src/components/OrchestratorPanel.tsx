@@ -111,7 +111,7 @@ export const OrchestratorPanel: React.FC = () => {
         <canvas ref={canvasRef} style={{ width: "100%", height: "100%", display: "block" }} />
       </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "var(--text-dim)", marginTop: 6 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "var(--text-secondary)", marginTop: 6 }}>
         <span>{orchLabel}</span>
         <span>
           {kpis.doneLanes}/{kpis.laneTotal} lanes done

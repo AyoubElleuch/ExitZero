@@ -179,7 +179,7 @@ export const ThemePicker: React.FC = () => {
                 </span>
                 <span
                   style={{
-                    fontSize: 10,
+                    fontSize: 11,
                     color: "var(--text-primary)",
                     fontWeight: 600,
                     maxWidth: 96,
@@ -190,7 +190,7 @@ export const ThemePicker: React.FC = () => {
                 >
                   {activeName}
                 </span>
-                <span style={{ fontSize: 10, color: "var(--text-secondary)" }}>
+                <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>
                   {appearanceOpen ? "▾" : "▸"}
                 </span>
               </span>
@@ -326,7 +326,7 @@ export const ThemePicker: React.FC = () => {
                 <span className="ak-count-badge">
                   {(appConfig?.providers || []).filter((p) => p.configured).length} active
                 </span>
-                <span style={{ fontSize: 10, color: "var(--text-secondary)" }}>▸</span>
+                <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>▸</span>
               </span>
             </button>
 

@@ -401,8 +401,8 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
                 padding: "5px 10px",
                 borderTop: "1px solid var(--border-hairline)",
                 background: "var(--bg-inset)",
-                fontSize: 9,
-                color: "var(--text-dim)",
+                fontSize: 10,
+                color: "var(--text-secondary)",
               }}
             >
               <span>Synced: localStorage + data/preferences/</span>

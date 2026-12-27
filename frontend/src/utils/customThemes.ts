@@ -42,6 +42,10 @@ const MANAGED_CSS_VARS = [
   "--amber-soft",
   "--red",
   "--red-soft",
+  "--run-bg",
+  "--run-bg-hover",
+  "--run-text",
+  "--run-glow",
   "--dim-hex",
   "--dot-empty",
   "--skel-a",
@@ -192,12 +196,14 @@ export function deriveThemeVars(swatches: [string, string, string, string]): Rec
   const borderStrong = mixHex(c1, liftTarget, isLight ? 0.24 : 0.26);
   const borderHover = mixHex(c1, liftTarget, isLight ? 0.36 : 0.4);
 
-  const textPrimary = isLight ? "#0f172a" : "#f3f6fb";
-  const textSecondary = isLight ? mixHex("#0f172a", c0, 0.24) : mixHex("#f3f6fb", c0, 0.28);
-  const textDim = isLight ? mixHex("#0f172a", c0, 0.42) : mixHex("#f3f6fb", c0, 0.46);
+  const textPrimary = isLight ? "#0f172a" : "#f3f7fc";
+  const textSecondary = isLight ? mixHex("#0f172a", c0, 0.22) : mixHex("#f3f7fc", c0, 0.21);
+  const textDim = isLight ? mixHex("#0f172a", c0, 0.38) : mixHex("#f3f7fc", c0, 0.38);
 
   const amber = isLight ? "#d97706" : "#f5a623";
-  const red = isLight ? "#dc2626" : "#ff4d5e";
+  const red = isLight ? "#dc2626" : "#ff5768";
+  const runText = relativeLuminance(c3) > 0.34 ? "#05140c" : "#ffffff";
+  const runHover = mixHex(c3, relativeLuminance(c3) > 0.34 ? "#ffffff" : "#000000", 0.12);
 
   return {
     "--bg-viewport": `radial-gradient(circle at 50% 0%, ${viewportGlow} 0%, ${c0} 68%)`,
@@ -231,6 +237,10 @@ export function deriveThemeVars(swatches: [string, string, string, string]): Rec
     "--amber-soft": rgba(amber, isLight ? 0.13 : 0.17),
     "--red": red,
     "--red-soft": rgba(red, isLight ? 0.13 : 0.17),
+    "--run-bg": c3,
+    "--run-bg-hover": runHover,
+    "--run-text": runText,
+    "--run-glow": rgba(c3, isLight ? 0.28 : 0.34),
     "--dim-hex": mixHex(c1, liftTarget, isLight ? 0.12 : 0.14),
     "--dot-empty": mixHex(c0, liftTarget, isLight ? 0.1 : 0.08),
     "--skel-a": mixHex(c1, liftTarget, 0.05),

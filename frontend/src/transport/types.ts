@@ -282,12 +282,57 @@ export interface CustomThemeItem {
   swatches: [string, string, string, string];
 }
 
+export interface CustomTaskItem {
+  task_id: string;
+  title: string;
+  tag: string;
+  difficulty: number;
+  signature: string;
+  prompt: string;
+  test_names: string[];
+  pytest_timeout_s: number;
+  test_code: string;
+  ref_code: string;
+}
+
+export interface CustomPackSnapshot {
+  exists: boolean;
+  pack_id: string;
+  version: string;
+  title: string;
+  task_count: number;
+  check_count: number;
+  tasks: CustomTaskItem[];
+}
+
+export interface CustomVerifyCheckResult {
+  test_name: string;
+  status: string;
+  duration_ms: number;
+  message?: string | null;
+}
+
+export interface CustomVerifyResponse {
+  ok: boolean;
+  ast_ok: boolean;
+  ast_errors: string[];
+  test_names: string[];
+  ref_tested: boolean;
+  passed: number;
+  total: number;
+  results: CustomVerifyCheckResult[];
+  guard_errors: string[];
+  output: string;
+  exit_code: number | null;
+  timed_out: boolean;
+}
+
 export interface UserPreferencesData {
   favorite_models: string[];
   custom_themes?: CustomThemeItem[];
   settings: {
     selected_model?: string;
-    selected_pack?: "core-72" | "hard-72" | "extreme-72";
+    selected_pack?: "core-72" | "hard-72" | "extreme-72" | "custom";
     selected_effort?: EffortLevel;
     max_output_tokens?: number;
     prompt_sig?: boolean;
@@ -307,7 +352,7 @@ export interface DataSource {
     favorite_models: string[];
     custom_themes: CustomThemeItem[];
     selected_model: string;
-    selected_pack: "core-72" | "hard-72" | "extreme-72";
+    selected_pack: "core-72" | "hard-72" | "extreme-72" | "custom";
     selected_effort: "low" | "high" | "max";
     max_output_tokens: number;
     prompt_sig: boolean;

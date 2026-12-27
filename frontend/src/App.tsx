@@ -3,6 +3,7 @@ import { AssemblePanel } from "./components/AssemblePanel";
 import { BenchPanel } from "./components/BenchPanel";
 import { CommandBar } from "./components/CommandBar";
 import { ConfirmModal } from "./components/ConfirmModal";
+import { CustomTestsModal } from "./components/CustomTestsModal";
 import { Header } from "./components/Header";
 import { InspectorDrawer } from "./components/InspectorDrawer";
 import { MeterPanel } from "./components/MeterPanel";
@@ -24,7 +25,7 @@ import { WorkerLanes } from "./components/WorkerLanes";
 import { IS_STATIC_REPLAY } from "./config";
 import { DebugPage } from "./pages/DebugPage";
 import { findNextRetryMs, ReplayEngine, type ReplaySpeed } from "./replay/ReplayEngine";
-import { useHudStore } from "./state/store";
+import { useHudStore, type PackId } from "./state/store";
 import {
   applyThemeToDocument,
   loadLocalCustomThemes,
@@ -61,6 +62,8 @@ export const App: React.FC = () => {
   const hudMode = useHudStore((s) => s.hudMode);
   const streamConnected = useHudStore((s) => s.streamConnected);
   const runState = useHudStore((s) => s.runState);
+  const customTestsOpen = useHudStore((s) => s.customTestsOpen);
+  const setCustomTestsOpen = useHudStore((s) => s.setCustomTestsOpen);
 
   const stopSubscriptions = useCallback(() => {
     if (unsubWsRef.current) {
@@ -73,7 +76,7 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  const refreshMetadata = useCallback(async (packOverride?: "core-72" | "hard-72" | "extreme-72") => {
+  const refreshMetadata = useCallback(async (packOverride?: PackId) => {
     const store = useHudStore.getState();
     const targetPack = packOverride || store.selectedPack || "core-72";
     try {
@@ -403,7 +406,7 @@ export const App: React.FC = () => {
   }, [dataSource]);
 
   const handleSelectPack = useCallback(
-    async (packId: "core-72" | "hard-72" | "extreme-72") => {
+    async (packId: PackId) => {
       if (dataSource.saveUserPreferences) {
         dataSource.saveUserPreferences({ selected_pack: packId }).catch(() => {});
       }
@@ -611,6 +614,20 @@ export const App: React.FC = () => {
 
       <InspectorDrawer dataSource={dataSource} />
       <RunLocallyModal />
+      {customTestsOpen && (
+        <CustomTestsModal
+          onClose={() => setCustomTestsOpen(false)}
+          onPackChanged={async (selectCustom?: boolean) => {
+            if (selectCustom) {
+              useHudStore.getState().setSelectedPack("custom");
+              await handleSelectPack("custom");
+              await refreshMetadata("custom");
+            } else {
+              await refreshMetadata();
+            }
+          }}
+        />
+      )}
       <ConfirmModal
         open={deleteTarget !== null}
         title={deleteTarget?.title || ""}

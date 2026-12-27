@@ -10,16 +10,22 @@ export const BenchPanel: React.FC<{
 }> = ({ onLoadReplay, onRequestDeleteModel }) => {
   const bench = useHudStore((s) => s.benchData);
   const selectedPack = useHudStore((s) => s.selectedPack);
+  const appConfig = useHudStore((s) => s.appConfig);
   const cycleIdxRef = useRef<Record<string, number>>({});
 
   const models = bench?.models || [];
   const totalRuns = models.reduce((acc, m) => acc + m.n_runs, 0);
+  const activePackId = bench?.pack_id || selectedPack;
+  const packMeta = appConfig?.packs?.find((p) => p.pack_id === activePackId);
+  const totalChecks = packMeta?.check_count || 72;
   const packLabel =
-    (bench?.pack_id || selectedPack) === "extreme-72"
+    activePackId === "extreme-72"
       ? "EXTRA HARD"
-      : (bench?.pack_id || selectedPack) === "hard-72"
+      : activePackId === "hard-72"
         ? "HARD"
-        : "DEFAULT";
+        : activePackId === "custom"
+          ? (packMeta?.title || "CUSTOM").toUpperCase()
+          : "DEFAULT";
 
   const handleModelClick = (model: string, runIds: string[]) => {
     if (!runIds.length || !onLoadReplay) return;
@@ -66,7 +72,7 @@ export const BenchPanel: React.FC<{
       ) : (
         <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
           {models.slice(0, 6).map((row) => {
-            const pct = Math.min(100, (row.median_checks_passed / 72) * 100);
+            const pct = Math.min(100, (row.median_checks_passed / Math.max(1, totalChecks)) * 100);
             const rowKey = `${row.model}:${row.effort || "low"}`;
             return (
               <div
@@ -86,7 +92,7 @@ export const BenchPanel: React.FC<{
                   </span>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
                     <span style={{ color: "var(--emerald)" }}>
-                      {row.median_checks_passed}/72 <span style={{ color: "var(--text-dim)" }}>(n={row.n_runs})</span>
+                      {row.median_checks_passed}/{totalChecks} <span style={{ color: "var(--text-dim)" }}>(n={row.n_runs})</span>
                     </span>
                     {onRequestDeleteModel && (
                       <button
@@ -104,7 +110,7 @@ export const BenchPanel: React.FC<{
                     )}
                   </span>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(18, 1fr)", gap: 2, marginBottom: 3 }}>
+                <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(1, row.task_pass_matrix.length)}, 1fr)`, gap: 2, marginBottom: 3 }}>
                   {row.task_pass_matrix.map((cell) => (
                     <div
                       key={cell.task_id}

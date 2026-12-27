@@ -17,6 +17,8 @@ export const Header: React.FC<{ onSelectPack?: (pack: PackId) => void }> = ({ on
   const runState = useHudStore((s) => s.runState);
   const selectedPack = useHudStore((s) => s.selectedPack);
   const setSelectedPack = useHudStore((s) => s.setSelectedPack);
+  const appConfig = useHudStore((s) => s.appConfig);
+  const setCustomTestsOpen = useHudStore((s) => s.setCustomTestsOpen);
   const recordedAtUtc = useHudStore((s) => s.recordedAtUtc);
   const replayEffectiveRate = useHudStore((s) => s.replayEffectiveRate);
   const replaySpeed = useHudStore((s) => s.replaySpeed);
@@ -61,6 +63,11 @@ export const Header: React.FC<{ onSelectPack?: (pack: PackId) => void }> = ({ on
   const isCancelled = runState.status === "cancelled" || runState.status === "failed";
   const packLocked = hudMode !== "live" || (runState.run_id !== null && runState.status === "running");
   const activePackId = (runState.config?.pack_id as PackId | undefined) || selectedPack;
+  const customPack = appConfig?.packs?.find((p) => p.pack_id === "custom");
+  const customTaskCount = customPack?.task_count ?? 0;
+  const customLabel =
+    customTaskCount > 0 && customPack?.title?.trim() ? customPack.title.trim() : "Custom";
+  const isCustomActive = activePackId === "custom";
 
   return (
     <header className="hud-header">
@@ -104,6 +111,43 @@ export const Header: React.FC<{ onSelectPack?: (pack: PackId) => void }> = ({ on
               </button>
             );
           })}
+          {hudMode === "live" && (
+            <div className={`tier-custom-wrap ${isCustomActive ? "active" : ""}`}>
+              <button
+                type="button"
+                className={`tier-btn tier-custom ${isCustomActive ? "active" : ""}`}
+                disabled={packLocked}
+                title={
+                  customTaskCount > 0
+                    ? `${customLabel} (${customTaskCount} ${customTaskCount === 1 ? "test" : "tests"}, ${customTaskCount * 4} checks) — click to select, or click again to manage`
+                    : "Create & verify your own custom Python tests"
+                }
+                onClick={() => {
+                  if (customTaskCount === 0 || isCustomActive) {
+                    setCustomTestsOpen(true);
+                  } else {
+                    setSelectedPack("custom");
+                    onSelectPack?.("custom");
+                  }
+                }}
+              >
+                <span className="tier-custom-name">{customLabel}</span>
+                {customTaskCount > 0 && (
+                  <span className="tier-custom-count">{customTaskCount}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                className="tier-custom-edit"
+                disabled={packLocked}
+                title={customTaskCount > 0 ? "Edit, add, delete, or rename custom tests" : "Add custom tests"}
+                aria-label="Manage custom tests"
+                onClick={() => setCustomTestsOpen(true)}
+              >
+                {customTaskCount > 0 ? "✎" : "+"}
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

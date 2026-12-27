@@ -8,8 +8,15 @@ export const AssemblePanel: React.FC<{ onLoadReplay?: (runId: string) => void }>
   const runState = useHudStore((s) => s.runState);
   const runsList = useHudStore((s) => s.runsList);
   const replayClockMs = useHudStore((s) => s.replayClockMs);
+  const selectedPack = useHudStore((s) => s.selectedPack);
+  const appConfig = useHudStore((s) => s.appConfig);
 
   const kpis = selectHudKpis(runState);
+  const activePackMeta = !runState.run_id ? appConfig?.packs?.find((p) => p.pack_id === selectedPack) : undefined;
+  const displayCheckTotal =
+    runState.check_count > 0 ? kpis.checkTotal : (activePackMeta?.check_count || kpis.checkTotal);
+  const displayTaskTotal =
+    runState.task_count > 0 ? kpis.taskTotal : (activePackMeta?.task_count || kpis.taskTotal);
   const cmp = selectBaselineComparison(runState, runsList, replayClockMs);
 
   return (
@@ -17,7 +24,7 @@ export const AssemblePanel: React.FC<{ onLoadReplay?: (runId: string) => void }>
       <div className="panel-header">
         <span className="panel-title">checks</span>
         <span className="panel-meta">
-          {kpis.checksPassed}/{kpis.checkTotal} PYTEST
+          {kpis.checksPassed}/{displayCheckTotal} PYTEST
         </span>
       </div>
 
@@ -28,11 +35,11 @@ export const AssemblePanel: React.FC<{ onLoadReplay?: (runId: string) => void }>
           <div className="kpi-val" style={{ color: kpis.checksPassed > 0 ? "var(--emerald)" : "var(--text-primary)" }}>
             {kpis.checksPassed}
           </div>
-          <div className="kpi-lbl">/{kpis.checkTotal} PASSED</div>
+          <div className="kpi-lbl">/{displayCheckTotal} PASSED</div>
         </div>
         <div className="kpi-box">
           <div className="kpi-val">{kpis.tasksVerified}</div>
-          <div className="kpi-lbl">/{kpis.taskTotal} TASKS OK</div>
+          <div className="kpi-lbl">/{displayTaskTotal} TASKS OK</div>
         </div>
         <div className="kpi-box">
           <div className="kpi-val" style={{ color: kpis.activeLanes > 0 ? "var(--blue)" : "var(--text-secondary)" }}>

@@ -47,14 +47,19 @@ const HexCell = React.memo<HexCellProps>(({ check, highlighted, onClick, onHover
 
 export const HexGrid: React.FC = () => {
   const checks = useHudStore((s) => s.runState.checks);
+  const selectedPack = useHudStore((s) => s.selectedPack);
+  const appConfig = useHudStore((s) => s.appConfig);
   const hoveredTaskId = useHudStore((s) => s.hoveredTaskId);
   const setHoveredTaskId = useHudStore((s) => s.setHoveredTaskId);
   const openTaskInspector = useHudStore((s) => s.openTaskInspector);
 
+  const activePackMeta = appConfig?.packs?.find((p) => p.pack_id === selectedPack);
+  const placeholderCount = activePackMeta?.check_count && activePackMeta.check_count > 0 ? activePackMeta.check_count : 72;
+
   const items: CheckState[] =
     checks.length > 0
       ? checks
-      : Array.from({ length: 72 }, (_, idx) => ({
+      : Array.from({ length: placeholderCount }, (_, idx) => ({
           index: idx,
           task_id: `slot-${Math.floor(idx / 4)}`,
           test_name: `check_${idx % 4}`,

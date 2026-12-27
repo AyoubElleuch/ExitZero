@@ -16,6 +16,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from backend.config import Settings, mask_secret, update_env_file
+from backend.custom_pack import (
+    CUSTOM_PACK_ID,
+    delete_custom_task,
+    get_custom_pack_snapshot,
+    update_custom_pack_title,
+    upsert_custom_task,
+    verify_custom_task_code,
+)
 from backend.engine import RunConfig
 from backend.inspectors import (
     build_bench_summary,
@@ -57,6 +65,32 @@ class SaveReportIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     run_id: str
     markdown: str = Field(max_length=500_000)
+
+
+class CustomPackMetaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(min_length=1, max_length=48)
+
+
+class CustomTaskUpsertIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    task_id: Optional[str] = Field(default=None, max_length=64)
+    original_task_id: Optional[str] = Field(default=None, max_length=64)
+    title: str = Field(min_length=1, max_length=80)
+    tag: str = Field(default="", max_length=24)
+    difficulty: int = Field(default=2, ge=1, le=3)
+    signature: str = Field(min_length=1, max_length=2000)
+    prompt: str = Field(min_length=1, max_length=20_000)
+    test_code: str = Field(min_length=1, max_length=100_000)
+    ref_code: str = Field(default="", max_length=100_000)
+    pytest_timeout_s: float = Field(default=15.0, ge=2.0, le=60.0)
+
+
+class CustomTaskVerifyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    test_code: str = Field(min_length=1, max_length=100_000)
+    ref_code: str = Field(default="", max_length=100_000)
+    pytest_timeout_s: float = Field(default=15.0, ge=2.0, le=60.0)
 
 
 class ApiKeysUpdateIn(BaseModel):
@@ -266,9 +300,14 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     @app.post("/api/runs", status_code=202)
     async def api_start_run(req: StartRunRequest) -> dict[str, Any]:
         try:
-            load_pack(req.pack_id, tasks_dir=cfg_settings.tasks_dir)
+            loaded_pack = load_pack(req.pack_id, tasks_dir=cfg_settings.tasks_dir)
         except FileNotFoundError:
             raise HTTPException(status_code=422, detail=f"Unknown pack_id: {req.pack_id}")
+        if len(loaded_pack.task_ids) == 0:
+            raise HTTPException(
+                status_code=422,
+                detail="This pack has no tests yet. Add at least one custom test before running.",
+            )
         if not registry.has_model(req.model):
             raise HTTPException(status_code=422, detail=f"Model not in allowlist: {req.model}")
         prof = registry.resolve_profile(req.model)
@@ -406,6 +445,13 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         try:
             pack = load_pack(pack_id, tasks_dir=cfg_settings.tasks_dir)
         except FileNotFoundError:
+            if pack_id == CUSTOM_PACK_ID:
+                return {
+                    "pack_id": CUSTOM_PACK_ID,
+                    "pack_hash": "",
+                    "generated_from": "empty",
+                    "models": [],
+                }
             raise HTTPException(status_code=422, detail=f"Unknown pack_id: {pack_id}")
         run_dirs = (
             [d for d in cfg_settings.runs_dir.iterdir() if d.is_dir()]
@@ -413,6 +459,78 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             else []
         )
         return build_bench_summary(run_dirs, pack_id=pack.pack_id, pack_hash=pack.pack_hash)
+
+    @app.get("/api/custom-pack")
+    async def api_get_custom_pack() -> dict[str, Any]:
+        return get_custom_pack_snapshot(tasks_dir=cfg_settings.tasks_dir)
+
+    @app.post("/api/custom-pack/meta")
+    async def api_update_custom_pack_meta(req: CustomPackMetaIn) -> dict[str, Any]:
+        return update_custom_pack_title(req.title, tasks_dir=cfg_settings.tasks_dir)
+
+    @app.post("/api/custom-pack/tasks")
+    async def api_upsert_custom_task(req: CustomTaskUpsertIn) -> dict[str, Any]:
+        try:
+            return upsert_custom_task(
+                task_id=req.task_id,
+                original_task_id=req.original_task_id,
+                title=req.title,
+                tag=req.tag,
+                difficulty=req.difficulty,
+                signature=req.signature,
+                prompt=req.prompt,
+                test_code=req.test_code,
+                ref_code=req.ref_code,
+                pytest_timeout_s=req.pytest_timeout_s,
+                tasks_dir=cfg_settings.tasks_dir,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+    @app.delete("/api/custom-pack/tasks/{task_id}")
+    async def api_delete_custom_task(task_id: str) -> dict[str, Any]:
+        try:
+            return delete_custom_task(task_id, tasks_dir=cfg_settings.tasks_dir)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/custom-pack/verify")
+    async def api_verify_custom_task(req: CustomTaskVerifyIn) -> dict[str, Any]:
+        import asyncio
+
+        return await asyncio.to_thread(
+            verify_custom_task_code,
+            test_code=req.test_code,
+            ref_code=req.ref_code,
+            pytest_timeout_s=req.pytest_timeout_s,
+            runs_dir=cfg_settings.runs_dir,
+        )
+
+    @app.post("/api/custom-pack/verify-all")
+    async def api_verify_all_custom_tasks(body: dict[str, Any]) -> dict[str, Any]:
+        import asyncio
+
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=400, detail="body_must_be_object")
+        snap = get_custom_pack_snapshot(tasks_dir=cfg_settings.tasks_dir)
+        results_out: list[dict[str, Any]] = []
+        all_ok = True
+        for t in snap["tasks"]:
+            res = await asyncio.to_thread(
+                verify_custom_task_code,
+                test_code=t["test_code"],
+                ref_code=t.get("ref_code") or "",
+                pytest_timeout_s=float(t.get("pytest_timeout_s") or 15.0),
+                runs_dir=cfg_settings.runs_dir,
+            )
+            if not res["ok"]:
+                all_ok = False
+            results_out.append({"task_id": t["task_id"], "title": t["title"], **res})
+        return {
+            "ok": all_ok and len(results_out) > 0,
+            "task_count": len(results_out),
+            "results": results_out,
+        }
 
     def _prefs_paths() -> tuple[Path, Path, Path]:
         prefs_dir = cfg_settings.data_dir / "preferences"

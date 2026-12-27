@@ -106,7 +106,7 @@ export interface SelectedInspector {
   checkIndex?: number;
 }
 
-export type PackId = "core-72" | "hard-72" | "extreme-72";
+export type PackId = "core-72" | "hard-72" | "extreme-72" | "custom";
 
 export interface HudStore {
   // Transport & mode
@@ -157,6 +157,7 @@ export interface HudStore {
   lowFx: boolean;
   squareMode: boolean;
   runLocallyOpen: boolean;
+  customTestsOpen: boolean;
   toastError: string | null;
 
   // Actions
@@ -193,6 +194,7 @@ export interface HudStore {
   toggleLowFx: () => void;
   toggleSquareMode: () => void;
   setRunLocallyOpen: (open: boolean) => void;
+  setCustomTestsOpen: (open: boolean) => void;
   setToastError: (msg: string | null) => void;
 }
 
@@ -239,6 +241,7 @@ export const useHudStore = create<HudStore>((set) => ({
   lowFx: false,
   squareMode: false,
   runLocallyOpen: false,
+  customTestsOpen: false,
   toastError: null,
 
   setAppConfig: (cfg) =>
@@ -338,5 +341,6 @@ export const useHudStore = create<HudStore>((set) => ({
   toggleLowFx: () => set((s) => ({ lowFx: !s.lowFx })),
   toggleSquareMode: () => set((s) => ({ squareMode: !s.squareMode })),
   setRunLocallyOpen: (runLocallyOpen) => set({ runLocallyOpen }),
+  setCustomTestsOpen: (customTestsOpen) => set({ customTestsOpen }),
   setToastError: (toastError) => set({ toastError }),
 }));

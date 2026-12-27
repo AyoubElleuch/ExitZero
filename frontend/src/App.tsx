@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AssemblePanel } from "./components/AssemblePanel";
 import { BenchPanel } from "./components/BenchPanel";
 import { CommandBar } from "./components/CommandBar";
+import { ConcurrencySweepModal } from "./components/ConcurrencySweepModal";
 import { ConfirmModal } from "./components/ConfirmModal";
 import { CustomTestsModal } from "./components/CustomTestsModal";
 import { Header } from "./components/Header";
@@ -60,6 +61,7 @@ export const App: React.FC = () => {
   const [deleting, setDeleting] = useState(false);
   const [loadingReplay, setLoadingReplay] = useState(false);
   const [diffOpen, setDiffOpen] = useState(false);
+  const [sweepOpen, setSweepOpen] = useState(false);
 
   const hudMode = useHudStore((s) => s.hudMode);
   const streamConnected = useHudStore((s) => s.streamConnected);
@@ -567,6 +569,7 @@ export const App: React.FC = () => {
         <BenchPanel
           onLoadReplay={(id) => loadReplay(id, true)}
           onOpenDiff={liveApi ? () => setDiffOpen(true) : undefined}
+          onOpenSweep={() => setSweepOpen(true)}
           onRequestDeleteModel={
             liveApi
               ? (modelLabel, runIds, packLabel) =>
@@ -649,6 +652,13 @@ export const App: React.FC = () => {
       <InspectorDrawer dataSource={dataSource} />
       <RunLocallyModal />
       {diffOpen && <RunDiffModal onClose={() => setDiffOpen(false)} />}
+      {sweepOpen && (
+        <ConcurrencySweepModal
+          liveApi={liveApi}
+          onClose={() => setSweepOpen(false)}
+          onRefresh={() => refreshMetadata()}
+        />
+      )}
       {customTestsOpen && (
         <CustomTestsModal
           onClose={() => setCustomTestsOpen(false)}

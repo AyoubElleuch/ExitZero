@@ -101,6 +101,8 @@ export interface RunListItem {
   cost_usd: number;
   retries_used: number;
   retry_success_tasks: number;
+  first_pass_tasks?: number;
+  tokens_total?: number;
   lane_count: number;
   is_active: boolean;
 }

@@ -8,7 +8,8 @@ export const BenchPanel: React.FC<{
   onLoadReplay?: (runId: string) => void;
   onRequestDeleteModel?: (modelLabel: string, runIds: string[], packLabel: string) => void;
   onOpenDiff?: () => void;
-}> = ({ onLoadReplay, onRequestDeleteModel, onOpenDiff }) => {
+  onOpenSweep?: () => void;
+}> = ({ onLoadReplay, onRequestDeleteModel, onOpenDiff, onOpenSweep }) => {
   const bench = useHudStore((s) => s.benchData);
   const runsList = useHudStore((s) => s.runsList);
   const selectedPack = useHudStore((s) => s.selectedPack);
@@ -58,6 +59,16 @@ export const BenchPanel: React.FC<{
           <span className="panel-meta">
             {new Set([...models.map((m) => m.model), ...roster.map((m) => m.id)]).size}M · {totalRuns}H
           </span>
+          {onOpenSweep && (
+            <button
+              type="button"
+              className="pill-btn sm"
+              onClick={onOpenSweep}
+              title="Run or compare 1, 2, and 4 concurrent sessions side-by-side"
+            >
+              Sweep
+            </button>
+          )}
           {onOpenDiff && hasComparablePack && (
             <button
               type="button"

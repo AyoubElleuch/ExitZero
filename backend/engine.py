@@ -56,6 +56,7 @@ class RunConfig:
     pytest_timeout_s: float = 15.0
     llm_review: bool = False
     cache_ttl: str = "5m"
+    context_tokens: int = 0
     prompt_options: dict[str, bool] = field(
         default_factory=lambda: {"spec": True, "sig": True, "trace": True}
     )
@@ -351,7 +352,7 @@ class RunEngine:
                         if attempt > 1
                         else build_initial_user_prompt(spec, self.cfg.prompt_options)
                     )
-                    messages = build_messages(user_prompt, spec.language)
+                    messages = build_messages(user_prompt, spec.language, context_tokens=self.cfg.context_tokens)
                     (att_dir / "prompt.txt").write_text(user_prompt, encoding="utf-8")
 
                     call_id = self._next_call_id(attempt)

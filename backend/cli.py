@@ -192,6 +192,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         budget_usd=args.budget,
         pytest_timeout_s=args.timeout,
         llm_review=args.llm_review,
+        context_tokens=args.context_tokens,
     )
 
     def _on_ev(ev: dict[str, Any]) -> None:
@@ -286,6 +287,7 @@ def _cmd_ci(args: argparse.Namespace) -> int:
             budget_usd=args.budget,
             pytest_timeout_s=args.timeout,
             llm_review=False,
+            context_tokens=args.context_tokens,
         )
 
         def _on_ev(ev: dict[str, Any]) -> None:
@@ -427,6 +429,7 @@ def _cmd_sweep(args: argparse.Namespace) -> int:
             budget_usd=args.budget,
             pytest_timeout_s=args.timeout,
             llm_review=False,
+            context_tokens=args.context_tokens,
         )
         engine = RunEngine(settings, cfg, registry=reg)
         state = asyncio.run(engine.run())
@@ -546,6 +549,7 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--concurrency", type=int, default=10)
     p_run.add_argument("--budget", type=float, default=1.0)
     p_run.add_argument("--timeout", type=float, default=15.0)
+    p_run.add_argument("--context-tokens", type=int, default=0, help="Pad prompts to a fixed context size (e.g. 100000 or 256000)")
     p_run.add_argument("--llm-review", action="store_true")
     p_run.add_argument("--orchestrator-model", default=None)
     p_run.set_defaults(func=_cmd_run)
@@ -561,6 +565,7 @@ def main(argv: list[str] | None = None) -> int:
     p_ci.add_argument("--concurrency", type=int, default=10)
     p_ci.add_argument("--budget", type=float, default=1.0)
     p_ci.add_argument("--timeout", type=float, default=15.0)
+    p_ci.add_argument("--context-tokens", type=int, default=0, help="Pad prompts to a fixed context size (e.g. 100000 or 256000)")
     p_ci.add_argument("--min-pass", type=float, default=90.0, help="Minimum check pass percentage (0-100)")
     p_ci.add_argument("--max-cost", type=float, default=None, help="Maximum allowed run cost in USD")
     p_ci.add_argument("--max-wall-s", type=float, default=None, help="Maximum allowed wall time in seconds")
@@ -577,6 +582,7 @@ def main(argv: list[str] | None = None) -> int:
     p_sweep.add_argument("--max-tokens", type=int, default=4096)
     p_sweep.add_argument("--budget", type=float, default=2.0, help="Per-run budget cap in USD")
     p_sweep.add_argument("--timeout", type=float, default=15.0)
+    p_sweep.add_argument("--context-tokens", type=int, default=0, help="Pad prompts to a fixed context size (e.g. 100000 or 256000)")
     p_sweep.add_argument("--json-out", default=None, help="Write sweep JSON report to path")
     p_sweep.add_argument("--markdown-out", default=None, help="Write sweep Markdown comparison table to path")
     p_sweep.set_defaults(func=_cmd_sweep)

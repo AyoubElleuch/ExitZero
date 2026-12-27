@@ -1,7 +1,7 @@
 {
   "name": "exitzero",
   "private": true,
-  "version": "1.0.0",
+  "version": "0.5.0",
   "description": "ExitZero — 10-lane parallel LLM code swarm verified by real pytest execution",
   "scripts": {
     "start": "node scripts/start.mjs",

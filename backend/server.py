@@ -174,7 +174,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         yield
         await manager.shutdown()
 
-    app = FastAPI(title="ExitZero", version="1.0.0", lifespan=lifespan)
+    app = FastAPI(title="ExitZero", version="0.5.0", lifespan=lifespan)
     app.state.settings = cfg_settings
     app.state.registry = registry
     app.state.hub = hub
@@ -213,7 +213,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         return {
             "ok": True,
             "app": "exitzero",
-            "version": "1.0.0",
+            "version": "0.5.0",
             "python_version": platform.python_version(),
             "platform": sys.platform,
             "active_run_id": manager.active_run_id,

@@ -14,7 +14,7 @@ from typing import Any, Optional
 from backend.config import PROJECT_ROOT, Settings
 
 SECRET_ENV_TOKENS = ("KEY", "SECRET", "TOKEN", "PASSWORD", "CREDENTIAL", "AUTH")
-GENERIC_USERNAMES = {"user", "admin", "administrator", "defaultuser", "public", "default", "root"}
+GENERIC_USERNAMES = {"user", "admin", "administrator", "defaultuser", "public", "default", "root", "runner", "runneradmin"}
 
 TOKEN_REGEX_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ("sk_or_token", re.compile(r"sk-or-[A-Za-z0-9_-]{10,}"), "<REDACTED>"),

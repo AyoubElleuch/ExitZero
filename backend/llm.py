@@ -131,13 +131,21 @@ def compute_usage_and_cost(
     if not isinstance(usage, dict) or not usage:
         return ({"input": 0, "output": 0, "cached_input": 0, "reasoning": 0}, 0.0, "unavailable", True)
 
-    input_t = int(usage.get("prompt_tokens") or 0)
-    output_t = int(usage.get("completion_tokens") or 0)
-    prompt_det = usage.get("prompt_tokens_details") or {}
-    cached_t = int(prompt_det.get("cached_tokens") or usage.get("prompt_cache_hit_tokens") or 0)
-    cached_t = min(cached_t, input_t)
-    comp_det = usage.get("completion_tokens_details") or {}
-    reasoning_t = int(comp_det.get("reasoning_tokens") or 0)
+    input_count = reported_output_tokens(usage.get("prompt_tokens"))
+    output_count = reported_output_tokens(usage.get("completion_tokens"))
+    input_t, output_t = input_count or 0, output_count or 0
+    prompt_det = usage.get("prompt_tokens_details")
+    comp_det = usage.get("completion_tokens_details")
+    malformed = (prompt_det is not None and not isinstance(prompt_det, dict)) or (comp_det is not None and not isinstance(comp_det, dict))
+    prompt_det = prompt_det if isinstance(prompt_det, dict) else {}
+    comp_det = comp_det if isinstance(comp_det, dict) else {}
+    cached_raw = prompt_det.get("cached_tokens", usage.get("prompt_cache_hit_tokens", 0))
+    reason_raw = comp_det.get("reasoning_tokens", 0)
+    cached_count = reported_output_tokens(cached_raw)
+    reasoning_count = reported_output_tokens(reason_raw)
+    usage_missing = input_count is None or output_count is None or malformed or cached_count is None or reasoning_count is None
+    cached_t = min(cached_count or 0, input_t)
+    reasoning_t = min(reasoning_count or 0, output_t)
 
     tokens = {
         "input": max(0, input_t),
@@ -148,18 +156,18 @@ def compute_usage_and_cost(
 
     reported_cost = usage.get("cost")
     if isinstance(reported_cost, (int, float)) and reported_cost >= 0:
-        return tokens, round(float(reported_cost), 8), "provider_reported", False
+        return tokens, round(float(reported_cost), 8), "provider_reported", usage_missing
 
     in_p = pricing.get("input_per_m")
     out_p = pricing.get("output_per_m")
-    if in_p is not None and out_p is not None:
+    if in_p is not None and out_p is not None and input_count is not None and output_count is not None:
         cache_p = pricing.get("cache_read_per_m")
         cache_rate = float(cache_p) if cache_p is not None else float(in_p)
         uncached = max(0, tokens["input"] - tokens["cached_input"])
         est = ((uncached * float(in_p)) + (tokens["cached_input"] * cache_rate) + (tokens["output"] * float(out_p))) / 1_000_000
-        return tokens, round(est, 8), "token_estimate", False
+        return tokens, round(est, 8), "token_estimate", usage_missing
 
-    return tokens, 0.0, "unavailable", False
+    return tokens, 0.0, "unavailable", usage_missing
 
 
 async def _cancellable_sleep(delay_s: float, cancel_event: Optional[asyncio.Event]) -> None:
@@ -424,6 +432,7 @@ class LlmClient:
                 "completion_tokens": out_tok,
                 "prompt_tokens_details": {"cached_tokens": cache_read_tok},
             }
+            measurement.qualify_reasoning_usage(output_reported, None)
             return "".join(content_parts), last_usage, req_id, finish_reason, ttft_ms, gw_req_id, measurement.finish(output_reported, terminal)
 
         if body.get("stream", True):
@@ -515,10 +524,7 @@ class LlmClient:
                     content_parts.append(c)
                     ttft_ms = int((time.perf_counter() - t0) * 1000)
 
-        if isinstance(last_usage, dict):
-            details = last_usage.get("completion_tokens_details") or {}
-            if isinstance(details, dict) and (details.get("reasoning_tokens") or 0) > 0 and not measurement.reasoning.deltas:
-                measurement.unobserved_output = True
+        measurement.qualify_reasoning_usage(output_reported, last_usage.get("completion_tokens_details") if isinstance(last_usage, dict) else None)
         return "".join(content_parts), last_usage, req_id, finish_reason, ttft_ms, gw_req_id, measurement.finish(output_reported, terminal)
 
     async def complete(

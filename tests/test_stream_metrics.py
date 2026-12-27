@@ -43,7 +43,10 @@ def fixture_url():
             if mode != "buffered":
                 time.sleep(.20)
             if mode != "missing":
-                emit({"choices": [], "usage": {"prompt_tokens": 2, "completion_tokens": 15}})
+                usage = {"prompt_tokens": 2, "completion_tokens": 15}
+                if mode != "ambiguous":
+                    usage["completion_tokens_details"] = {"reasoning_tokens": "bad" if mode == "malformed" else 7}
+                emit({"choices": [], "usage": usage})
             if mode != "incomplete":
                 emit({"choices": [{"delta": {}, "finish_reason": "stop"}]})
                 emit("[DONE]")
@@ -68,7 +71,7 @@ def test_live_sse_timing_and_concurrency(fixture_url):
             async def call(mode):
                 return await client.complete(call_id=mode, model_id="custom::sample", messages=[{"role":"user","content":mode}], effort="low", max_output_tokens=128)
             concurrent = await asyncio.gather(call("slow1"), call("slow2"))
-            more = await asyncio.gather(call("buffered"), call("missing"), call("incomplete"))
+            more = await asyncio.gather(call("buffered"), call("missing"), call("incomplete"), call("ambiguous"), call("malformed"))
             return concurrent, more
         finally:
             await client.aclose()
@@ -85,9 +88,10 @@ def test_live_sse_timing_and_concurrency(fixture_url):
         assert t["observed_stream_tps"] == pytest.approx(15000/spread, abs=.001)
         assert t["effective_output_tps"] < t["observed_stream_tps"]
     aggregate = aggregate_stream_measurements([{"ok": r.ok, "stream_timing": r.stream_timing} for r in results + extra])
-    assert aggregate["measured_calls"] == 2 and aggregate["total_calls"] == 5
+    assert aggregate["measured_calls"] == 2 and aggregate["total_calls"] == 7
     assert aggregate["aggregate_stream_tps"] > 1.6 * aggregate["median_stream_tps"]
-    for result, expected in zip(extra, ("buffered_or_too_short","missing_usage","incomplete_stream")):
+    for result, expected in zip(extra, ("buffered_or_too_short","missing_usage","incomplete_stream","ambiguous_output_usage","ambiguous_output_usage")):
+        assert result.ok
         assert result.stream_timing["status"] == expected
         assert result.stream_timing["observed_stream_tps"] is None
 
@@ -152,3 +156,25 @@ def test_roster_api_and_legacy_cohorts(fixture_url, tmp_path, monkeypatch):
         assert entries["custom::unmeasured"]["latest_run"] is None
         assert entries["custom::cancelled"]["latest_run"]["status"] == "cancelled"
         assert entries["custom::diagnostic"]["latest_run"]["status"] == "diagnostic_only"
+
+@pytest.mark.parametrize("details", ["wrong", {"reasoning_tokens":"7"}, {"reasoning_tokens":True}, {"reasoning_tokens":-1}, {"reasoning_tokens":16}, {"reasoning_tokens":0}, {}, None])
+def test_any_unqualified_reasoning_metadata_never_fabricates_stream_rate(details):
+    from backend.stream_metrics import StreamMeasurement
+    m = StreamMeasurement(True)
+    m.generated.observe(0)
+    m.generated.observe(500)
+    m.reasoning.observe(0)
+    m.content.observe(500)
+    m.qualify_reasoning_usage(15, details)
+    result = m.finish(15, True)
+    assert result["status"] == "ambiguous_output_usage"
+    assert result["observed_stream_tps"] is None
+    assert result["effective_output_tps"] is None
+
+def test_malformed_optional_usage_does_not_break_cost_accounting():
+    from backend.llm import compute_usage_and_cost
+    tokens, cost, source, missing = compute_usage_and_cost(
+        {"prompt_tokens": 30, "completion_tokens": 15, "completion_tokens_details": {"reasoning_tokens":"broken"}},
+        {"input_per_m": 1, "output_per_m": 2})
+    assert tokens["output"] == 15
+    assert cost == .00006 and source == "token_estimate" and missing

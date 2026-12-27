@@ -45,6 +45,7 @@ class StreamMeasurement:
         self.content = DeltaWindow()
         self.reasoning = DeltaWindow()
         self.unobserved_output = False
+        self.ambiguous_output_usage = False
 
     def observe(self, content: str, reasoning: str) -> None:
         # Role, finish, usage, empty deltas and SSE keepalives must not advance timing.
@@ -56,6 +57,30 @@ class StreamMeasurement:
             self.content.observe(now)
         if reasoning:
             self.reasoning.observe(now)
+
+    def qualify_reasoning_usage(self, output: Any, details: Any) -> None:
+        """A mixed reasoning/content window needs a valid provider breakdown.
+
+        Without one, completion_tokens may exclude reasoning on compatible APIs.
+        An observed reasoning delta does not prove which tokens were included.
+        """
+        count = reported_output_tokens(output)
+        if details is None:
+            self.ambiguous_output_usage = bool(self.reasoning.deltas)
+            return
+        if not isinstance(details, dict):
+            self.ambiguous_output_usage = True
+            return
+        if "reasoning_tokens" not in details:
+            self.ambiguous_output_usage = bool(self.reasoning.deltas)
+            return
+        reasoning = reported_output_tokens(details["reasoning_tokens"])
+        if reasoning is None or count is None or reasoning > count:
+            self.ambiguous_output_usage = True
+        elif self.reasoning.deltas and (reasoning == 0 or (self.content.deltas and reasoning == count)):
+            self.ambiguous_output_usage = True
+        elif reasoning > 0 and not self.reasoning.deltas:
+            self.unobserved_output = True
 
     def finish(self, output: Any, terminal: bool) -> dict[str, Any]:
         ended_ms = monotonic_ms()
@@ -70,6 +95,8 @@ class StreamMeasurement:
             status = 'non_streaming'
         elif self.unobserved_output:
             status = 'unobserved_output'
+        elif self.ambiguous_output_usage:
+            status = 'ambiguous_output_usage'
         elif count < 2 or self.generated.deltas < 2:
             status = 'insufficient_samples'
         elif spread < _MIN_STREAM_SPREAD_MS:
@@ -89,7 +116,7 @@ class StreamMeasurement:
             # SSE messages may carry multiple tokens. Do not subtract an invented
             # first token or call this exact engine decode throughput.
             'observed_stream_tps': round(count * 1000.0 / spread, 3) if status == 'observed' else None,
-            'effective_output_tps': round(count * 1000.0 / duration, 3) if count is not None and terminal and duration > 0 else None,
+            'effective_output_tps': round(count * 1000.0 / duration, 3) if count is not None and terminal and duration > 0 and not self.ambiguous_output_usage else None,
         }
 
 

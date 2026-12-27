@@ -207,7 +207,7 @@ class DeltaWindowData(StrictModel):
 
 
 class StreamTimingData(StrictModel):
-    status: Literal["observed", "missing_usage", "incomplete_stream", "non_streaming", "unobserved_output", "insufficient_samples", "buffered_or_too_short"]
+    status: Literal["observed", "missing_usage", "incomplete_stream", "non_streaming", "unobserved_output", "ambiguous_output_usage", "insufficient_samples", "buffered_or_too_short"]
     streamed: bool
     provider_output_tokens: Optional[int] = Field(default=None, ge=0)
     request_started_ms: float = Field(ge=0)

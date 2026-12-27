@@ -212,7 +212,7 @@ reasoning or an API parameter.
 * **Aggregate stream t/s** sums qualified output tokens and divides by the
   union of their overlapping active-generation windows within one run; coverage
   shows measured/finished executor calls. Single-delta, buffered/very short,
-  incomplete, non-streaming or missing/partially unobserved usage is not assigned
+  incomplete, non-streaming, ambiguous reasoning-token accounting or missing/partially unobserved usage is not assigned
   a decode estimate.
 * **Recorded run output/s** divides recorded output tokens by total wall time,
   including verification, waiting and retries. Older runs without observed

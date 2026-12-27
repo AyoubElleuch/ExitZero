@@ -25,6 +25,7 @@ export interface PackTaskMeta {
   tag: string;
   difficulty: number;
   test_names: string[];
+  language?: string;
 }
 
 export interface PackInfo {
@@ -35,6 +36,9 @@ export interface PackInfo {
   task_count: number;
   check_count: number;
   tasks: PackTaskMeta[];
+  languages?: string[];
+  runner_available?: boolean;
+  runner_unavailable_reason?: string | null;
 }
 
 export interface ProviderInfo {
@@ -332,7 +336,7 @@ export interface UserPreferencesData {
   custom_themes?: CustomThemeItem[];
   settings: {
     selected_model?: string;
-    selected_pack?: "core-72" | "hard-72" | "extreme-72" | "custom";
+    selected_pack?: "core-72" | "hard-72" | "extreme-72" | "go-24" | "typescript-24" | "custom";
     selected_effort?: EffortLevel;
     max_output_tokens?: number;
     prompt_sig?: boolean;
@@ -352,7 +356,7 @@ export interface DataSource {
     favorite_models: string[];
     custom_themes: CustomThemeItem[];
     selected_model: string;
-    selected_pack: "core-72" | "hard-72" | "extreme-72" | "custom";
+    selected_pack: "core-72" | "hard-72" | "extreme-72" | "go-24" | "typescript-24" | "custom";
     selected_effort: "low" | "high" | "max";
     max_output_tokens: number;
     prompt_sig: boolean;

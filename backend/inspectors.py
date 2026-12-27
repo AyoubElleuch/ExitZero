@@ -10,7 +10,7 @@ from typing import Any, Optional
 
 from backend.config import PROJECT_ROOT
 from backend.pack import load_pack
-from backend.prompts import SYSTEM_PROMPT_TEMPLATE
+from backend.prompts import system_prompt
 from backend.recorder import read_events
 from backend.state import fold_events, r8
 
@@ -29,9 +29,9 @@ def truncate_head_tail(text: str, head: int = HEAD_CAP, tail: int = TAIL_CAP) ->
     return f"{h_str}\n... [truncated {omitted} bytes] ...\n{t_str}"
 
 
-def _unified_diff(prev_code: str, cur_code: str, attempt: int) -> str:
-    prev_label = "(empty)" if attempt == 1 else f"attempt_{attempt - 1}/solution.py"
-    cur_label = f"attempt_{attempt}/solution.py"
+def _unified_diff(prev_code: str, cur_code: str, attempt: int, entry_file: str = "solution.py") -> str:
+    prev_label = "(empty)" if attempt == 1 else f"attempt_{attempt - 1}/{entry_file}"
+    cur_label = f"attempt_{attempt}/{entry_file}"
     lines = list(
         difflib.unified_diff(
             prev_code.splitlines(keepends=True),
@@ -116,7 +116,7 @@ def build_task_inspector(run_dir: Path, task_id: str) -> dict[str, Any]:
         py_d = pytest_by_att.get(k) or {}
         fin_d = att_fin_by_att.get(k)
 
-        code_text = _load_text_if_exists(att_dir / "code.py")
+        code_text = _load_text_if_exists(att_dir / ("code" + Path(spec.entry_file).suffix))
         prompt_text = _load_text_if_exists(att_dir / "prompt.txt")
         pytest_text = truncate_head_tail(_load_text_if_exists(att_dir / "pytest_output.txt"))
         checks_raw = _load_json_if_exists(att_dir / "checks.json") or []
@@ -133,7 +133,7 @@ def build_task_inspector(run_dir: Path, task_id: str) -> dict[str, Any]:
                 }
             )
 
-        diff_str = _unified_diff(prev_code, code_text, k) if code_text else ""
+        diff_str = _unified_diff(prev_code, code_text, k, spec.entry_file) if code_text else ""
         if code_text:
             prev_code = code_text
 
@@ -165,7 +165,7 @@ def build_task_inspector(run_dir: Path, task_id: str) -> dict[str, Any]:
                 "timed_out": bool(py_d.get("timed_out", False)),
                 "pytest_duration_ms": py_d.get("duration_ms"),
                 "prompt": prompt_text,
-                "system_prompt": SYSTEM_PROMPT_TEMPLATE,
+                "system_prompt": system_prompt(spec.language),
                 "tokens": llm_d.get("tokens") or {"input": 0, "output": 0, "cached_input": 0, "reasoning": 0},
                 "cost_usd": r8(llm_d.get("cost_usd") or 0.0),
                 "cost_source": llm_d.get("cost_source") or "unavailable",
@@ -571,13 +571,15 @@ def _extract_run_for_compare(run_dir: Path) -> tuple[dict[str, Any], dict[str, d
     tasks_map: dict[str, dict[str, Any]] = {}
     for tid, t in (state.get("tasks") or {}).items():
         best_att = t.get("best_attempt") or t.get("attempts_used") or 1
-        code_path = run_dir / "artifacts" / "tasks" / tid / f"attempt_{best_att}" / "code.py"
-        if not code_path.exists():
-            t_art_dir = run_dir / "artifacts" / "tasks" / tid
-            if t_art_dir.exists():
-                att_dirs = sorted(t_art_dir.glob("attempt_*"))
-                if att_dirs:
-                    code_path = att_dirs[-1] / "code.py"
+        task_dir = run_dir / "artifacts" / "tasks" / tid
+        candidates = [task_dir / f"attempt_{best_att}"]
+        if task_dir.exists():
+            candidates.extend(sorted(task_dir.glob("attempt_*"), reverse=True))
+        code_path = next((directory / ("code" + suffix)
+                          for directory in candidates
+                          for suffix in (".py", ".go", ".ts")
+                          if (directory / ("code" + suffix)).is_file()),
+                         candidates[0] / "code.py")
         code = truncate_head_tail(_load_text_if_exists(code_path), head=8 * 1024, tail=8 * 1024)
         tasks_map[tid] = {
             "task_id": tid,

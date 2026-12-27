@@ -1,0 +1,14 @@
+{
+  "pack_id": "typescript-24",
+  "version": "1.0.0",
+  "title": "TypeScript 24 — native studio workflows",
+  "check_count": 24,
+  "tasks": [
+    "card_reducer",
+    "worktree_binding",
+    "abort_stream",
+    "role_permissions",
+    "card_selection",
+    "mcp_text_result"
+  ]
+}

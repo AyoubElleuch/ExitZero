@@ -1,0 +1,17 @@
+{
+  "task_id": "deployment_index",
+  "title": "Provider-scoped deployment index",
+  "tag": "DEPLOYMENT",
+  "difficulty": 3,
+  "signature": "type Deployment struct { Provider, DeploymentID, Path string }\ntype DeploymentKey struct { Provider, DeploymentID string }\nfunc IndexDeployments(records []Deployment) (map[DeploymentKey]string, error)",
+  "prompt": "Use package solution in solution.go. Use only the Go standard library; implement the exact types and function signature.\nIndex a deployment by the composite of Provider and DeploymentID. Same ID on different providers is legal. Reject any record with an empty Provider, DeploymentID or Path, and reject any duplicate composite key even when Paths match. On any invalid input return nil and non-nil error. Empty input returns a non-nil empty map. Keys and values use exact case-sensitive strings with no normalization. Do not mutate input.",
+  "entry_file": "solution.go",
+  "language": "go",
+  "test_names": [
+    "TestProviderScope",
+    "TestDuplicateRejected",
+    "TestInvalidAtomic",
+    "TestEmptyAndCase"
+  ],
+  "pytest_timeout_s": 30.0
+}

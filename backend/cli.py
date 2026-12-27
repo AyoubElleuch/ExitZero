@@ -383,7 +383,7 @@ def main(argv: list[str] | None = None) -> int:
     p_run.set_defaults(func=_cmd_run)
 
     p_ci = sub.add_parser("ci", help="Run headless regression eval with pass/cost/time gates (CI mode)")
-    p_ci.add_argument("--pack", default="core-72", help="Task pack ID (core-72, hard-72, extreme-72, custom)")
+    p_ci.add_argument("--pack", default="core-72", help="Task pack ID (core-72, hard-72, extreme-72, go-24, typescript-24, custom)")
     p_ci.add_argument("--pack-file", default=None, help="Path to a shared .exitzero-pack.json bundle")
     p_ci.add_argument("--from-run", default=None, help="Evaluate gates against an existing recorded run ID (zero LLM cost)")
     p_ci.add_argument("--model", default=None, help="Executor model ID")

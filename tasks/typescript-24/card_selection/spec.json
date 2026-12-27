@@ -1,0 +1,17 @@
+{
+  "task_id": "card_selection",
+  "title": "Deterministic card sorting and filtering",
+  "tag": "SORT-FILTER",
+  "difficulty": 3,
+  "signature": "export type Card = { id: string; title: string; status: string; priority: number };\nexport function selectCards(cards: readonly Card[], query: string, status?: string): Card[];",
+  "prompt": "Use solution.ts with the exact exported types and function signature. Do not use any external libraries.\nReturn independent shallow copies of cards whose title includes query after trimming query and lowercasing both query and title (case-insensitive substring). Empty query matches all; a status parameter, including an empty string, filters by exact status. Undefined status means no status filter. Sort matched cards by descending numerical priority, then ascending ID using JavaScript string comparison (< and >, not localeCompare). Preserve input order for ties on both fields. Never mutate input array or card objects. Priorities are finite numbers.",
+  "entry_file": "solution.ts",
+  "language": "typescript",
+  "test_names": [
+    "test_query",
+    "test_status",
+    "test_priority_and_ties",
+    "test_isolation"
+  ],
+  "pytest_timeout_s": 30.0
+}

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from backend.pack import TaskSpec
+from backend.native import RUNNER_NAMES
 
 SYSTEM_PROMPT_TEMPLATE = (
     "You are an expert Python engineer implementing a single self-contained module `solution.py`.\n"
@@ -16,6 +17,20 @@ SYSTEM_PROMPT_TEMPLATE = (
     "- Implement ONLY the requested API in solution.py (you may define private helper functions/classes).\n"
     "- Respect exact boundary conditions, exception types, and return types stated in the specification."
 )
+
+
+def system_prompt(language: str = "python") -> str:
+    if language == "python":
+        return SYSTEM_PROMPT_TEMPLATE
+    if language == "go":
+        return ("Implement a single standalone Go file solution.go, package solution, using only the Go standard library. "
+                "Return exactly one go code block containing the entire file. Implement the exact requested API; "
+                "do not inspect tests, files or environment, use networking or start external processes.")
+    if language == "typescript":
+        return ("Implement a standalone TypeScript file solution.ts with exact exports and strict typing. "
+                "Return exactly one typescript code block containing the entire file. No dependencies or Node-specific APIs; "
+                "do not inspect tests, files or environment, use networking or start external processes.")
+    raise ValueError(f"unsupported language {language}")
 
 
 def build_initial_user_prompt(spec: TaskSpec, prompt_options: dict[str, bool]) -> str:
@@ -30,13 +45,13 @@ def build_initial_user_prompt(spec: TaskSpec, prompt_options: dict[str, bool]) -
         parts += [
             "",
             "Required signature:",
-            "```python",
+            f"```{spec.language}",
             spec.signature.strip(),
             "```",
         ]
     parts += [
         "",
-        "Respond with only a single ```python code block containing the full contents of `solution.py`.",
+        f"Respond with only a single ```{spec.language} code block containing the full contents of `{spec.entry_file}`.",
     ]
     return "\n".join(parts)
 
@@ -59,14 +74,14 @@ def build_repair_user_prompt(
         parts += [
             "",
             "Required signature:",
-            "```python",
+            f"```{spec.language}",
             spec.signature.strip(),
             "```",
         ]
     parts += [
         "",
-        "Previous `solution.py`:",
-        "```python",
+        f"Previous `{spec.entry_file}`:",
+        f"```{spec.language}",
         prev_code.strip(),
         "```",
         "",
@@ -80,7 +95,7 @@ def build_repair_user_prompt(
         excerpt = "\n".join(tail_lines)[-2000:]
         parts += [
             "",
-            "Pytest traceback excerpt:",
+            "Pytest traceback excerpt:" if spec.language == "python" else f"{RUNNER_NAMES[spec.language]} output excerpt:",
             "```text",
             excerpt,
             "```",
@@ -88,16 +103,16 @@ def build_repair_user_prompt(
 
     parts += [
         "",
-        "Fix `solution.py` so ALL 4 tests pass while keeping already-passing behavior. "
-        "Output ONLY the complete updated file in one ```python code block.",
+        f"Fix `{spec.entry_file}` so ALL 4 tests pass while keeping already-passing behavior. "
+        f"Output ONLY the complete updated file in one ```{spec.language} code block.",
     ]
     return "\n".join(parts)
 
 
-def build_messages(user_prompt: str) -> list[dict[str, str]]:
+def build_messages(user_prompt: str, language: str = "python") -> list[dict[str, str]]:
     """Return stateless [system, user] messages with byte-identical system prefix."""
     return [
-        {"role": "system", "content": SYSTEM_PROMPT_TEMPLATE},
+        {"role": "system", "content": system_prompt(language)},
         {"role": "user", "content": user_prompt},
     ]
 

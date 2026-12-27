@@ -1,0 +1,17 @@
+{
+  "task_id": "card_reducer",
+  "title": "Immutable card state reducer",
+  "tag": "REDUCER",
+  "difficulty": 3,
+  "signature": "export type Status = \"ready\" | \"active\" | \"done\";\nexport type Card = { id: string; status: Status };\nexport type Event = { kind: \"add\"; id: string } | { kind: \"advance\"; id: string };\nexport function reduceCards(cards: readonly Card[], event: Event): Card[];",
+  "prompt": "Use solution.ts with the exact exported types and function signature. Do not use any external libraries.\nReturn a new array with new card objects, preserving original order and never changing input. add appends a ready card only if its ID is not already present; empty ID is ignored. advance changes the matching card from ready to active, then active to done; done stays done. Unknown IDs are ignored. Assume input IDs are nonempty and unique. Every result, including a no-op, must be independent of input objects and use the exact case-sensitive ID.",
+  "entry_file": "solution.ts",
+  "language": "typescript",
+  "test_names": [
+    "test_add_and_order",
+    "test_duplicate_and_empty",
+    "test_transition",
+    "test_immutable_unknown"
+  ],
+  "pytest_timeout_s": 30.0
+}

@@ -843,3 +843,14 @@ npm run dev           # uvicorn :8741 + Vite :5173 proxying /api and /ws
 python -m http.server 8090 --bind 127.0.0.1 --directory frontend/dist-static
 node scripts/e2e_check.mjs --mode static http://127.0.0.1:8090
 ```
+
+### Optional native packs
+
+- `go-24`: six standalone Go systems/workflow tasks, four tests each.
+- `typescript-24`: six standalone strict TypeScript workflow tasks, four tests each.
+
+These are deliberately synthetic, single-file contracts, not actual product source.
+Each task supplies a reference and an intentionally incorrect negative control.
+The model sees only the prompt and requested API, not the test or reference source.
+The native runners compile and grade with their own language tooling; Python AST
+and pytest retain their original behavior. See [native runner guide](docs/native-packs.md).

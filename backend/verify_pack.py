@@ -16,6 +16,21 @@ from backend.pack import TaskSpec, load_pack
 
 def _run_code_against_spec(spec: TaskSpec, code: str) -> dict[str, Any]:
     """Run code against spec.test_file; uses full sandbox runner once available."""
+    if spec.language != "python":
+        from backend.native import guard_native_code, run_native_sandbox
+
+        guard = guard_native_code(code, spec.language)
+        if not guard.ok:
+            return {"ok": False, "exit_code": -2, "passed": 0,
+                    "failed_tests": list(spec.test_names), "guard_errors": guard.errors}
+        with tempfile.TemporaryDirectory(prefix="exitzero-native-verify-") as td:
+            result = run_native_sandbox(attempt_dir=Path(td), code=code,
+                                        test_source_file=spec.test_file, test_names=list(spec.test_names),
+                                        language=spec.language, timeout_s=spec.pytest_timeout_s)
+        return {"ok": result.suite_passed, "exit_code": result.exit_code,
+                "passed": result.passed_count, "failed_tests": [r["test_name"] for r in result.results if r["status"] != "passed"],
+                "guard_errors": []}
+
     try:
         from backend.guard import guard_code
         from backend.sandbox import run_pytest_sandbox

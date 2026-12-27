@@ -9,6 +9,8 @@ const PACK_TIERS: Array<{ id: PackId; label: string; tone: string; tip: string }
   { id: "core-72", label: "Default", tone: "tier-default", tip: "Default (core-72): 18 stdlib systems & parsing tasks (72 checks)" },
   { id: "hard-72", label: "Hard", tone: "tier-hard", tip: "Hard (hard-72): 18 algorithms, compilers & systems tasks (72 checks)" },
   { id: "extreme-72", label: "Extra Hard", tone: "tier-extreme", tip: "Extra Hard (extreme-72): 18 frontier-breaking CS & systems tasks (72 checks)" },
+  { id: "go-24", label: "Go", tone: "tier-default", tip: "Go: six native systems tasks (24 checks)" },
+  { id: "typescript-24", label: "TypeScript", tone: "tier-default", tip: "TypeScript: six native agent/UI tasks (24 checks)" },
 ];
 
 export const Header: React.FC<{
@@ -72,6 +74,8 @@ export const Header: React.FC<{
   const isCancelled = runState.status === "cancelled" || runState.status === "failed";
   const packLocked = hudMode !== "live" || (runState.run_id !== null && runState.status === "running");
   const activePackId = (runState.config?.pack_id as PackId | undefined) || selectedPack;
+  const selectedMeta = appConfig?.packs?.find((p) => p.pack_id === selectedPack);
+  const runnerReady = selectedMeta?.runner_available !== false;
   const customPack = appConfig?.packs?.find((p) => p.pack_id === "custom");
   const customTaskCount = customPack?.task_count ?? 0;
   const customLabel =
@@ -101,7 +105,7 @@ export const Header: React.FC<{
         </div>
 
         <div className="tier-group" role="group" aria-label="Benchmark difficulty">
-          {PACK_TIERS.map((tier) => {
+          {PACK_TIERS.filter((tier) => !["go-24", "typescript-24"].includes(tier.id) || appConfig?.packs?.some((p) => p.pack_id === tier.id)).map((tier) => {
             const active = activePackId === tier.id;
             return (
               <button
@@ -109,7 +113,7 @@ export const Header: React.FC<{
                 type="button"
                 className={`tier-btn ${tier.tone} ${active ? "active" : ""}`}
                 disabled={packLocked}
-                title={tier.tip}
+                title={appConfig?.packs?.find((p) => p.pack_id === tier.id)?.runner_unavailable_reason || tier.tip}
                 onClick={() => {
                   setSelectedPack(tier.id);
                   onSelectPack?.(tier.id);
@@ -214,9 +218,9 @@ export const Header: React.FC<{
             type="button"
             className={`run-cta-btn ${!runState.run_id && backendHealthy && !lowFx ? "pulse-idle" : ""}`}
             onClick={onRun}
-            disabled={!backendHealthy}
+            disabled={!backendHealthy || !runnerReady}
             title={
-              backendHealthy
+              !runnerReady ? selectedMeta?.runner_unavailable_reason || "Native runner unavailable" : backendHealthy
                 ? "Start a live 10-lane benchmark run with the selected model & pack"
                 : "Backend offline — start the local server to run"
             }

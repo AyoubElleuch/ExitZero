@@ -1,0 +1,17 @@
+{
+  "task_id": "worktree_binding",
+  "title": "Unambiguous worktree binding resolution",
+  "tag": "WORKTREE",
+  "difficulty": 2,
+  "signature": "export type Binding = { repository: string; branch: string; path: string };\nexport function resolveWorktree(repository: string, branch: string, entries: readonly Binding[]): string | null;",
+  "prompt": "Use solution.ts with the exact exported types and function signature. Do not use any external libraries.\nFind exactly one entry with repository and branch both matching case-sensitively. Return its path as-is if nonempty, otherwise null. If no match or more than one matching entry (even if paths are the same), return null. An empty repository or branch query always returns null. Do not mutate entries or normalize inputs.",
+  "entry_file": "solution.ts",
+  "language": "typescript",
+  "test_names": [
+    "test_scope",
+    "test_ambiguous",
+    "test_exact_case",
+    "test_invalid_or_missing"
+  ],
+  "pytest_timeout_s": 30.0
+}

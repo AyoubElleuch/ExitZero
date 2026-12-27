@@ -1,0 +1,17 @@
+{
+  "task_id": "cancel_steps",
+  "title": "Cancellation-aware step execution",
+  "tag": "CANCELLATION",
+  "difficulty": 3,
+  "signature": "func RunSteps(ctx context.Context, steps []func(context.Context) error) (int, error)",
+  "prompt": "Use package solution in solution.go. Use only the Go standard library; implement the exact types and function signature.\nRun steps sequentially with the exact supplied context. Return the number of successfully completed steps and nil on success. If context is cancelled before any work (including when steps is empty), return zero and ctx.Err(). Check ctx.Err() before every step and after every successful step, including the last. A step returning an error stops execution immediately and return that error unchanged (takes precedence over simultaneous context cancellation). Do not count failed steps. All step callbacks are non-nil. No goroutines or sleeps needed.",
+  "entry_file": "solution.go",
+  "language": "go",
+  "test_names": [
+    "TestSuccessSequence",
+    "TestCancelledBefore",
+    "TestCancelAfterSuccess",
+    "TestErrorPrecedence"
+  ],
+  "pytest_timeout_s": 30.0
+}

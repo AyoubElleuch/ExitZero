@@ -93,6 +93,8 @@ function shortModelName(modelId: string): string {
 function packBadgeLabel(packId: string): { text: string; tone: string } | null {
   if (packId === "extreme-72") return { text: "EXTRA HARD", tone: "prov-ant" };
   if (packId === "hard-72") return { text: "HARD", tone: "prov-or" };
+  if (packId === "go-24") return { text: "GO", tone: "prov-goog" };
+  if (packId === "typescript-24") return { text: "TYPESCRIPT", tone: "prov-goog" };
   if (packId === "custom") return { text: "CUSTOM", tone: "prov-goog" };
   return null;
 }
@@ -341,9 +343,11 @@ export const RunDiffModal: React.FC<RunDiffModalProps> = ({ onClose }) => {
       { id: "core-72", label: "Default", tone: "tier-default" },
       { id: "hard-72", label: "Hard", tone: "tier-hard" },
       { id: "extreme-72", label: "Extra Hard", tone: "tier-extreme" },
+      { id: "go-24", label: "Go", tone: "tier-default" },
+      { id: "typescript-24", label: "TypeScript", tone: "tier-default" },
       { id: "custom", label: customTitle, tone: "tier-custom" },
     ];
-    return base.filter((t) => (packCounts[t.id] || 0) > 0 || t.id !== "custom");
+    return base.filter((t) => (packCounts[t.id] || 0) > 0 || !["custom", "go-24", "typescript-24"].includes(t.id));
   }, [appConfig, packCounts]);
 
   const initialPack = useMemo(() => {

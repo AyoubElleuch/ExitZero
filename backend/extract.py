@@ -72,3 +72,41 @@ def extract_code(content: str) -> tuple[Optional[str], str]:
             return body + "\n", "fence"
 
     return None, "none"
+
+def extract_for_language(content: str, language: str = "python") -> tuple[Optional[str], str]:
+    """Preserve Python extraction; native malformed code goes to its compiler."""
+    if language == "python":
+        return extract_code(content)
+    if language not in ("go", "typescript"):
+        raise ValueError(f"unsupported source language {language}")
+    if not content or not content.strip():
+        return None, "none"
+    label = r"(?:go|golang)" if language == "go" else r"(?:typescript|ts)"
+    fences = re.compile(r"(?ms)^```[ \t]*(?:" + label + r")?[ \t]*\r?\n(.*?)^```[ \t]*$")
+    for match in reversed(list(fences.finditer(content))):
+        body = match.group(1).strip("\r\n")
+        if body:
+            return body + "\n", "fence"
+    opens = list(re.finditer(r"(?m)^```[ \t]*(?:" + label + r")?[ \t]*\r?\n", content))
+    if opens:
+        tail = content[opens[-1].end():].strip("\r\n")
+        if tail and not re.search(r"(?m)^```[ \t]*$", tail):
+            return tail + "\n", "fence_unclosed"
+    text = content.strip()
+    if text.startswith("{") and text.endswith("}"):
+        try:
+            obj = json.loads(text)
+            if isinstance(obj, dict):
+                files = obj.get("files")
+                key = "solution.go" if language == "go" else "solution.ts"
+                if isinstance(files, dict) and isinstance(files.get(key), str):
+                    return files[key].strip("\r\n") + "\n", "json"
+                if isinstance(obj.get("code"), str):
+                    return obj["code"].strip("\r\n") + "\n", "json"
+        except ValueError:
+            pass
+    if language == "go" and re.search(r"(?m)^package\s+solution\b", text):
+        return text + "\n", "raw"
+    if language == "typescript" and re.search(r"(?m)^export\s+", text):
+        return text + "\n", "raw"
+    return None, "none"

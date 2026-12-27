@@ -16,8 +16,9 @@ from typing import Any, Callable, Optional
 import pytest
 
 from backend.config import Settings
-from backend.extract import extract_code
+from backend.extract import extract_for_language
 from backend.guard import GuardResult, guard_code
+from backend.native import RUNNER_NAMES, guard_native_code, require_native_runner, run_native_sandbox
 from backend.llm import AimdLimiter, CallResult, LlmClient, sanitize_error_text
 from backend.models_cfg import ModelRegistry, load_models_config
 from backend.pack import TaskPack, TaskSpec, load_pack
@@ -84,6 +85,11 @@ class RunEngine:
         self._owns_llm_client = llm_client is None
         self.llm_client = llm_client or LlmClient(settings, self.registry)
         self.pack = pack or load_pack(cfg.pack_id, tasks_dir=settings.tasks_dir)
+        # Native workers must qualify before any generation/model spend.
+        self.native_runners = [
+            require_native_runner(language)
+            for language in sorted({spec.language for spec in self.pack.tasks.values()} - {"python"})
+        ]
         self.runs_dir = runs_dir or settings.runs_dir
         self.run_id = run_id or make_run_id()
         self.run_dir = self.runs_dir / self.run_id
@@ -343,7 +349,7 @@ class RunEngine:
                         if attempt > 1
                         else build_initial_user_prompt(spec, self.cfg.prompt_options)
                     )
-                    messages = build_messages(user_prompt)
+                    messages = build_messages(user_prompt, spec.language)
                     (att_dir / "prompt.txt").write_text(user_prompt, encoding="utf-8")
 
                     call_id = self._next_call_id(attempt)
@@ -552,18 +558,19 @@ class RunEngine:
                         prev_failures = checks_record
                         prev_pytest_out = ""
                     else:
-                        code, method = extract_code(call_res.content)
+                        code, method = extract_for_language(call_res.content, spec.language)
                         guard = (
-                            guard_code(code)
+                            (guard_code(code) if spec.language == "python" else guard_native_code(code, spec.language))
                             if code is not None
-                            else GuardResult(ok=False, errors=["no python code block found"], syntax_error=False)
+                            else GuardResult(ok=False, errors=[f"no {spec.language} code block found"], syntax_error=False)
                         )
                         code_ref: Optional[str] = None
                         code_bytes = 0
                         code_sha: Optional[str] = None
                         if code is not None:
-                            (att_dir / "code.py").write_text(code, encoding="utf-8")
-                            code_ref = f"artifacts/tasks/{task_id}/attempt_{attempt}/code.py"
+                            code_name = "code" + Path(spec.entry_file).suffix
+                            (att_dir / code_name).write_text(code, encoding="utf-8")
+                            code_ref = f"artifacts/tasks/{task_id}/attempt_{attempt}/{code_name}"
                             code_bytes = len(code.encode("utf-8"))
                             code_sha = _sha256_str(code)
                             prev_code = code
@@ -637,7 +644,7 @@ class RunEngine:
                                     "status": "running",
                                     "phase": "testing",
                                     "attempt": attempt,
-                                    "detail": f"R{attempt} pytest",
+                                    "detail": f"R{attempt} {RUNNER_NAMES[spec.language]}",
                                 },
                             )
                             tests_ref = [
@@ -652,7 +659,7 @@ class RunEngine:
                                     "attempt": attempt,
                                     "suite": "attempt",
                                     "tests": tests_ref,
-                                    "timeout_s": self.cfg.pytest_timeout_s,
+                                    "timeout_s": self._sandbox_timeout(spec),
                                     "pid": None,
                                 },
                             )
@@ -660,14 +667,7 @@ class RunEngine:
                             sb_dir = self.run_dir / "sandbox" / task_id / f"a{attempt}"
                             sres: SandboxResult = await loop.run_in_executor(
                                 executor,
-                                lambda: run_pytest_sandbox(
-                                    attempt_dir=sb_dir,
-                                    test_source_file=spec.test_file,
-                                    code=code,
-                                    test_names=list(spec.test_names),
-                                    timeout_s=self.cfg.pytest_timeout_s,
-                                    active_registry=self.active_sandboxes,
-                                ),
+                                lambda: self._run_task_sandbox(spec, sb_dir, code),
                             )
 
                             # Persist pytest artifacts BEFORE emitting pytest_finished
@@ -874,21 +874,14 @@ class RunEngine:
                         "attempt": att_num,
                         "suite": "review",
                         "tests": tests_ref,
-                        "timeout_s": self.cfg.pytest_timeout_s,
+                        "timeout_s": self._sandbox_timeout(spec),
                         "pid": None,
                     },
                 )
                 rev_dir = self.run_dir / "review_sandbox" / tid
                 sres: SandboxResult = await loop.run_in_executor(
                     executor,
-                    lambda: run_pytest_sandbox(
-                        attempt_dir=rev_dir,
-                        test_source_file=spec.test_file,
-                        code=code,
-                        test_names=list(spec.test_names),
-                        timeout_s=self.cfg.pytest_timeout_s,
-                        active_registry=self.active_sandboxes,
-                    ),
+                    lambda: self._run_task_sandbox(spec, rev_dir, code),
                 )
                 write_json_atomic(
                     self.run_dir / "artifacts" / "review" / f"{tid}.json",
@@ -1063,6 +1056,19 @@ class RunEngine:
             },
         )
 
+    def _sandbox_timeout(self, spec: TaskSpec) -> float:
+        if spec.language == "python":
+            return self.cfg.pytest_timeout_s
+        return max(self.cfg.pytest_timeout_s, spec.pytest_timeout_s)
+
+    def _run_task_sandbox(self, spec: TaskSpec, directory: Path, code: str) -> SandboxResult:
+        args = dict(attempt_dir=directory, test_source_file=spec.test_file, code=code,
+                    test_names=list(spec.test_names), timeout_s=self._sandbox_timeout(spec),
+                    active_registry=self.active_sandboxes)
+        if spec.language == "python":
+            return run_pytest_sandbox(**args)
+        return run_native_sandbox(language=spec.language, **args)
+
     async def run(self) -> dict[str, Any]:
         """Execute full run lifecycle and return final RunState."""
         started_at = utc_now_iso_ms()
@@ -1124,6 +1130,8 @@ class RunEngine:
                 "scrubbed_for_public": False,
             },
         }
+        if self.native_runners:
+            self._manifest["native_runners"] = self.native_runners
         write_json_atomic(self.run_dir / "manifest.json", self._manifest)
 
         executor = ThreadPoolExecutor(max_workers=max(12, self.cfg.lane_count + 2))

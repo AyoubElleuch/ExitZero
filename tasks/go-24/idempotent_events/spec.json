@@ -1,0 +1,17 @@
+{
+  "task_id": "idempotent_events",
+  "title": "Retry-safe event accumulation",
+  "tag": "IDEMPOTENCY",
+  "difficulty": 3,
+  "signature": "type Event struct { ID, Key string; Delta int }\nfunc ApplyEvent(state map[string]int, seen map[string]bool, event Event) (bool, error)",
+  "prompt": "Use package solution in solution.go. Use only the Go standard library; implement the exact types and function signature.\nApply a nonnegative counter update once per globally unique event ID. Reject a nil state or seen map, empty event ID/key, or Delta <= 0. Validate before any mutation (including duplicate IDs). If seen[event.ID] is true, return false,nil without changes. Otherwise add Delta to state[event.Key], set seen[event.ID] to true and return true,nil. A false seen entry does not count as previously applied. Assume no integer overflow. Leave all other entries unchanged.",
+  "entry_file": "solution.go",
+  "language": "go",
+  "test_names": [
+    "TestFirstAndRetry",
+    "TestGlobalIdentity",
+    "TestInvalidAtomic",
+    "TestNilMaps"
+  ],
+  "pytest_timeout_s": 30.0
+}

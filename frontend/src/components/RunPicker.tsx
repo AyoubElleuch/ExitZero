@@ -101,14 +101,15 @@ export const RunPicker: React.FC<RunPickerProps> = ({ runs, value, onSelect, onR
               {runs.map((r) => {
                 const key = r.slug || r.run_id;
                 const isSelected = key === value;
-                const perfect = r.checks_passed >= 72;
+                const total = r.check_count || (["go-24", "typescript-24"].includes(r.pack_id) ? 24 : 72);
+                const perfect = r.checks_passed >= total;
                 const isIncomplete = r.status !== "completed";
                 const tierTag =
                   r.pack_id === "extreme-72"
                     ? "EXTRA HARD"
                     : r.pack_id === "hard-72"
                       ? "HARD"
-                      : null;
+                      : r.pack_id === "go-24" ? "GO" : r.pack_id === "typescript-24" ? "TYPESCRIPT" : null;
 
                 return (
                   <div
@@ -141,7 +142,7 @@ export const RunPicker: React.FC<RunPickerProps> = ({ runs, value, onSelect, onR
                       </div>
                     </div>
                     <span className={`rp-score ${perfect ? "perfect" : ""}`}>
-                      {r.checks_passed}/72
+                      {r.checks_passed}/{total}
                     </span>
                     {onRequestDelete && !r.is_active && (
                       <button

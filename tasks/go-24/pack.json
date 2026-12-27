@@ -1,0 +1,14 @@
+{
+  "pack_id": "go-24",
+  "version": "1.0.0",
+  "title": "Go 24 — native systems & workflows",
+  "check_count": 24,
+  "tasks": [
+    "deployment_index",
+    "cleanup_plan",
+    "config_validation",
+    "cancel_steps",
+    "ndjson_sessions",
+    "idempotent_events"
+  ]
+}

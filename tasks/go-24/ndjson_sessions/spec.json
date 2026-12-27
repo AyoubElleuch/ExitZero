@@ -1,0 +1,17 @@
+{
+  "task_id": "ndjson_sessions",
+  "title": "NDJSON session event validation",
+  "tag": "NDJSON",
+  "difficulty": 3,
+  "signature": "type Event struct { Session string `json:\"session\"`; Seq int `json:\"seq\"`; Text string `json:\"text\"` }\nfunc DecodeEvents(input string) ([]Event, error)",
+  "prompt": "Use package solution in solution.go. Use only the Go standard library; implement the exact types and function signature.\nParse newline-delimited JSON. Ignore lines consisting solely of whitespace. Each nonblank line must decode as a JSON object with nonempty session string, positive integer seq, and optional text string (missing text defaults to empty). Unknown object fields are ignored. Per-session seq must be strictly increasing among prior lines for that exact session; gaps are allowed and different sessions can interleave. Preserve input event order. On any malformed line or validation error return nil,error (no partial results). Empty input yields a non-nil empty slice.",
+  "entry_file": "solution.go",
+  "language": "go",
+  "test_names": [
+    "TestInterleave",
+    "TestSequence",
+    "TestMalformedAndInvalid",
+    "TestBlankAndEscapedText"
+  ],
+  "pytest_timeout_s": 30.0
+}

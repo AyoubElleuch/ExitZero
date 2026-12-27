@@ -391,7 +391,7 @@
   min-height: 24px;
   max-height: 44px;
   display: grid;
-  grid-template-columns: 74px 66px 1fr 84px;
+  grid-template-columns: 88px 64px 1fr 94px;
   align-items: center;
   gap: 8px;
   padding: 0 10px;
@@ -430,6 +430,9 @@
   font-weight: 500;
   color: var(--text-secondary);
   display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .attempt-hexes {

@@ -1,5 +1,6 @@
 import React from "react";
 import { useHudStore, type PackId } from "../state/store";
+import { isLightTheme } from "../utils/customThemes";
 import { downloadMarkdownReport } from "../utils/exportReport";
 import { ThemePicker } from "./ThemePicker";
 
@@ -18,6 +19,8 @@ export const Header: React.FC<{ onSelectPack?: (pack: PackId) => void }> = ({ on
   const selectedPack = useHudStore((s) => s.selectedPack);
   const setSelectedPack = useHudStore((s) => s.setSelectedPack);
   const appConfig = useHudStore((s) => s.appConfig);
+  const theme = useHudStore((s) => s.theme);
+  const customThemes = useHudStore((s) => s.customThemes);
   const setCustomTestsOpen = useHudStore((s) => s.setCustomTestsOpen);
   const recordedAtUtc = useHudStore((s) => s.recordedAtUtc);
   const replayEffectiveRate = useHudStore((s) => s.replayEffectiveRate);
@@ -69,20 +72,19 @@ export const Header: React.FC<{ onSelectPack?: (pack: PackId) => void }> = ({ on
     customTaskCount > 0 && customPack?.title?.trim() ? customPack.title.trim() : "Custom";
   const isCustomActive = activePackId === "custom";
 
+  const isLight = isLightTheme(theme, customThemes);
+  const logoSrc = isLight ? "/logos/exitzero-dark.svg" : "/logos/exitzero-light.svg";
+
   return (
     <header className="hud-header">
       <div className="brand-group">
         <div className="brand-logo" onClick={closeInspector} title="ExitZero — click to close inspector">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-            <polygon
-              points="12,2 21,7 21,17 12,22 3,17 3,7"
-              stroke="#2E7CF6"
-              strokeWidth="2"
-              fill="rgba(46,124,246,0.16)"
-            />
-            <polygon points="12,7 16,9.5 16,14.5 12,17 8,14.5 8,9.5" fill="#26D07C" />
-          </svg>
-          <span className="brand-logo-text">ExitZero</span>
+          <img
+            src={logoSrc}
+            alt="ExitZero"
+            className="brand-logo-img"
+            draggable={false}
+          />
         </div>
 
         <div className={`mode-badge ${badgeClass}`} title={badgeSub}>

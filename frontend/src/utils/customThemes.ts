@@ -164,6 +164,14 @@ function rgba(hex: string, alpha: number): string {
  * [2] Primary Accent (blue/active/wire)
  * [3] Signal / Success (emerald/checks)
  */
+export function isLightTheme(themeId: string, customThemes: CustomThemeItem[]): boolean {
+  if (themeId === "alabaster") return true;
+  if (isBuiltinTheme(themeId)) return false;
+  const ct = customThemes.find((t) => t.id === themeId);
+  if (!ct) return false;
+  return relativeLuminance(normalizeHex(ct.swatches[0], "#0a0c10")) > 0.38;
+}
+
 export function deriveThemeVars(swatches: [string, string, string, string]): Record<string, string> {
   const c0 = normalizeHex(swatches[0], "#0a0c10");
   const c1 = normalizeHex(swatches[1], "#121722");

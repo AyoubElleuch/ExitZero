@@ -9,13 +9,11 @@
 .brand-logo {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
   cursor: pointer;
   height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: var(--bg-panel-alt);
+  padding: 0 2px;
+  border: none;
+  background: transparent;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -3525,4 +3523,11 @@
   color: var(--text-dim);
   text-align: center;
   padding: 18px 12px;
+}
+
+.brand-logo-img {
+  display: block;
+  height: 20px;
+  width: auto;
+  user-select: none;
 }

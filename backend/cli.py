@@ -364,6 +364,146 @@ def _cmd_ci(args: argparse.Namespace) -> int:
     return 0 if report["passed"] else 1
 
 
+def parse_sessions_arg(raw: str) -> list[int]:
+    """Parse comma-separated concurrent session counts (e.g. '1,2,4') into positive ints."""
+    out: list[int] = []
+    for part in raw.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        val = int(part)
+        if val < 1:
+            raise ValueError(f"Session count must be >= 1, got {val}")
+        if val not in out:
+            out.append(val)
+    if not out:
+        raise ValueError("At least one session count is required")
+    return out
+
+
+def format_sweep_markdown(
+    rows: list[dict[str, Any]],
+    *,
+    pack_id: str,
+    model_id: str,
+    effort: str,
+) -> str:
+    """Format a concurrency sweep comparison table as Markdown."""
+    lines = [
+        f"## ExitZero Concurrency Sweep — `{model_id}` (`{pack_id}`, effort=`{effort}`)",
+        "",
+        "| Sessions | Score | Tasks | 1st-Pass | Retries | Wall (s) | s/Solved | Speedup | Tokens | Cost ($) |",
+        "|---------:|------:|------:|---------:|--------:|---------:|---------:|--------:|-------:|---------:|",
+    ]
+    for r in rows:
+        tps = f"{r['time_per_solved_task_ms'] / 1000:.2f}" if r.get("time_per_solved_task_ms") is not None else "n/a"
+        sp = f"{r['speedup_vs_sum']:.2f}x" if r.get("speedup_vs_sum") is not None else "-"
+        lines.append(
+            f"| {r['sessions']} | {r['checks_passed']}/{r['check_count']} | "
+            f"{r['tasks_verified']}/{r['task_count']} | {r['first_pass_tasks']} ({r['first_pass_pct']:.1f}%) | "
+            f"{r['retries_used']} | {r['wall_time_ms'] / 1000:.2f} | {tps} | {sp} | "
+            f"{r['tokens_total']:,} | ${r['cost_usd']:.4f} |"
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _cmd_sweep(args: argparse.Namespace) -> int:
+    settings = Settings()
+    reg = load_models_config(settings)
+    model_id = args.model or settings.executor_model or reg.default_executor_model
+    sessions = parse_sessions_arg(args.sessions)
+
+    rows: list[dict[str, Any]] = []
+    for n in sessions:
+        console.print(f"[cyan]Running concurrency sweep: {n} concurrent session(s)...[/cyan]")
+        cfg = RunConfig(
+            pack_id=args.pack,
+            executor_model=model_id,
+            lane_count=n,
+            concurrency_cap=n,
+            effort=args.effort,
+            max_output_tokens=args.max_tokens,
+            budget_usd=args.budget,
+            pytest_timeout_s=args.timeout,
+            llm_review=False,
+        )
+        engine = RunEngine(settings, cfg, registry=reg)
+        state = asyncio.run(engine.run())
+        tot = state.get("totals") or {}
+        task_count = int(tot.get("task_count") or state.get("task_count") or 18)
+        tasks_ver = int(tot.get("tasks_verified") or 0)
+        first_pass = int(tot.get("first_pass_tasks") or 0)
+        wall_ms = int(tot.get("wall_time_ms") or state.get("wall_time_ms") or 0)
+        rows.append(
+            {
+                "sessions": n,
+                "run_id": engine.run_id,
+                "status": str(tot.get("status") or state.get("status") or "unknown"),
+                "checks_passed": int(tot.get("checks_passed") or 0),
+                "check_count": task_count * 4,
+                "tasks_verified": tasks_ver,
+                "task_count": task_count,
+                "first_pass_tasks": first_pass,
+                "first_pass_pct": round((first_pass / max(1, task_count)) * 100.0, 1),
+                "retries_used": int(tot.get("retries_used") or 0),
+                "wall_time_ms": wall_ms,
+                "time_per_solved_task_ms": int(round(wall_ms / tasks_ver)) if tasks_ver > 0 else None,
+                "speedup_vs_sum": tot.get("speedup_vs_sum"),
+                "tokens_total": int((tot.get("tokens") or {}).get("total") or 0),
+                "cost_usd": round(float(tot.get("cost_usd") or 0.0), 6),
+            }
+        )
+
+    table = Table(title=f"ExitZero Concurrency Sweep — {model_id} ({args.pack})")
+    table.add_column("Sessions", justify="right", style="cyan")
+    table.add_column("Score", justify="right")
+    table.add_column("Tasks", justify="right")
+    table.add_column("1st-Pass", justify="right")
+    table.add_column("Retries", justify="right")
+    table.add_column("Wall (s)", justify="right")
+    table.add_column("s/Solved", justify="right")
+    table.add_column("Speedup", justify="right")
+    table.add_column("Tokens", justify="right")
+    table.add_column("Cost ($)", justify="right")
+    for r in rows:
+        tps = f"{r['time_per_solved_task_ms'] / 1000:.2f}" if r["time_per_solved_task_ms"] is not None else "n/a"
+        sp = f"{r['speedup_vs_sum']:.2f}x" if r["speedup_vs_sum"] is not None else "-"
+        table.add_row(
+            str(r["sessions"]),
+            f"{r['checks_passed']}/{r['check_count']}",
+            f"{r['tasks_verified']}/{r['task_count']}",
+            f"{r['first_pass_tasks']} ({r['first_pass_pct']:.1f}%)",
+            str(r["retries_used"]),
+            f"{r['wall_time_ms'] / 1000:.2f}",
+            tps,
+            sp,
+            f"{r['tokens_total']:,}",
+            f"{r['cost_usd']:.4f}",
+        )
+    console.print(table)
+
+    payload = {
+        "pack_id": args.pack,
+        "model": model_id,
+        "effort": args.effort,
+        "sessions": sessions,
+        "results": rows,
+    }
+    if args.json_out:
+        out_p = Path(args.json_out)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    if args.markdown_out:
+        out_m = Path(args.markdown_out)
+        out_m.parent.mkdir(parents=True, exist_ok=True)
+        out_m.write_text(
+            format_sweep_markdown(rows, pack_id=args.pack, model_id=model_id, effort=args.effort),
+            encoding="utf-8",
+        )
+    return 0 if all(r["status"] == "completed" for r in rows) else 1
+
+
 def _cmd_smoke(args: argparse.Namespace) -> int:
     from scripts.smoke_api import run_smoke
 
@@ -428,6 +568,18 @@ def main(argv: list[str] | None = None) -> int:
     p_ci.add_argument("--markdown-out", default=None, help="Write Markdown summary report to path")
     p_ci.add_argument("--quiet", action="store_true", help="Suppress per-event log lines")
     p_ci.set_defaults(func=_cmd_ci)
+
+    p_sweep = sub.add_parser("sweep", help="Compare model performance across concurrent session counts (e.g. 1,2,4)")
+    p_sweep.add_argument("--pack", default="core-72")
+    p_sweep.add_argument("--model", default=None)
+    p_sweep.add_argument("--sessions", default="1,2,4", help="Comma-separated concurrent session counts (default: 1,2,4)")
+    p_sweep.add_argument("--effort", choices=["low", "high", "max"], default="low")
+    p_sweep.add_argument("--max-tokens", type=int, default=4096)
+    p_sweep.add_argument("--budget", type=float, default=2.0, help="Per-run budget cap in USD")
+    p_sweep.add_argument("--timeout", type=float, default=15.0)
+    p_sweep.add_argument("--json-out", default=None, help="Write sweep JSON report to path")
+    p_sweep.add_argument("--markdown-out", default=None, help="Write sweep Markdown comparison table to path")
+    p_sweep.set_defaults(func=_cmd_sweep)
 
     p_list = sub.add_parser("list", help="List recent recorded runs")
     p_list.add_argument("--limit", type=int, default=20)

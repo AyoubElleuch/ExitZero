@@ -13,9 +13,11 @@ export interface ModelCatalogEntry {
   label: string;
   short_label: string;
   provider: string;
-  context_length: number;
+  context_length: number | null;
   allowed_efforts: Array<"low" | "high" | "max">;
   key_configured: boolean;
+  availability?: ModelAvailability;
+  configured_runtime_effort?: string | null;
   pricing: PricingEntry | null;
 }
 
@@ -47,7 +49,9 @@ export interface ProviderInfo {
   configured: boolean;
 }
 
+export type ModelAvailability = "available" | "offline" | "unknown";
 export interface AppConfig {
+  custom_only?: boolean;
   default_executor_model: string;
   default_orchestrator_model: string;
   providers?: ProviderInfo[];
@@ -111,10 +115,29 @@ export interface BenchModelRow {
   median_tasks_verified: number;
   mean_cost_usd: number;
   median_wall_time_ms: number;
-  mean_first_pass_pct: number;
+  mean_first_pass_pct: number | null;
+  effort_kind?: "requested";
+  cohort_key?: string;
+  comparison_config?: { lane_count?: number | null; concurrency_cap?: number | null; max_output_tokens?: number | null; effort?: string | null; configured_runtime_effort_at_start?: string | null };
+  comparable?: boolean;
+  median_checks_pct?: number | null;
+  median_tasks_per_min?: number | null;
+  median_recorded_run_output_tps?: number | null;
+  median_stream_tps?: number | null;
+  median_aggregate_stream_tps?: number | null;
+  measured_calls?: number;
+  total_calls?: number;
   task_pass_matrix: Array<{ task_id: string; pass_rate: number }>;
   run_ids: string[];
   latest_run_id: string;
+}
+
+export interface ConfiguredBenchModel {
+  id: string;
+  label: string;
+  availability: ModelAvailability;
+  configured_runtime_effort?: string | null;
+  latest_run?: { run_id: string; status: string; checks_passed?: number | null; check_count: number } | null;
 }
 
 export interface BenchData {
@@ -122,7 +145,24 @@ export interface BenchData {
   pack_hash: string;
   generated_from: string;
   models: BenchModelRow[];
+  check_count?: number;
+  task_count?: number;
+  configured_models?: ConfiguredBenchModel[];
 }
+
+export interface StreamTiming {
+  status: string;
+  streamed: boolean;
+  provider_output_tokens: number | null;
+  request_started_ms: number;
+  response_ended_ms: number;
+  generated: DeltaWindow;
+  content: DeltaWindow;
+  reasoning: DeltaWindow;
+  observed_stream_tps: number | null;
+  effective_output_tps: number | null;
+}
+interface DeltaWindow { first_ms: number | null; last_ms: number | null; deltas: number; }
 
 export interface TaskAttemptInspector {
   attempt: number;
@@ -154,6 +194,7 @@ export interface TaskAttemptInspector {
   cost_source: string;
   latency_ms: number | null;
   ttft_ms: number | null;
+  stream_timing?: StreamTiming | null;
   provider_request_id: string | null;
   finish_reason: string | null;
   http_retries: number;
@@ -240,6 +281,7 @@ export interface OverviewInspector {
     cost_source: string;
     latency_ms: number;
     ttft_ms: number | null;
+    stream_timing?: StreamTiming | null;
     provider_request_id: string | null;
     started_t_ms: number;
     ended_t_ms: number;
@@ -274,10 +316,12 @@ export interface CatalogModelItem {
   label: string;
   short_label: string;
   provider: string;
-  context_length: number;
+  context_length: number | null;
   pricing: PricingEntry | null;
   efforts?: EffortLevel[];
   curated: boolean;
+  availability?: ModelAvailability;
+  configured_runtime_effort?: string | null;
 }
 
 export interface CustomThemeItem {

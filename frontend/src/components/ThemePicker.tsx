@@ -313,7 +313,7 @@ export const ThemePicker: React.FC = () => {
             )}
 
             {/* 2. API Keys */}
-            <button
+            {appConfig?.custom_only ? <div className="settings-row"><span className="settings-label">Private provider</span><span className="ak-count-badge">operator managed</span></div> : <button
               type="button"
               className="settings-row settings-accordion"
               onClick={() => {
@@ -328,7 +328,7 @@ export const ThemePicker: React.FC = () => {
                 </span>
                 <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>▸</span>
               </span>
-            </button>
+            </button>}
 
             {/* 3. Panel Layout */}
             <div className="settings-row">
@@ -381,7 +381,7 @@ export const ThemePicker: React.FC = () => {
         />
       )}
 
-      {apiKeysOpen && <ApiKeysModal onClose={() => setApiKeysOpen(false)} />}
+      {apiKeysOpen && !appConfig?.custom_only && <ApiKeysModal onClose={() => setApiKeysOpen(false)} />}
     </>
   );
 };

@@ -247,7 +247,7 @@ export const useHudStore = create<HudStore>((set) => ({
   setAppConfig: (cfg) =>
     set((s) => ({
       appConfig: cfg,
-      selectedModel: s.appConfig ? s.selectedModel : cfg.default_executor_model,
+      selectedModel: s.appConfig && (!cfg.custom_only || cfg.models[s.selectedModel]?.availability === "available") ? s.selectedModel : cfg.default_executor_model,
       maxOutputTokens: s.appConfig ? s.maxOutputTokens : cfg.defaults.max_output_tokens,
       budgetUsd: s.appConfig ? s.budgetUsd : cfg.defaults.budget_usd,
     })),

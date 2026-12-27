@@ -1,3 +1,4 @@
+import type { StreamTiming } from "../transport/types";
 export type Stage = "live" | "spawn" | "run" | "review" | "done" | "cancelled" | "failed";
 
 export interface RunEnvelope {
@@ -106,6 +107,7 @@ export interface RecentCall {
   output_tokens: number;
   cost_usd: number;
   latency_ms: number;
+  stream_timing?: StreamTiming | null;
   started_t_ms: number;
   ended_t_ms: number;
 }

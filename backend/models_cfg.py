@@ -63,6 +63,8 @@ class ModelRegistry:
     def __init__(self, config_dir: Optional[Path] = None, settings: Optional[Settings] = None) -> None:
         self._config_dir = config_dir or (PROJECT_ROOT / "config")
         self._settings = settings or Settings()
+        self._local_profiles = self._settings.local_profiles()
+        self._custom_discovery_ok = False
         self._models_raw: dict[str, Any] = json.loads(
             (self._config_dir / "models.json").read_text(encoding="utf-8")
         )
@@ -76,14 +78,20 @@ class ModelRegistry:
 
     @property
     def default_executor_model(self) -> str:
+        if self._local_profiles:
+            return next((mid for mid in self._local_profiles if mid in self._direct_catalog), next(iter(self._local_profiles)))
         return str(self._models_raw["default_executor_model"])
 
     @property
     def default_orchestrator_model(self) -> str:
+        if self._local_profiles:
+            return self.default_executor_model
         return str(self._models_raw["default_orchestrator_model"])
 
     @property
     def default_concurrency_cap(self) -> int:
+        if self._local_profiles and self._settings.custom_concurrency_cap is not None:
+            return self._settings.custom_concurrency_cap
         return int(self._models_raw.get("default_concurrency_cap", 10))
 
     @property
@@ -127,13 +135,15 @@ class ModelRegistry:
 
     @property
     def model_ids(self) -> list[str]:
+        if self._local_profiles:
+            return list(self._local_profiles)
         return list(self._models_raw["models"].keys())
 
     def configured_providers(self) -> list[dict[str, Any]]:
         """Return metadata for all supported providers and whether each is configured."""
         provs = self.providers
         result: list[dict[str, Any]] = []
-        for pid in ("openrouter", "openai", "google", "anthropic", "custom"):
+        for pid in (("custom",) if self._local_profiles else ("openrouter", "openai", "google", "anthropic", "custom")):
             if pid == "custom" and not self._settings.custom_api_base_url:
                 continue
             p = provs.get(pid) or {}
@@ -147,6 +157,8 @@ class ModelRegistry:
         return result
 
     def has_model(self, model_id: str) -> bool:
+        if self._local_profiles:
+            return model_id in self._local_profiles and self._custom_discovery_ok and model_id in self._direct_catalog
         if model_id in self._models_raw["models"]:
             return True
         if _DIRECT_ID_RE.match(model_id):
@@ -196,6 +208,17 @@ class ModelRegistry:
     def list_catalog_models(self) -> list[dict[str, Any]]:
         """Return curated models + live discovered models from ALL configured providers."""
         items: dict[str, dict[str, Any]] = {}
+        if self._local_profiles:
+            for mid, profile in self._local_profiles.items():
+                entry = self._direct_catalog.get(mid) or {}
+                items[mid] = {
+                    "id": mid, "label": profile["label"], "short_label": profile["label"][:18],
+                    "provider": "custom", "context_length": entry.get("context_length"),
+                    "pricing": entry.get("pricing"), "efforts": ["low"], "curated": True,
+                    "availability": ("available" if self.has_model(mid) else "offline" if self._custom_discovery_ok else "unknown"),
+                    "configured_runtime_effort": profile.get("runtime_effort"),
+                }
+            return list(items.values())
 
         # 1. Direct provider discovered models (OpenAI, Google, Anthropic, Custom)
         for mid, entry in self._direct_catalog.items():
@@ -253,6 +276,8 @@ class ModelRegistry:
     def _resolve_direct_profile(self, model_id: str) -> ModelProfile:
         prov, raw_model = model_id.split("::", 1)
         entry = self._direct_catalog.get(model_id) or {}
+        if self._local_profiles and model_id in self._local_profiles:
+            entry = {**entry, "name": self._local_profiles[model_id]["label"]}
         short = raw_model.split("/")[-1][:18]
         label = str(entry.get("name") or raw_model)
         ctx = int(entry.get("context_length") or 128000)
@@ -336,7 +361,7 @@ class ModelRegistry:
                 extra_body={},
                 supports_cache_ttl=False,
                 context_length=ctx,
-                allowed_efforts=("low", "high", "max"),
+                allowed_efforts=("low",) if self._local_profiles else ("low", "high", "max"),
                 omit_effort_if_unsupported=True,
                 api_protocol="openai",
                 upstream_model=raw_model,
@@ -346,6 +371,8 @@ class ModelRegistry:
         raise ValueError(f"Unsupported direct provider: {prov}")
 
     def resolve_profile(self, model_id: str) -> ModelProfile:
+        if self._local_profiles and model_id not in self._local_profiles:
+            raise ValueError("model is outside the configured custom-only roster")
         if _DIRECT_ID_RE.match(model_id):
             return self._resolve_direct_profile(model_id)
 
@@ -636,8 +663,11 @@ class ModelRegistry:
                 payload = resp.json()
                 data = payload.get("data") if isinstance(payload, dict) else payload
                 if not isinstance(data, list):
-                    data = []
+                    self._custom_discovery_ok = False
+                    return {}
+                self._custom_discovery_ok = True
         except Exception:
+            self._custom_discovery_ok = False
             return {}
         pname = self._settings.custom_provider_name or "Private"
         out: dict[str, dict[str, Any]] = {}
@@ -646,18 +676,24 @@ class ModelRegistry:
                 continue
             raw_id = str(m["id"])
             cid = f"custom::{raw_id}"
+            if self._local_profiles and cid not in self._local_profiles:
+                continue
+            raw_ctx = m.get("context_length") or m.get("max_model_len") or m.get("context_window") or m.get("max_input_tokens")
+            ctx = raw_ctx if type(raw_ctx) is int and raw_ctx > 0 else None
+            if not self._local_profiles and ctx is None:
+                ctx = 128000
             out[cid] = {
                 "name": f"{pname}: {raw_id}",
                 "short_label": raw_id.split("/")[-1][:18],
                 "provider": "custom",
-                "context_length": int(m.get("context_length") or 128000),
+                "context_length": ctx,
                 "raw_meta": m,
                 "pricing": {
                     "input_per_m": None,
                     "output_per_m": None,
                     "cache_read_per_m": None,
                     "cache_write_per_m": None,
-                    "context_length": int(m.get("context_length") or 128000),
+                    "context_length": ctx,
                     "source": "custom_live",
                 },
             }
@@ -665,6 +701,14 @@ class ModelRegistry:
 
     async def refresh_live_pricing(self, timeout_s: float = 10.0) -> bool:
         """Fetch live models & pricing across OpenRouter and all configured direct/private providers."""
+        if self._local_profiles:
+            # Never request public provider catalogs in explicit custom-only mode;
+            # fresh absence/failure must invalidate availability instead of leaving
+            # stale discovered models usable.
+            self._direct_catalog = await self._fetch_custom(timeout_s)
+            if self._custom_discovery_ok:
+                self._live_fetched_at = time.time()
+            return self._custom_discovery_ok
         or_ok, oai, goo, ant, cust = await asyncio.gather(
             self._fetch_openrouter(timeout_s),
             self._fetch_openai(timeout_s),

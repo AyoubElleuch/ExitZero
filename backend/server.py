@@ -250,9 +250,20 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                 "key_configured": key_ok,
                 "pricing": pr,
             }
+        if cfg_settings.custom_only:
+            for item in registry.list_catalog_models():
+                models_out[item["id"]].update({"context_length": item["context_length"], "allowed_efforts": item["efforts"],
+                                               "availability": item["availability"], "configured_runtime_effort": item["configured_runtime_effort"],
+                                               "key_configured": item["availability"] == "available"})
         default_exec = cfg_settings.executor_model or registry.default_executor_model
         default_orch = cfg_settings.orchestrator_model or registry.default_orchestrator_model
+        if cfg_settings.custom_only:
+            if not registry.has_model(default_exec):
+                default_exec = registry.default_executor_model
+            if not registry.has_model(default_orch):
+                default_orch = registry.default_orchestrator_model
         return {
+            "custom_only": cfg_settings.custom_only,
             "default_executor_model": default_exec,
             "default_orchestrator_model": default_orch,
             "providers": registry.configured_providers(),
@@ -295,7 +306,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     @app.get("/api/models/catalog")
     async def api_models_catalog(refresh: bool = False) -> dict[str, Any]:
-        if refresh or (not registry._all_openrouter and not registry._direct_catalog):
+        if refresh or cfg_settings.custom_only or (not registry._all_openrouter and not registry._direct_catalog):
             try:
                 await registry.refresh_live_pricing(timeout_s=8.0)
             except Exception:
@@ -338,6 +349,10 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                 await asyncio.to_thread(require_native_runner, language)
         except SandboxError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if cfg_settings.custom_only:
+            await registry.refresh_live_pricing(timeout_s=3.0)
+        if cfg_settings.custom_only and req.concurrency_cap > registry.default_concurrency_cap:
+            raise HTTPException(status_code=422, detail="Concurrency exceeds configured custom-only cap")
         if not registry.has_model(req.model):
             raise HTTPException(status_code=422, detail=f"Model not in allowlist: {req.model}")
         prof = registry.resolve_profile(req.model)
@@ -503,7 +518,10 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             if cfg_settings.runs_dir.exists()
             else []
         )
-        return build_bench_summary(run_dirs, pack_id=pack.pack_id, pack_hash=pack.pack_hash)
+        if cfg_settings.custom_only:
+            await registry.refresh_live_pricing(timeout_s=3.0)
+        return build_bench_summary(run_dirs, pack_id=pack.pack_id, pack_hash=pack.pack_hash,
+                                   configured_models=registry.list_catalog_models() if cfg_settings.custom_only else None)
 
     @app.get("/api/custom-pack")
     async def api_get_custom_pack() -> dict[str, Any]:
@@ -817,10 +835,15 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     @app.get("/api/user-data/api-keys")
     async def api_get_api_keys() -> dict[str, Any]:
-        return _api_keys_snapshot()
+        snapshot = _api_keys_snapshot()
+        if cfg_settings.custom_only:
+            snapshot["providers"] = {"custom": snapshot["providers"]["custom"]}
+        return snapshot
 
     @app.post("/api/user-data/api-keys")
     async def api_save_api_keys(req: ApiKeysUpdateIn) -> dict[str, Any]:
+        if cfg_settings.custom_only:
+            raise HTTPException(status_code=403, detail="Custom-only runtime provider settings are configured by the operator")
         import os
         from backend.recorder import utc_now_iso_ms
 

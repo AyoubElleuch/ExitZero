@@ -90,8 +90,13 @@ export const App: React.FC = () => {
         dataSource.getModelsCatalog ? dataSource.getModelsCatalog(false).catch(() => []) : Promise.resolve([]),
         dataSource.getUserPreferences ? dataSource.getUserPreferences().catch(() => null) : Promise.resolve(null),
       ]);
+      if (cfg.custom_only) {
+        for (const item of cat) {
+          if (cfg.models[item.id]) cfg.models[item.id].availability = item.availability;
+        }
+      }
       store.setAppConfig(cfg);
-      if (cat.length > 0) store.setCatalogModels(cat);
+      if (cfg.custom_only || cat.length > 0) store.setCatalogModels(cat);
       // Hydrate favorites & settings from disk (data/preferences/) + localStorage dual-sync
       const localFavs = loadLocalFavorites();
       if (prefs) {
@@ -101,7 +106,7 @@ export const App: React.FC = () => {
         if (mergedFavs.length !== (prefs.favorite_models || []).length && dataSource.saveUserPreferences) {
           dataSource.saveUserPreferences({ favorite_models: mergedFavs }).catch(() => {});
         }
-        if (prefs.settings?.selected_model) store.setSelectedModel(prefs.settings.selected_model);
+        if (prefs.settings?.selected_model && (!cfg.custom_only || cfg.models[prefs.settings.selected_model]?.availability === "available")) store.setSelectedModel(prefs.settings.selected_model);
         if (!packOverride && prefs.settings?.selected_pack) {
           store.setSelectedPack(prefs.settings.selected_pack);
           if (prefs.settings.selected_pack !== targetPack) {
@@ -264,6 +269,23 @@ export const App: React.FC = () => {
     window.addEventListener("keydown", onKeyDown);
 
     // Liveness watchdog: if a live run appears running in UI but ended on backend, backfill & unlock automatically
+    const rosterPoll = window.setInterval(async () => {
+      const state = useHudStore.getState();
+      if (!state.appConfig?.custom_only || !dataSource.getModelsCatalog) return;
+      try {
+        const [catalog, bench] = await Promise.all([dataSource.getModelsCatalog(false), dataSource.getBench(state.selectedPack)]);
+        useHudStore.getState().setCatalogModels(catalog);
+        if (useHudStore.getState().selectedPack === state.selectedPack) useHudStore.getState().setBenchData(bench);
+        const cfg = useHudStore.getState().appConfig;
+        if (cfg) {
+          const models = { ...cfg.models };
+          for (const item of catalog) if (models[item.id]) models[item.id] = { ...models[item.id], availability: item.availability };
+          const available = catalog.find((item) => item.availability === "available");
+          const default_executor_model = models[cfg.default_executor_model]?.availability === "available" ? cfg.default_executor_model : available?.id ?? cfg.default_executor_model;
+          useHudStore.getState().setAppConfig({ ...cfg, models, default_executor_model });
+        }
+      } catch { /* retain prior snapshot if the local service is unavailable */ }
+    }, 30_000);
     const watchdog = window.setInterval(async () => {
       if (!liveApi) return;
       const st = useHudStore.getState();
@@ -290,6 +312,7 @@ export const App: React.FC = () => {
     return () => {
       active = false;
       window.clearInterval(watchdog);
+      window.clearInterval(rosterPoll);
       window.removeEventListener("keydown", onKeyDown);
       stopSubscriptions();
     };
@@ -381,6 +404,10 @@ export const App: React.FC = () => {
         }
         const model = cmd.model || store.selectedModel;
         const effort = cmd.effort || store.selectedEffort;
+        if (store.appConfig?.custom_only && store.appConfig.models[model]?.availability !== "available") {
+          store.setToastError("Configured model is offline, unknown or not allowed");
+          return;
+        }
         try {
           const res = await liveApi.startRun({
             pack_id: store.selectedPack || "core-72",

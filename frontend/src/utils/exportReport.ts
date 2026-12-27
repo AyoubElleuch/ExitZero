@@ -95,19 +95,24 @@ export function buildBenchMarkdown(bench: BenchData): string {
     "",
     `> Pack hash: \`${bench.pack_hash || "—"}\` · Models: **${bench.models.length}**`,
     "",
-    "## Leaderboard",
+    "## Benchmark cohorts (compare only equal settings)",
     "",
-    "| Rank | Model | Effort | Heats (n) | Median Checks | Mean Checks | Tasks Verified | First-Pass | Median Wall | Mean Cost |",
-    "| ---: | --- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    "| Model | Requested effort | Slots/Lanes | Heats | Median Checks | Tasks Verified | First-Pass | Tasks/min | Observed stream t/s | Aggregate stream t/s | Coverage | Recorded run out/s | Median Wall | Mean Cost |",
+    "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
   ];
 
-  bench.models.forEach((m, idx) => {
+  const f = (n: number | null | undefined) => n == null ? "—" : n.toFixed(2);
+  bench.models.forEach((m) => {
+    const cfg = m.comparison_config;
     lines.push(
-      `| ${idx + 1} | \`${m.model}\` | \`${m.effort || "low"}\` | ${m.n_runs} | **${m.median_checks_passed}/72** | ${m.mean_checks_passed}/72 | ${m.median_tasks_verified}/18 | ${m.mean_first_pass_pct}% | ${formatDurationMs(
-        m.median_wall_time_ms
-      )} | ${formatUsd(m.mean_cost_usd)} |`
+      `| \`${m.model}\` | \`${m.effort ?? "unknown"}\` | ${cfg?.concurrency_cap ?? "?"}/${cfg?.lane_count ?? "?"} | ${m.n_runs} | **${m.median_checks_passed}/${bench.check_count ?? "?"}** | ${m.median_tasks_verified}/${bench.task_count ?? "?"} | ${f(m.mean_first_pass_pct)}% | ${f(m.median_tasks_per_min)} | ${f(m.median_stream_tps)} | ${f(m.median_aggregate_stream_tps)} | ${m.measured_calls ?? 0}/${m.total_calls ?? "?"} | ${f(m.median_recorded_run_output_tps)} | ${formatDurationMs(m.median_wall_time_ms)} | ${formatUsd(m.mean_cost_usd)} |`
     );
   });
+  lines.push("", "Observed stream t/s is a client-observed estimate, not exact engine decode. Recorded run output/s includes tests and waiting. Requested effort is not proof of effective reasoning.");
+  if (bench.configured_models?.length) {
+    lines.push("", "## Configured roster (not ranked)", "", "| Model | Availability | Configured runtime effort | Latest run status |", "| --- | --- | --- | --- |");
+    bench.configured_models.forEach((m) => lines.push(`| ${m.label.replaceAll("|", "\\|")} | ${m.availability} | ${m.configured_runtime_effort ?? "unknown"} | ${m.latest_run?.status ?? "not measured"} |`));
+  }
 
   if (bench.models.length > 0 && bench.models[0].task_pass_matrix.length > 0) {
     const taskIds = bench.models[0].task_pass_matrix.map((c) => c.task_id);
@@ -154,37 +159,62 @@ export function downloadBenchCsv(bench: BenchData): void {
   const taskIds =
     bench.models.length > 0 ? bench.models[0].task_pass_matrix.map((c) => c.task_id) : [];
   const header = [
-    "rank",
+    "cohort",
     "pack_id",
     "model",
-    "effort",
+    "requested_effort",
+    "availability",
+    "latest_run_status",
+    "concurrency_cap",
+    "lane_count",
     "heats_n",
     "median_checks_passed",
     "mean_checks_passed",
     "median_tasks_verified",
     "mean_first_pass_pct",
+    "median_tasks_per_min",
+    "median_observed_stream_tps",
+    "median_aggregate_stream_tps",
+    "measured_calls",
+    "total_calls",
+    "median_recorded_run_output_tps",
     "median_wall_time_ms",
     "mean_cost_usd",
     ...taskIds,
   ];
   const rows: string[] = [header.map(csvEscape).join(",")];
-  bench.models.forEach((m, idx) => {
+  bench.models.forEach((m) => {
     const rateByTask = new Map(m.task_pass_matrix.map((c) => [c.task_id, Math.round(c.pass_rate * 100)]));
     const cols: Array<string | number> = [
-      idx + 1,
+      m.cohort_key ?? "unknown",
       packId,
       m.model,
-      m.effort || "low",
+      m.effort ?? "unknown",
+      bench.configured_models?.find((r) => r.id === m.model)?.availability ?? "",
+      bench.configured_models?.find((r) => r.id === m.model)?.latest_run?.status ?? "",
+      m.comparison_config?.concurrency_cap ?? "",
+      m.comparison_config?.lane_count ?? "",
       m.n_runs,
       m.median_checks_passed,
       m.mean_checks_passed,
       m.median_tasks_verified,
-      m.mean_first_pass_pct,
+      m.mean_first_pass_pct ?? "",
+      m.median_tasks_per_min ?? "",
+      m.median_stream_tps ?? "",
+      m.median_aggregate_stream_tps ?? "",
+      m.measured_calls ?? "",
+      m.total_calls ?? "",
+      m.median_recorded_run_output_tps ?? "",
       m.median_wall_time_ms,
       m.mean_cost_usd,
       ...taskIds.map((tid) => rateByTask.get(tid) ?? ""),
     ];
     rows.push(cols.map(csvEscape).join(","));
   });
+  const measuredIds = new Set(bench.models.map((m) => m.model));
+  for (const m of bench.configured_models ?? []) {
+    if (measuredIds.has(m.id)) continue;
+    rows.push(["not ranked", packId, m.id, "", m.availability, m.latest_run?.status ?? "not measured", ...Array(header.length - 6).fill("")].map(csvEscape).join(","));
+  }
   triggerDownload(rows.join("\n") + "\n", `exitzero-bench-${packId}.csv`, "text/csv;charset=utf-8");
 }

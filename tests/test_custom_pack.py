@@ -154,3 +154,48 @@ def test_custom_pack_crud_rename_and_verify(tmp_path: Path):
     rd = client.delete(f"/api/custom-pack/tasks/{tid}")
     assert rd.status_code == 200
     assert rd.json()["task_count"] == 0
+
+
+def test_custom_pack_export_and_import_bundle(tmp_path: Path):
+    client, _ = _make_client(tmp_path)
+
+    # Seed one task and rename pack
+    client.post(
+        "/api/custom-pack/tasks",
+        json={
+            "title": "Double Number",
+            "tag": "MATH",
+            "difficulty": 1,
+            "signature": "def double(n: int) -> int: ...",
+            "prompt": "Return n * 2.",
+            "test_code": VALID_TEST_CODE,
+            "ref_code": VALID_REF_CODE,
+        },
+    )
+    client.post("/api/custom-pack/meta", json={"title": "Shared Math Pack"})
+
+    # Export bundle
+    rexp = client.get("/api/custom-pack/export")
+    assert rexp.status_code == 200
+    assert "shared-math-pack.exitzero-pack.json" in rexp.headers.get("content-disposition", "")
+    bundle = rexp.json()
+    assert bundle["format"] == "exitzero-pack-v1"
+    assert bundle["title"] == "Shared Math Pack"
+    assert len(bundle["tasks"]) == 1
+
+    # Import in merge mode -> deduplicates task_id so now 2 tasks
+    rmerge = client.post("/api/custom-pack/import", json={"bundle": bundle, "mode": "merge"})
+    assert rmerge.status_code == 200
+    assert rmerge.json()["imported_count"] == 1
+    assert rmerge.json()["pack"]["task_count"] == 2
+
+    # Import in replace mode -> resets back to 1 task with bundle title
+    rrep = client.post("/api/custom-pack/import", json={"bundle": bundle, "mode": "replace"})
+    assert rrep.status_code == 200
+    assert rrep.json()["pack"]["task_count"] == 1
+    assert rrep.json()["pack"]["title"] == "Shared Math Pack"
+
+    # Reject invalid bundle
+    rbad = client.post("/api/custom-pack/import", json={"bundle": {"tasks": []}, "mode": "merge"})
+    assert rbad.status_code == 422
+

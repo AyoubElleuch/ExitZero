@@ -172,6 +172,11 @@ export const CustomTestsModal: React.FC<CustomTestsModalProps> = ({
 
   const [verifyResult, setVerifyResult] = useState<CustomVerifyResponse | null>(null);
   const [verifiedMap, setVerifiedMap] = useState<Record<string, boolean>>({});
+  const [pendingBundle, setPendingBundle] = useState<{
+    bundle: Record<string, unknown>;
+    title: string;
+    count: number;
+  } | null>(null);
 
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const codeUploadRef = useRef<HTMLInputElement | null>(null);
@@ -396,6 +401,42 @@ export const CustomTestsModal: React.FC<CustomTestsModalProps> = ({
     }
   };
 
+  const handleImportBundle = async (bundle: Record<string, unknown>, mode: "merge" | "replace") => {
+    setBusy(true);
+    setError(null);
+    setPendingBundle(null);
+    try {
+      const res = await fetch("/api/custom-pack/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bundle, mode }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(typeof data?.detail === "string" ? data.detail : `HTTP ${res.status}`);
+      }
+      const updated: CustomPackSnapshot = data.pack;
+      setPack(updated);
+      setPackNameDraft(updated.title);
+      setView("list");
+      await onPackChanged(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExportPack = () => {
+    const a = document.createElement("a");
+    a.href = "/api/custom-pack/export";
+    const slug = (pack?.title || "custom").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "custom";
+    a.download = `${slug}.exitzero-pack.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+
   const handleFileUpload = async (file: File, target: "new" | "tests" | "ref") => {
     setError(null);
     const text = await file.text();
@@ -404,6 +445,16 @@ export const CustomTestsModal: React.FC<CustomTestsModalProps> = ({
     if (fname.endsWith(".json")) {
       try {
         const obj = JSON.parse(text);
+        if (obj && typeof obj === "object" && Array.isArray(obj.tasks)) {
+          const count = obj.tasks.length;
+          const title = String(obj.title || file.name.replace(/\.json$/i, ""));
+          if (hasTasks) {
+            setPendingBundle({ bundle: obj, title, count });
+          } else {
+            await handleImportBundle(obj, "replace");
+          }
+          return;
+        }
         openEditorForNew(
           {
             title: String(obj.title || file.name.replace(/\.json$/i, "")),
@@ -620,8 +671,8 @@ export const CustomTestsModal: React.FC<CustomTestsModalProps> = ({
                     className="ct-start-card"
                     onClick={() => uploadInputRef.current?.click()}
                   >
-                    <span className="ct-start-card-title">↑ Upload file</span>
-                    <span className="ct-start-card-desc">Import a .py test file or .json task</span>
+                    <span className="ct-start-card-title">↑ Import / Upload</span>
+                    <span className="ct-start-card-desc">Load a .py test or shared pack .json</span>
                   </button>
 
                   <button
@@ -667,9 +718,19 @@ export const CustomTestsModal: React.FC<CustomTestsModalProps> = ({
                       type="button"
                       className="pill-btn sm"
                       disabled={busy}
-                      onClick={() => uploadInputRef.current?.click()}
+                      onClick={handleExportPack}
+                      title="Export this custom pack as a shareable .exitzero-pack.json file"
                     >
-                      ↑ Upload
+                      ↓ Export
+                    </button>
+                    <button
+                      type="button"
+                      className="pill-btn sm"
+                      disabled={busy}
+                      onClick={() => uploadInputRef.current?.click()}
+                      title="Import a .py test file or a shared .exitzero-pack.json bundle"
+                    >
+                      ↑ Import
                     </button>
                     <button
                       type="button"
@@ -681,6 +742,41 @@ export const CustomTestsModal: React.FC<CustomTestsModalProps> = ({
                     </button>
                   </div>
                 </div>
+
+                {pendingBundle && (
+                  <div className="ct-import-banner">
+                    <span>
+                      Import <strong>{pendingBundle.title}</strong> ({pendingBundle.count}{" "}
+                      {pendingBundle.count === 1 ? "test" : "tests"})?
+                    </span>
+                    <div className="pill-row">
+                      <button
+                        type="button"
+                        className="pill-btn sm active"
+                        disabled={busy}
+                        onClick={() => handleImportBundle(pendingBundle.bundle, "merge")}
+                      >
+                        Merge
+                      </button>
+                      <button
+                        type="button"
+                        className="pill-btn sm danger"
+                        disabled={busy}
+                        onClick={() => handleImportBundle(pendingBundle.bundle, "replace")}
+                      >
+                        Replace
+                      </button>
+                      <button
+                        type="button"
+                        className="pill-btn sm"
+                        disabled={busy}
+                        onClick={() => setPendingBundle(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="ak-list-card ct-rows">
                   {tasks.map((t) => {

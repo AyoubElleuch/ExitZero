@@ -19,7 +19,9 @@ from backend.config import Settings, mask_secret, update_env_file
 from backend.custom_pack import (
     CUSTOM_PACK_ID,
     delete_custom_task,
+    export_custom_pack_bundle,
     get_custom_pack_snapshot,
+    import_custom_pack_bundle,
     update_custom_pack_title,
     upsert_custom_task,
     verify_custom_task_code,
@@ -91,6 +93,12 @@ class CustomTaskVerifyIn(BaseModel):
     test_code: str = Field(min_length=1, max_length=100_000)
     ref_code: str = Field(default="", max_length=100_000)
     pytest_timeout_s: float = Field(default=15.0, ge=2.0, le=60.0)
+
+
+class CustomPackImportIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    bundle: dict[str, Any]
+    mode: Literal["merge", "replace"] = "merge"
 
 
 class ApiKeysUpdateIn(BaseModel):
@@ -463,6 +471,26 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     @app.get("/api/custom-pack")
     async def api_get_custom_pack() -> dict[str, Any]:
         return get_custom_pack_snapshot(tasks_dir=cfg_settings.tasks_dir)
+
+    @app.get("/api/custom-pack/export")
+    async def api_export_custom_pack() -> JSONResponse:
+        bundle = export_custom_pack_bundle(tasks_dir=cfg_settings.tasks_dir)
+        slug = re.sub(r"[^a-z0-9]+", "-", str(bundle.get("title") or "custom").lower()).strip("-") or "custom"
+        return JSONResponse(
+            content=bundle,
+            headers={"Content-Disposition": f'attachment; filename="{slug}.exitzero-pack.json"'},
+        )
+
+    @app.post("/api/custom-pack/import")
+    async def api_import_custom_pack(req: CustomPackImportIn) -> dict[str, Any]:
+        try:
+            return import_custom_pack_bundle(
+                req.bundle,
+                mode=req.mode,
+                tasks_dir=cfg_settings.tasks_dir,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
 
     @app.post("/api/custom-pack/meta")
     async def api_update_custom_pack_meta(req: CustomPackMetaIn) -> dict[str, Any]:

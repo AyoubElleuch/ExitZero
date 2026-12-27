@@ -3062,3 +3062,16 @@
     grid-template-columns: 1fr;
   }
 }
+
+.ct-import-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: var(--blue-soft);
+  border: 1px solid rgba(46, 124, 246, 0.45);
+  color: var(--text-primary);
+  font-size: 11px;
+}

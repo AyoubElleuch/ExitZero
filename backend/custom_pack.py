@@ -12,11 +12,12 @@ from typing import Any, Optional
 
 from backend.config import PROJECT_ROOT
 from backend.guard import guard_code
-from backend.recorder import write_json_atomic
+from backend.recorder import utc_now_iso_ms, write_json_atomic
 from backend.sandbox import run_pytest_sandbox
 
 CUSTOM_PACK_ID = "custom"
 DEFAULT_CUSTOM_TITLE = "Custom"
+PACK_BUNDLE_FORMAT = "exitzero-pack-v1"
 TASK_ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
 
 
@@ -276,6 +277,148 @@ def delete_custom_task(task_id: str, tasks_dir: Optional[Path] = None) -> dict[s
 
     _write_pack_manifest(pack_dir, snap["title"], task_ids)
     return get_custom_pack_snapshot(tasks_dir)
+
+
+def export_custom_pack_bundle(tasks_dir: Optional[Path] = None) -> dict[str, Any]:
+    """Export tasks/custom/ as a portable, shareable JSON pack bundle."""
+    snap = get_custom_pack_snapshot(tasks_dir)
+    return {
+        "format": PACK_BUNDLE_FORMAT,
+        "title": snap["title"],
+        "exported_at": utc_now_iso_ms(),
+        "task_count": snap["task_count"],
+        "check_count": snap["check_count"],
+        "tasks": [
+            {
+                "task_id": t["task_id"],
+                "title": t["title"],
+                "tag": t["tag"],
+                "difficulty": t["difficulty"],
+                "signature": t["signature"],
+                "prompt": t["prompt"],
+                "test_code": t["test_code"],
+                "ref_code": t.get("ref_code") or "",
+                "pytest_timeout_s": t.get("pytest_timeout_s") or 15.0,
+            }
+            for t in snap["tasks"]
+        ],
+    }
+
+
+def import_custom_pack_bundle(
+    bundle: dict[str, Any],
+    *,
+    mode: str = "merge",
+    tasks_dir: Optional[Path] = None,
+) -> dict[str, Any]:
+    """Validate and import a portable pack bundle into tasks/custom/."""
+    if not isinstance(bundle, dict):
+        raise ValueError("Pack bundle must be a JSON object.")
+    raw_tasks = bundle.get("tasks")
+    if not isinstance(raw_tasks, list) or len(raw_tasks) == 0:
+        raise ValueError("Pack bundle must contain a non-empty 'tasks' list.")
+    if len(raw_tasks) > 64:
+        raise ValueError("Pack bundle exceeds maximum of 64 tasks.")
+    if mode not in ("merge", "replace"):
+        raise ValueError("Import mode must be 'merge' or 'replace'.")
+
+    # Validate every task upfront before mutating disk
+    validated: list[dict[str, Any]] = []
+    for idx, item in enumerate(raw_tasks, start=1):
+        if not isinstance(item, dict):
+            raise ValueError(f"Task #{idx} must be an object.")
+        title = str(item.get("title") or "").strip()[:80]
+        if not title:
+            raise ValueError(f"Task #{idx} is missing a title.")
+        sig = str(item.get("signature") or "def solve(...): ...").strip()
+        prompt = str(item.get("prompt") or f"Implement {title} in solution.py.").strip()
+        test_code = str(item.get("test_code") or item.get("testCode") or "")
+        ref_code = str(item.get("ref_code") or item.get("refCode") or "")
+        test_names, ast_errors = extract_and_validate_test_names(test_code)
+        if ast_errors:
+            raise ValueError(f"Task #{idx} ('{title}'): {' '.join(ast_errors)}")
+        tid = slugify_task_id(str(item.get("task_id") or title))
+        tag = normalize_tag(str(item.get("tag") or ""), fallback=tid.upper())
+        diff = max(1, min(3, int(item.get("difficulty") or 2)))
+        timeout = max(2.0, min(60.0, float(item.get("pytest_timeout_s") or 15.0)))
+        validated.append(
+            {
+                "task_id": tid,
+                "title": title,
+                "tag": tag,
+                "difficulty": diff,
+                "signature": sig,
+                "prompt": prompt,
+                "test_names": test_names,
+                "test_code": test_code,
+                "ref_code": ref_code,
+                "pytest_timeout_s": timeout,
+            }
+        )
+
+    pack_dir = _custom_pack_dir(tasks_dir)
+    existing = get_custom_pack_snapshot(tasks_dir)
+    bundle_title = str(bundle.get("title") or "").strip()[:48]
+
+    if mode == "replace":
+        if pack_dir.exists():
+            shutil.rmtree(pack_dir)
+        pack_dir.mkdir(parents=True, exist_ok=True)
+        task_ids: list[str] = []
+        final_title = bundle_title or DEFAULT_CUSTOM_TITLE
+    else:
+        task_ids = [t["task_id"] for t in existing["tasks"]]
+        final_title = (
+            bundle_title
+            if (not existing["tasks"] and bundle_title)
+            else existing["title"]
+        )
+
+    imported_ids: list[str] = []
+    for item in validated:
+        tid = item["task_id"]
+        if tid in task_ids:
+            base = tid[:36]
+            n = 2
+            while f"{base}_{n}" in task_ids:
+                n += 1
+            tid = f"{base}_{n}"
+        task_ids.append(tid)
+        imported_ids.append(tid)
+
+        tdir = pack_dir / tid
+        tdir.mkdir(parents=True, exist_ok=True)
+        write_json_atomic(
+            tdir / "spec.json",
+            {
+                "task_id": tid,
+                "title": item["title"],
+                "tag": item["tag"],
+                "difficulty": item["difficulty"],
+                "entry_file": "solution.py",
+                "signature": item["signature"],
+                "prompt": item["prompt"],
+                "test_names": item["test_names"],
+                "pytest_timeout_s": item["pytest_timeout_s"],
+            },
+        )
+        (tdir / "test_solution.py").write_text(
+            item["test_code"].replace("\r\n", "\n"), encoding="utf-8"
+        )
+        ref_path = tdir / "solution_ref.py"
+        if item["ref_code"].strip():
+            ref_path.write_text(
+                item["ref_code"].replace("\r\n", "\n"), encoding="utf-8"
+            )
+        elif ref_path.exists():
+            ref_path.unlink()
+
+    _write_pack_manifest(pack_dir, final_title, task_ids)
+    return {
+        "imported_count": len(imported_ids),
+        "imported_task_ids": imported_ids,
+        "pack": get_custom_pack_snapshot(tasks_dir),
+    }
 
 
 def verify_custom_task_code(

@@ -17,7 +17,7 @@ from rich.table import Table
 from backend.config import Settings
 from backend.engine import RunConfig, RunEngine
 from backend.export import export_run
-from backend.models_cfg import load_models_config
+from backend.models_cfg import ConcurrencyCapError, load_models_config
 from backend.recorder import compute_prefix_sha256, read_events
 from backend.state import fold_events, format_log_line
 from backend.verify_pack import verify_pack
@@ -419,6 +419,9 @@ def _cmd_sweep(args: argparse.Namespace) -> int:
     reg = load_models_config(settings)
     model_id = args.model or settings.executor_model or reg.default_executor_model
     sessions = parse_sessions_arg(args.sessions)
+    # Validate the entire sweep before starting even the first model call.
+    for n in sessions:
+        reg.validate_concurrency_cap(n)
 
     rows: list[dict[str, Any]] = []
     for n in sessions:
@@ -611,7 +614,11 @@ def main(argv: list[str] | None = None) -> int:
     p_exp.set_defaults(func=_cmd_export)
 
     args = parser.parse_args(argv)
-    return int(args.func(args))
+    try:
+        return int(args.func(args))
+    except ConcurrencyCapError as exc:
+        console.print(f"[red]{exc}[/red]")
+        return 2
 
 
 if __name__ == "__main__":

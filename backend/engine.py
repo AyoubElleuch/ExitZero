@@ -87,6 +87,7 @@ class RunEngine:
         self.settings = settings
         self.cfg = cfg
         self.registry = registry or load_models_config(settings)
+        self.registry.validate_concurrency_cap(cfg.concurrency_cap)
         self._owns_llm_client = llm_client is None
         self.llm_client = llm_client or LlmClient(settings, self.registry)
         self.pack = pack or load_pack(cfg.pack_id, tasks_dir=settings.tasks_dir)

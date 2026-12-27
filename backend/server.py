@@ -34,7 +34,7 @@ from backend.inspectors import (
     build_task_inspector,
 )
 from backend.manager import EngineManager
-from backend.models_cfg import load_models_config
+from backend.models_cfg import ConcurrencyCapError, load_models_config
 from backend.pack import list_available_packs, load_pack
 from backend.native import require_native_runner
 from backend.sandbox import SandboxError
@@ -334,6 +334,10 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     @app.post("/api/runs", status_code=202)
     async def api_start_run(req: StartRunRequest) -> dict[str, Any]:
         try:
+            registry.validate_concurrency_cap(req.concurrency_cap)
+        except ConcurrencyCapError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        try:
             loaded_pack = load_pack(req.pack_id, tasks_dir=cfg_settings.tasks_dir)
         except FileNotFoundError:
             raise HTTPException(status_code=422, detail=f"Unknown pack_id: {req.pack_id}")
@@ -351,8 +355,6 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         if cfg_settings.custom_only:
             await registry.refresh_live_pricing(timeout_s=3.0)
-        if cfg_settings.custom_only and req.concurrency_cap > registry.default_concurrency_cap:
-            raise HTTPException(status_code=422, detail="Concurrency exceeds configured custom-only cap")
         if not registry.has_model(req.model):
             raise HTTPException(status_code=422, detail=f"Model not in allowlist: {req.model}")
         prof = registry.resolve_profile(req.model)

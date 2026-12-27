@@ -438,3 +438,253 @@ def build_bench_summary(
         "generated_from": generated_from,
         "models": models_out,
     }
+
+
+def _fast_load_run_state_for_compare(run_dir: Path) -> dict[str, Any]:
+    """Load final RunState in O(1) via summary.json, or O(N) zero-deepcopy WAL scan."""
+    summary = _load_json_if_exists(run_dir / "summary.json")
+    if isinstance(summary, dict) and isinstance(summary.get("tasks"), dict):
+        return summary
+
+    # Fast single-pass scan of events.jsonl without deepcopy
+    tasks: dict[str, dict[str, Any]] = {}
+    cfg: dict[str, Any] = {}
+    status = "unknown"
+    t_ms = 0
+    wall_time_ms: Optional[int] = None
+    total_cost_usd = 0.0
+    checks_passed = 0
+
+    epath = run_dir / "events.jsonl"
+    if epath.exists():
+        with epath.open("r", encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    ev = json.loads(line)
+                except Exception:
+                    continue
+                ev_type = ev.get("type")
+                d = ev.get("data") or {}
+                t_ms = max(t_ms, int(ev.get("t_ms") or 0))
+                if ev_type == "run_started":
+                    cfg = dict(d.get("config") or {})
+                    cfg["pack_id"] = d.get("pack_id") or cfg.get("pack_id")
+                    models_d = d.get("models") or {}
+                    if models_d.get("executor"):
+                        cfg["executor_model"] = models_d["executor"]
+                    for tm in d.get("tasks") or []:
+                        tid = tm.get("task_id")
+                        if tid:
+                            tasks[tid] = {
+                                "task_id": tid,
+                                "title": tm.get("title") or tid,
+                                "tag": tm.get("tag") or "",
+                                "verified": False,
+                                "attempts_used": 0,
+                                "last_passed_count": 0,
+                                "total_cost_usd": 0.0,
+                                "duration_ms": None,
+                            }
+                elif ev_type == "task_finished":
+                    tid = d.get("task_id")
+                    if tid:
+                        cur = tasks.setdefault(
+                            tid,
+                            {"task_id": tid, "title": tid, "tag": ""},
+                        )
+                        cur["verified"] = bool(d.get("verified"))
+                        cur["attempts_used"] = max(int(cur.get("attempts_used") or 0), int(d.get("attempts_used") or 0))
+                        cur["last_passed_count"] = int(d.get("passed") or 0)
+                        cur["total_cost_usd"] = r8(float(d.get("total_cost_usd") or 0.0))
+                        cur["duration_ms"] = d.get("duration_ms")
+                elif ev_type == "run_completed":
+                    status = str(d.get("status") or "completed")
+                    wall_time_ms = int(d.get("wall_time_ms") or t_ms)
+                    total_cost_usd = r8(float(d.get("cost_usd") or 0.0))
+                    checks_passed = int(d.get("checks_passed") or 0)
+
+    if checks_passed == 0 and tasks:
+        checks_passed = sum(int(t.get("last_passed_count") or 0) for t in tasks.values())
+
+    return {
+        "status": status,
+        "t_ms": t_ms,
+        "wall_time_ms": wall_time_ms,
+        "config": cfg,
+        "tasks": tasks,
+        "task_count": len(tasks),
+        "checks_passed_fast": checks_passed,
+        "cost": {"total_usd": total_cost_usd},
+    }
+
+
+def _extract_run_for_compare(run_dir: Path) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+    manifest = _load_json_if_exists(run_dir / "manifest.json") or {}
+    state = _fast_load_run_state_for_compare(run_dir)
+    tot = manifest.get("totals") or {}
+    cfg = state.get("config") or {}
+    models_m = manifest.get("models") or {}
+
+    model_id = str(models_m.get("executor") or cfg.get("executor_model") or "unknown")
+    effort = str(manifest.get("effort") or cfg.get("effort") or "low")
+    pack_id = str(manifest.get("pack_id") or cfg.get("pack_id") or "core-72")
+    task_count = int(tot.get("task_count") or state.get("task_count") or len(state.get("tasks") or {}) or 18)
+    check_count = task_count * 4
+    checks_passed = int(
+        tot.get("checks_passed")
+        if tot.get("checks_passed") is not None
+        else (
+            state["checks_passed_fast"]
+            if "checks_passed_fast" in state
+            else sum(1 for c in state.get("checks") or [] if c.get("status") == "passed")
+        )
+    )
+    tasks_verified = int(
+        tot.get("tasks_verified")
+        if tot.get("tasks_verified") is not None
+        else sum(1 for t in (state.get("tasks") or {}).values() if t.get("verified"))
+    )
+    cost_usd = r8(float(tot.get("cost_usd") if tot.get("cost_usd") is not None else (state.get("cost") or {}).get("total_usd") or 0.0))
+    wall_ms = int(tot.get("wall_time_ms") or state.get("wall_time_ms") or state.get("t_ms") or 0)
+    retries_used = int(tot.get("retries_used") or 0)
+
+    short = model_id.split("/")[-1].split("::")[-1]
+    summary = {
+        "run_id": run_dir.name,
+        "model": model_id,
+        "short_label": short,
+        "effort": effort,
+        "pack_id": pack_id,
+        "status": str(manifest.get("status") or state.get("status") or "unknown"),
+        "checks_passed": checks_passed,
+        "check_count": check_count,
+        "tasks_verified": tasks_verified,
+        "task_count": task_count,
+        "cost_usd": cost_usd,
+        "wall_time_ms": wall_ms,
+        "retries_used": retries_used,
+    }
+
+    tasks_map: dict[str, dict[str, Any]] = {}
+    for tid, t in (state.get("tasks") or {}).items():
+        best_att = t.get("best_attempt") or t.get("attempts_used") or 1
+        code_path = run_dir / "artifacts" / "tasks" / tid / f"attempt_{best_att}" / "code.py"
+        if not code_path.exists():
+            t_art_dir = run_dir / "artifacts" / "tasks" / tid
+            if t_art_dir.exists():
+                att_dirs = sorted(t_art_dir.glob("attempt_*"))
+                if att_dirs:
+                    code_path = att_dirs[-1] / "code.py"
+        code = truncate_head_tail(_load_text_if_exists(code_path), head=8 * 1024, tail=8 * 1024)
+        tasks_map[tid] = {
+            "task_id": tid,
+            "title": str(t.get("title") or tid),
+            "tag": str(t.get("tag") or ""),
+            "verified": bool(t.get("verified")),
+            "passed": int(t.get("last_passed_count") or t.get("passed_count") or 0),
+            "total": 4,
+            "attempts": int(t.get("attempts_used") or 0),
+            "cost_usd": r8(float(t.get("total_cost_usd") or t.get("cost_usd") or 0.0)),
+            "duration_ms": t.get("duration_ms"),
+            "code": code,
+        }
+
+    return summary, tasks_map
+
+
+def build_run_comparison(
+    run_dir_a: Path,
+    run_dir_b: Path,
+    tasks_dir: Optional[Path] = None,
+) -> dict[str, Any]:
+    """Build a task-by-task side-by-side comparison and code diff between two recorded runs."""
+    sum_a, tasks_a = _extract_run_for_compare(run_dir_a)
+    sum_b, tasks_b = _extract_run_for_compare(run_dir_b)
+
+    # Fast pack.json order read (avoids AST-parsing all 18 test_solution.py files)
+    ordered_ids: list[str] = []
+    pack_json = (tasks_dir or (PROJECT_ROOT / "tasks")) / sum_a["pack_id"] / "pack.json"
+    raw_pack = _load_json_if_exists(pack_json)
+    if isinstance(raw_pack, dict) and isinstance(raw_pack.get("tasks"), list):
+        ordered_ids = [str(x) for x in raw_pack["tasks"]]
+    for tid in list(tasks_a.keys()) + list(tasks_b.keys()):
+        if tid not in ordered_ids:
+            ordered_ids.append(tid)
+
+    counts = {"both_pass": 0, "both_fail": 0, "only_a": 0, "only_b": 0}
+    rows: list[dict[str, Any]] = []
+    for tid in ordered_ids:
+        a = tasks_a.get(tid) or {
+            "task_id": tid,
+            "title": tid,
+            "tag": "",
+            "verified": False,
+            "passed": 0,
+            "total": 4,
+            "attempts": 0,
+            "cost_usd": 0.0,
+            "duration_ms": None,
+            "code": "",
+        }
+        b = tasks_b.get(tid) or {
+            "task_id": tid,
+            "title": tid,
+            "tag": "",
+            "verified": False,
+            "passed": 0,
+            "total": 4,
+            "attempts": 0,
+            "cost_usd": 0.0,
+            "duration_ms": None,
+            "code": "",
+        }
+        if a["verified"] and b["verified"]:
+            outcome_diff = "both_pass"
+        elif not a["verified"] and not b["verified"]:
+            outcome_diff = "both_fail"
+        elif a["verified"]:
+            outcome_diff = "only_a"
+        else:
+            outcome_diff = "only_b"
+        counts[outcome_diff] += 1
+
+        title = a["title"] if a["title"] != tid else (b["title"] or tid)
+        tag = a["tag"] or b["tag"] or ""
+
+        diff_lines = list(
+            difflib.unified_diff(
+                (a["code"] or "").splitlines(keepends=True),
+                (b["code"] or "").splitlines(keepends=True),
+                fromfile=f"A: {sum_a['short_label']} ({tid})",
+                tofile=f"B: {sum_b['short_label']} ({tid})",
+            )
+        )
+        rows.append(
+            {
+                "task_id": tid,
+                "title": title,
+                "tag": tag,
+                "outcome_diff": outcome_diff,
+                "checks_delta": b["passed"] - a["passed"],
+                "a": a,
+                "b": b,
+                "unified_diff": "".join(diff_lines),
+            }
+        )
+
+    return {
+        "run_a": sum_a,
+        "run_b": sum_b,
+        "same_pack": sum_a["pack_id"] == sum_b["pack_id"],
+        "deltas": {
+            "checks": sum_b["checks_passed"] - sum_a["checks_passed"],
+            "tasks": sum_b["tasks_verified"] - sum_a["tasks_verified"],
+            "cost_usd": r8(sum_b["cost_usd"] - sum_a["cost_usd"]),
+            "wall_time_ms": sum_b["wall_time_ms"] - sum_a["wall_time_ms"],
+        },
+        "counts": counts,
+        "tasks": rows,
+    }

@@ -30,6 +30,7 @@ from backend.engine import RunConfig
 from backend.inspectors import (
     build_bench_summary,
     build_overview_inspector,
+    build_run_comparison,
     build_task_inspector,
 )
 from backend.manager import EngineManager
@@ -390,6 +391,21 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             raise HTTPException(status_code=409, detail="cannot_delete_active_run")
         shutil.rmtree(rdir)
         return {"deleted": True, "run_id": run_id}
+
+    @app.get("/api/runs/compare")
+    async def api_compare_runs(
+        run_a: str = Query(...),
+        run_b: str = Query(...),
+    ) -> dict[str, Any]:
+        dir_a = _validate_run_dir(cfg_settings.runs_dir, run_a)
+        dir_b = _validate_run_dir(cfg_settings.runs_dir, run_b)
+        result = build_run_comparison(dir_a, dir_b, tasks_dir=cfg_settings.tasks_dir)
+        if not result.get("same_pack"):
+            raise HTTPException(
+                status_code=422,
+                detail="Cannot compare runs from different benchmark packs.",
+            )
+        return result
 
     @app.get("/api/runs/{run_id}")
     async def api_get_run(run_id: str) -> dict[str, Any]:

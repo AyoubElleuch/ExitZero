@@ -12,6 +12,7 @@ import { ModelPanel } from "./components/ModelPanel";
 import { OrchestratorPanel } from "./components/OrchestratorPanel";
 import { PricePanel } from "./components/PricePanel";
 import { ReplayBar } from "./components/ReplayBar";
+import { RunDiffModal } from "./components/RunDiffModal";
 import { RunLocallyModal } from "./components/RunLocallyModal";
 import { RunLogPanel } from "./components/RunLogPanel";
 import { SplitHandle } from "./components/SplitHandle";
@@ -58,6 +59,7 @@ export const App: React.FC = () => {
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [loadingReplay, setLoadingReplay] = useState(false);
+  const [diffOpen, setDiffOpen] = useState(false);
 
   const hudMode = useHudStore((s) => s.hudMode);
   const streamConnected = useHudStore((s) => s.streamConnected);
@@ -533,6 +535,7 @@ export const App: React.FC = () => {
         />
         <BenchPanel
           onLoadReplay={(id) => loadReplay(id, true)}
+          onOpenDiff={liveApi ? () => setDiffOpen(true) : undefined}
           onRequestDeleteModel={
             liveApi
               ? (modelLabel, runIds, packLabel) =>
@@ -614,6 +617,7 @@ export const App: React.FC = () => {
 
       <InspectorDrawer dataSource={dataSource} />
       <RunLocallyModal />
+      {diffOpen && <RunDiffModal onClose={() => setDiffOpen(false)} />}
       {customTestsOpen && (
         <CustomTestsModal
           onClose={() => setCustomTestsOpen(false)}

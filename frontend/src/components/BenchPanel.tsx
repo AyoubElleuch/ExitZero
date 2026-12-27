@@ -7,14 +7,22 @@ import { ModelLogo } from "./ModelLogo";
 export const BenchPanel: React.FC<{
   onLoadReplay?: (runId: string) => void;
   onRequestDeleteModel?: (modelLabel: string, runIds: string[], packLabel: string) => void;
-}> = ({ onLoadReplay, onRequestDeleteModel }) => {
+  onOpenDiff?: () => void;
+}> = ({ onLoadReplay, onRequestDeleteModel, onOpenDiff }) => {
   const bench = useHudStore((s) => s.benchData);
+  const runsList = useHudStore((s) => s.runsList);
   const selectedPack = useHudStore((s) => s.selectedPack);
   const appConfig = useHudStore((s) => s.appConfig);
   const cycleIdxRef = useRef<Record<string, number>>({});
 
   const models = bench?.models || [];
   const totalRuns = models.reduce((acc, m) => acc + m.n_runs, 0);
+  const hasComparablePack = Object.values(
+    runsList.reduce<Record<string, number>>((acc, r) => {
+      acc[r.pack_id] = (acc[r.pack_id] || 0) + 1;
+      return acc;
+    }, {})
+  ).some((c) => c >= 2);
   const activePackId = bench?.pack_id || selectedPack;
   const packMeta = appConfig?.packs?.find((p) => p.pack_id === activePackId);
   const totalChecks = packMeta?.check_count || 72;
@@ -42,6 +50,16 @@ export const BenchPanel: React.FC<{
           <span className="panel-meta">
             {models.length}M · {totalRuns}H
           </span>
+          {onOpenDiff && hasComparablePack && (
+            <button
+              type="button"
+              className="pill-btn sm"
+              onClick={onOpenDiff}
+              title="Compare two runs side-by-side (checks, cost, speed & code diff)"
+            >
+              ⇄ Diff
+            </button>
+          )}
           {bench && models.length > 0 && (
             <div className="pill-row">
               <button

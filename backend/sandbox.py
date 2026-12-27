@@ -17,6 +17,7 @@ from typing import Any, Callable, Optional
 MAX_CAPTURE_BYTES = 1_048_576  # 1 MiB RAM cap during stdout drain
 MAX_JUNIT_BYTES = 5 * 1024 * 1024
 BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
+DEFAULT_DOCKER_IMAGE = "python:3.11-slim"
 
 
 class SandboxError(RuntimeError):
@@ -121,6 +122,66 @@ def build_clean_env(attempt_dir: Path, python_exe: str) -> dict[str, str]:
     else:
         env["PATH"] = f"{python_home}:/usr/local/bin:/usr/bin:/bin"
     return env
+
+
+def build_docker_pytest_cmd(
+    attempt_dir: Path,
+    *,
+    image: str = DEFAULT_DOCKER_IMAGE,
+    memory_mb: int = 512,
+    cpus: float = 1.0,
+    pids_limit: int = 64,
+) -> list[str]:
+    """Construct an ephemeral, network-isolated Docker container command for pytest."""
+    mount_src = str(attempt_dir.resolve())
+    return [
+        "docker",
+        "run",
+        "--rm",
+        "--network=none",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:rw,noexec,nosuid,size=64m",
+        f"--memory={memory_mb}m",
+        f"--cpus={cpus}",
+        f"--pids-limit={pids_limit}",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        "-v",
+        f"{mount_src}:/work:rw",
+        "-w",
+        "/work",
+        "-e",
+        "HOME=/tmp",
+        "-e",
+        "PYTHONPATH=/work",
+        "-e",
+        "PYTHONIOENCODING=utf-8",
+        "-e",
+        "PYTHONDONTWRITEBYTECODE=1",
+        "-e",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1",
+        "-e",
+        "PYTEST_ADDOPTS=",
+        image,
+        "python",
+        "-m",
+        "pytest",
+        "/work/test_solution.py",
+        "-q",
+        "--tb=short",
+        "--show-capture=no",
+        "--color=no",
+        "--junitxml=/work/report.xml",
+        "-p",
+        "no:cacheprovider",
+        "-o",
+        "addopts=",
+        "-c",
+        "/work/pytest.ini",
+        "--rootdir=/work",
+        "--basetemp=/tmp/bt",
+    ]
 
 
 def build_pytest_cmd(attempt_dir: Path, python_exe: Optional[str] = None) -> list[str]:
@@ -338,8 +399,10 @@ def run_pytest_sandbox(
     timeout_s: float = 15.0,
     on_pid: Optional[Callable[[int], None]] = None,
     active_registry: Optional[ActiveSandboxRegistry] = None,
+    sandbox_mode: str = "local",
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
 ) -> SandboxResult:
-    """Execute pristine tests against `code` inside an isolated sandbox directory."""
+    """Execute pristine tests against `code` inside an isolated sandbox directory or Docker container."""
     attempt_dir = attempt_dir.resolve()
     attempt_dir.mkdir(parents=True, exist_ok=True)
 
@@ -352,15 +415,22 @@ def run_pytest_sandbox(
     if junit_path.exists():
         junit_path.unlink()
 
-    cmd = build_pytest_cmd(attempt_dir, sys.executable)
-    env = build_clean_env(attempt_dir, sys.executable)
+    use_docker = sandbox_mode == "docker"
+    if use_docker:
+        if not shutil.which("docker"):
+            raise SandboxError("Docker sandbox requested (--sandbox docker) but 'docker' binary not found on PATH")
+        cmd = build_docker_pytest_cmd(attempt_dir, image=docker_image)
+        env = os.environ.copy()
+    else:
+        cmd = build_pytest_cmd(attempt_dir, sys.executable)
+        env = build_clean_env(attempt_dir, sys.executable)
 
     job: Any = None
     proc: Optional[subprocess.Popen[bytes]] = None
     timed_out_flag = False
     t0 = time.monotonic()
 
-    if sys.platform == "win32":
+    if sys.platform == "win32" and not use_docker:
         job = _create_windows_job()
 
     popen_kwargs: dict[str, Any] = {
@@ -384,7 +454,7 @@ def run_pytest_sandbox(
     timer: Optional[threading.Timer] = None
     try:
         proc = subprocess.Popen(cmd, **popen_kwargs)
-        if sys.platform == "win32":
+        if sys.platform == "win32" and job is not None:
             try:
                 import win32job
 

@@ -57,6 +57,8 @@ class RunConfig:
     llm_review: bool = False
     cache_ttl: str = "5m"
     context_tokens: int = 0
+    sandbox_mode: str = "local"
+    docker_image: str = "python:3.11-slim"
     prompt_options: dict[str, bool] = field(
         default_factory=lambda: {"spec": True, "sig": True, "trace": True}
     )
@@ -1072,7 +1074,11 @@ class RunEngine:
                     test_names=list(spec.test_names), timeout_s=self._sandbox_timeout(spec),
                     active_registry=self.active_sandboxes)
         if spec.language == "python":
-            return run_pytest_sandbox(**args)
+            return run_pytest_sandbox(
+                **args,
+                sandbox_mode=self.cfg.sandbox_mode,
+                docker_image=self.cfg.docker_image,
+            )
         return run_native_sandbox(language=spec.language, **args)
 
     async def run(self) -> dict[str, Any]:

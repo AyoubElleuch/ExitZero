@@ -211,13 +211,13 @@ export const WireCanvas: React.FC = () => {
           : -1;
         if (wIdx >= 0 && wIdx < laneCount && particles.length < maxParticles) {
           if (lastEventPulse.type === "task_assigned") {
-            particles.push({ side: "left", laneIdx: wIdx, t: 0, speed: 0.95, color: "#2E7CF6", size: 3.2 });
+            particles.push({ side: "left", laneIdx: wIdx, t: 0, speed: 0.95, color: "#2E7CF6", size: 3.5 });
           } else if (lastEventPulse.type === "retry_scheduled") {
             particles.push({ side: "left", laneIdx: wIdx, t: 0, speed: 1.1, color: "#F5A623", size: 3.5 });
           } else if (lastEventPulse.type === "check_passed") {
-            particles.push({ side: "right", laneIdx: wIdx, t: 0, speed: 1.15, color: "#26D07C", size: 3.4 });
+            particles.push({ side: "right", laneIdx: wIdx, t: 0, speed: 1.1, color: "#26D07C", size: 3.8 });
           } else if (lastEventPulse.type === "check_failed") {
-            particles.push({ side: "right", laneIdx: wIdx, t: 0, speed: 1.0, color: "#FF4D5E", size: 3.0 });
+            particles.push({ side: "right", laneIdx: wIdx, t: 0, speed: 1.0, color: "#FF4D5E", size: 3.2 });
           }
         }
       }
@@ -236,19 +236,33 @@ export const WireCanvas: React.FC = () => {
         const hasCall = activeCallsByLane.has(i) && !isPausedDisconnected;
         const isDone = lane?.status === "done";
 
+        const hasAmberLeft = particles.some(
+          (p) => p.side === "left" && p.laneIdx === i && p.color === "#F5A623"
+        );
+        const hasBlueLeft = particles.some(
+          (p) => p.side === "left" && p.laneIdx === i && p.color === "#2E7CF6"
+        );
+
         const lCx1 = leftSrcX + (stackLeft - leftSrcX) * 0.55;
         const lCx2 = stackLeft - (stackLeft - leftSrcX) * 0.35;
 
-        const leftColor = isRepair
+        // Left wire (Orchestrator -> Agent): only colored while active/sending; neutral when finished
+        const leftActiveAmber = isRepair || hasAmberLeft;
+        const leftActiveBlue = !leftActiveAmber && (hasCall || isRunning || hasBlueLeft);
+        const leftColor = leftActiveAmber
           ? "rgba(245, 166, 35,"
-          : hasCall || isRunning
+          : leftActiveBlue
           ? "rgba(46, 124, 246,"
-          : isDone
-          ? "rgba(38, 208, 124,"
           : "rgba(35, 42, 54,";
-        const leftAlpha = hasCall ? 0.85 : isRunning ? 0.55 : isDone ? 0.25 : 0.45;
+        const leftAlpha = leftActiveAmber
+          ? 0.8
+          : hasCall || hasBlueLeft
+          ? 0.85
+          : isRunning
+          ? 0.55
+          : 0.42;
 
-        if (!lowFx && (hasCall || isRepair)) {
+        if (!lowFx && (hasCall || leftActiveAmber || hasBlueLeft)) {
           ctx.beginPath();
           ctx.moveTo(leftSrcX, leftSrcY);
           ctx.bezierCurveTo(lCx1, leftSrcY, lCx2, ly, stackLeft, ly);
@@ -260,57 +274,109 @@ export const WireCanvas: React.FC = () => {
         ctx.moveTo(leftSrcX, leftSrcY);
         ctx.bezierCurveTo(lCx1, leftSrcY, lCx2, ly, stackLeft, ly);
         ctx.strokeStyle = `${leftColor}${leftAlpha})`;
-        ctx.lineWidth = hasCall ? 1.8 : 1.1;
+        ctx.lineWidth = hasCall || leftActiveAmber ? 1.8 : 1.1;
         ctx.stroke();
 
-        // Continuous flow packet while real LLM call is active
-        if (hasCall && particles.length < maxParticles && Math.random() < (lowFx ? 0.04 : 0.11)) {
-          particles.push({
-            side: "left",
-            laneIdx: i,
-            t: 0,
-            speed: 0.75 + Math.random() * 0.35,
-            color: isRepair ? "#F5A623" : "#2E7CF6",
-            size: 2.5,
-          });
+        // Continuous flow packets while real LLM call is active:
+        // Balanced middle-ground density for both blue and amber, with glowy sizes matching green/red
+        if (hasCall && particles.length < maxParticles) {
+          if (isRepair) {
+            const amberCount = particles.filter(
+              (p) => p.side === "left" && p.laneIdx === i && p.color === "#F5A623"
+            ).length;
+            if (amberCount < (lowFx ? 1 : 2) && Math.random() < (lowFx ? 0.015 : 0.03)) {
+              particles.push({
+                side: "left",
+                laneIdx: i,
+                t: 0,
+                speed: 0.78 + Math.random() * 0.3,
+                color: "#F5A623",
+                size: 3.2,
+              });
+            }
+          } else {
+            const blueLeftCount = particles.filter(
+              (p) => p.side === "left" && p.laneIdx === i && p.color === "#2E7CF6"
+            ).length;
+            if (blueLeftCount < (lowFx ? 2 : 3) && Math.random() < (lowFx ? 0.02 : 0.045)) {
+              particles.push({
+                side: "left",
+                laneIdx: i,
+                t: 0,
+                speed: 0.78 + Math.random() * 0.3,
+                color: "#2E7CF6",
+                size: 3.3,
+              });
+            }
+          }
         }
 
-        // Right wire (lane -> checks)
+        // Right wire (Agent -> Checks): match active check dot color (green/red) first,
+        // then blue while testing, and stay green/red when finished to indicate final outcome
+        const hasGreenRight = particles.some(
+          (p) => p.side === "right" && p.laneIdx === i && p.color === "#26D07C"
+        );
+        const hasRedRight = particles.some(
+          (p) => p.side === "right" && p.laneIdx === i && p.color === "#FF4D5E"
+        );
+        const hasBlueRight = particles.some(
+          (p) => p.side === "right" && p.laneIdx === i && p.color === "#2E7CF6"
+        );
+        const isFailed = lane?.status === "failed";
+
         const rCx1 = stackRight + (rightDstX - stackRight) * 0.38;
         const rCx2 = rightDstX - (rightDstX - stackRight) * 0.52;
-        const rightColor = isTesting
+        const rightColor = hasGreenRight
+          ? "rgba(38, 208, 124,"
+          : hasRedRight
+          ? "rgba(255, 77, 94,"
+          : isTesting || hasBlueRight
           ? "rgba(46, 124, 246,"
           : isDone
           ? "rgba(38, 208, 124,"
-          : lane?.status === "failed"
+          : isFailed
           ? "rgba(255, 77, 94,"
           : "rgba(35, 42, 54,";
-        const rightAlpha = isTesting ? 0.7 : isDone ? 0.42 : 0.42;
+        const rightActive = hasGreenRight || hasRedRight || isTesting || hasBlueRight;
+        const rightAlpha =
+          hasGreenRight || hasRedRight
+            ? 0.85
+            : isTesting || hasBlueRight
+            ? 0.7
+            : isDone || isFailed
+            ? 0.52
+            : 0.42;
 
-        if (!lowFx && isTesting) {
+        if (!lowFx && rightActive) {
           ctx.beginPath();
           ctx.moveTo(stackRight, ly);
           ctx.bezierCurveTo(rCx1, ly, rCx2, rightDstY, rightDstX, rightDstY);
-          ctx.strokeStyle = "rgba(46,124,246,0.16)";
-          ctx.lineWidth = 5;
+          ctx.strokeStyle = `${rightColor}0.18)`;
+          ctx.lineWidth = 5.5;
           ctx.stroke();
         }
         ctx.beginPath();
         ctx.moveTo(stackRight, ly);
         ctx.bezierCurveTo(rCx1, ly, rCx2, rightDstY, rightDstX, rightDstY);
         ctx.strokeStyle = `${rightColor}${rightAlpha})`;
-        ctx.lineWidth = isTesting ? 1.6 : 1.1;
+        ctx.lineWidth = rightActive ? 1.7 : 1.1;
         ctx.stroke();
 
-        if (isTesting && particles.length < maxParticles && Math.random() < (lowFx ? 0.03 : 0.08)) {
-          particles.push({
-            side: "right",
-            laneIdx: i,
-            t: 0,
-            speed: 0.9,
-            color: "#2E7CF6",
-            size: 2.3,
-          });
+        // Right wire: balanced glowy blue pulses while testing, leaving room for green/red check dots
+        if (isTesting && particles.length < maxParticles) {
+          const blueRightCount = particles.filter(
+            (p) => p.side === "right" && p.laneIdx === i && p.color === "#2E7CF6"
+          ).length;
+          if (blueRightCount < (lowFx ? 1 : 2) && Math.random() < (lowFx ? 0.015 : 0.032)) {
+            particles.push({
+              side: "right",
+              laneIdx: i,
+              t: 0,
+              speed: 0.88,
+              color: "#2E7CF6",
+              size: 3.2,
+            });
+          }
         }
       }
 
@@ -342,15 +408,24 @@ export const WireCanvas: React.FC = () => {
           [px, py] = cubicPoint(p.t, stackRight, ly, rCx1, ly, rCx2, rightDstY, rightDstX, rightDstY);
         }
 
+        const haloMul = p.color === "#2E7CF6" ? 2.6 : 2.2;
+        const haloAlpha = p.color === "#2E7CF6" ? "44" : "33";
         ctx.beginPath();
-        ctx.arc(px, py, p.size * 2.2, 0, Math.PI * 2);
-        ctx.fillStyle = p.color + "33";
+        ctx.arc(px, py, p.size * haloMul, 0, Math.PI * 2);
+        ctx.fillStyle = p.color + haloAlpha;
         ctx.fill();
 
         ctx.beginPath();
         ctx.arc(px, py, p.size, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.fill();
+
+        if (p.color === "#2E7CF6") {
+          ctx.beginPath();
+          ctx.arc(px, py, p.size * 0.45, 0, Math.PI * 2);
+          ctx.fillStyle = "#93C5FD";
+          ctx.fill();
+        }
       }
       ctx.restore();
       particlesRef.current = nextParticles;

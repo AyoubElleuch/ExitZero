@@ -88,12 +88,12 @@ export const InspectorDrawer: React.FC<{ dataSource: DataSource }> = ({ dataSour
       <div className="inspector-drawer" onClick={(e) => e.stopPropagation()}>
         <div className="inspector-header">
           <div>
-            <div style={{ fontSize: 13, fontWeight: 700 }}>
+            <div style={{ fontSize: 14, fontWeight: 700 }}>
               {selected.kind === "task"
                 ? `${effectiveTask?.title || selected.taskId} (${effectiveTask?.tag || ""})`
                 : `Run Overview · ${runState.run_id || "—"}`}
             </div>
-            <div style={{ fontSize: 10, color: "var(--text-dim)" }}>
+            <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 2 }}>
               {selected.kind === "task"
                 ? `task_id: ${selected.taskId} · ${effectiveTask?.attempts.length ?? 0} attempt(s)`
                 : `status: ${runState.status} · stage: ${runState.stage}`}
@@ -194,7 +194,7 @@ export const InspectorDrawer: React.FC<{ dataSource: DataSource }> = ({ dataSour
                 <div style={{ color: "var(--text-dim)" }}>No completed attempt yet at this timestamp.</div>
               ) : (
                 <>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 12, fontSize: 10, color: "var(--text-secondary)", marginBottom: 10 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 12, fontSize: 11, color: "var(--text-secondary)", marginBottom: 10 }}>
                     <span>worker: <strong>{activeAttempt.worker_id || "—"}</strong></span>
                     <span>outcome: <strong>{activeAttempt.outcome || activeAttempt.status}</strong></span>
                     <span>exit: <strong>{activeAttempt.pytest_exit_code ?? "—"}</strong></span>
@@ -244,7 +244,7 @@ export const InspectorDrawer: React.FC<{ dataSource: DataSource }> = ({ dataSour
 
                   {tab === "prompt" && (
                     <>
-                      <div style={{ fontSize: 10, color: "var(--text-dim)", marginBottom: 6 }}>
+                      <div style={{ fontSize: 11, color: "var(--text-secondary)", marginBottom: 6 }}>
                         Tokens: in={activeAttempt.tokens.input} · cached={activeAttempt.tokens.cached_input} · out={activeAttempt.tokens.output} · reasoning={activeAttempt.tokens.reasoning} · {activeAttempt.cost_source}
                       </div>
                       <pre className="code-block">{activeAttempt.prompt}</pre>
@@ -270,7 +270,7 @@ export const InspectorDrawer: React.FC<{ dataSource: DataSource }> = ({ dataSour
 
           {!loading && selected.kind === "overview" && (
             <div>
-              <div style={{ marginBottom: 12, fontSize: 10, color: "var(--text-secondary)" }}>
+              <div style={{ marginBottom: 12, fontSize: 11.5, color: "var(--text-secondary)", lineHeight: 1.6 }}>
                 <div>Wall time: <strong>{formatDurationMs(runState.wall_time_ms ?? runState.t_ms)}</strong> · Sum tasks: <strong>{formatDurationMs(runState.sum_task_durations_ms)}</strong></div>
                 <div>Cost: <strong>{formatUsd(runState.cost.cost_usd_total)}</strong> · Calls: <strong>{runState.cost.llm_calls}</strong></div>
                 {overviewData?.provenance?.events_sha256_raw_prefix && (
@@ -296,7 +296,7 @@ export const InspectorDrawer: React.FC<{ dataSource: DataSource }> = ({ dataSour
 
               <div className="panel-title" style={{ marginBottom: 6 }}>Tasks Summary</div>
               {Object.values(runState.tasks).map((t) => (
-                <div key={t.task_id} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", borderBottom: "1px solid var(--border-hairline)", fontSize: 10 }}>
+                <div key={t.task_id} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", borderBottom: "1px solid var(--border-hairline)", fontSize: 11 }}>
                   <span style={{ color: t.verified ? "var(--emerald)" : t.status === "failed" ? "var(--red)" : "var(--text-secondary)" }}>
                     {t.task_id} [{t.tag}]
                   </span>

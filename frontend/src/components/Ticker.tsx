@@ -8,8 +8,8 @@ export const Ticker: React.FC = () => {
   if (ticker.length === 0) {
     return (
       <div className="ticker-wrap" style={{ justifyContent: "space-between" }}>
-        <span style={{ color: "var(--text-dim)" }}>Ready — click RUN or type /run to start</span>
-        <span style={{ color: "var(--text-dim)", fontSize: 9 }}>Click any lane or hex to inspect code</span>
+        <span style={{ color: "var(--text-secondary)" }}>Ready — click RUN or type /run to start</span>
+        <span style={{ color: "var(--text-dim)", fontSize: 10 }}>Click any lane or hex to inspect code</span>
       </div>
     );
   }
@@ -30,7 +30,7 @@ export const Ticker: React.FC = () => {
       >
         Latest: {latest.text}
       </span>
-      <span style={{ color: "var(--text-dim)", fontSize: 9, flexShrink: 0 }}>
+      <span style={{ color: "var(--text-dim)", fontSize: 10, flexShrink: 0 }}>
         Click any lane or hex to inspect code
       </span>
     </div>

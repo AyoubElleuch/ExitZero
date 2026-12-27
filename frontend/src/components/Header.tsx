@@ -11,7 +11,11 @@ const PACK_TIERS: Array<{ id: PackId; label: string; tone: string; tip: string }
   { id: "extreme-72", label: "Extra Hard", tone: "tier-extreme", tip: "Extra Hard (extreme-72): 18 frontier-breaking CS & systems tasks (72 checks)" },
 ];
 
-export const Header: React.FC<{ onSelectPack?: (pack: PackId) => void }> = ({ onSelectPack }) => {
+export const Header: React.FC<{
+  onSelectPack?: (pack: PackId) => void;
+  onRun?: () => void;
+  onCancel?: () => void;
+}> = ({ onSelectPack, onRun, onCancel }) => {
   const hudMode = useHudStore((s) => s.hudMode);
   const streamConnected = useHudStore((s) => s.streamConnected);
   const backendHealthy = useHudStore((s) => s.backendHealthy);
@@ -27,6 +31,7 @@ export const Header: React.FC<{ onSelectPack?: (pack: PackId) => void }> = ({ on
   const replaySpeed = useHudStore((s) => s.replaySpeed);
   const closeInspector = useHudStore((s) => s.closeInspector);
   const setRunLocallyOpen = useHudStore((s) => s.setRunLocallyOpen);
+  const lowFx = useHudStore((s) => s.lowFx);
 
   // Honest ModeBadge computation
   let badgeClass = "ready";
@@ -63,6 +68,7 @@ export const Header: React.FC<{ onSelectPack?: (pack: PackId) => void }> = ({ on
 
   const currentStage = runState.stage;
   const stageIdx = STAGES.indexOf(currentStage as (typeof STAGES)[number]);
+  const isRunning = hudMode === "live" && runState.run_id !== null && runState.status === "running";
   const isCancelled = runState.status === "cancelled" || runState.status === "failed";
   const packLocked = hudMode !== "live" || (runState.run_id !== null && runState.status === "running");
   const activePackId = (runState.config?.pack_id as PackId | undefined) || selectedPack;
@@ -184,13 +190,45 @@ export const Header: React.FC<{ onSelectPack?: (pack: PackId) => void }> = ({ on
           </button>
         )}
 
-        <ThemePicker />
-
-        {hudMode === "static-replay" && (
-          <button className="pill-btn active" onClick={() => setRunLocallyOpen(true)}>
-            RUN LOCALLY ↗
+        {hudMode === "static-replay" ? (
+          <button type="button" className="run-cta-btn" onClick={() => setRunLocallyOpen(true)}>
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M4 2.5v11l9.5-5.5L4 2.5z" />
+            </svg>
+            <span>RUN LOCALLY ↗</span>
+          </button>
+        ) : isRunning ? (
+          <button
+            type="button"
+            className="run-cta-btn stop"
+            onClick={onCancel}
+            title="Cancel the active benchmark run"
+          >
+            <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <rect x="3" y="3" width="10" height="10" rx="1.5" />
+            </svg>
+            <span>STOP RUN</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={`run-cta-btn ${!runState.run_id && backendHealthy && !lowFx ? "pulse-idle" : ""}`}
+            onClick={onRun}
+            disabled={!backendHealthy}
+            title={
+              backendHealthy
+                ? "Start a live 10-lane benchmark run with the selected model & pack"
+                : "Backend offline — start the local server to run"
+            }
+          >
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M4 2.5v11l9.5-5.5L4 2.5z" />
+            </svg>
+            <span>{hudMode === "replay" ? "NEW RUN" : "RUN"}</span>
           </button>
         )}
+
+        <ThemePicker />
       </div>
     </header>
   );

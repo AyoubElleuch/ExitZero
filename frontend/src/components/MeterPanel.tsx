@@ -50,7 +50,7 @@ export const MeterPanel: React.FC = () => {
         {heroVal}
       </div>
 
-      <div style={{ fontSize: 10, color: "var(--text-secondary)", marginBottom: 6 }}>
+      <div style={{ fontSize: 11, color: "var(--text-secondary)", marginBottom: 6 }}>
         budget ${budget.toFixed(2)} · {runState.cost.llm_calls} calls · {kpis.tasksVerified}/{kpis.taskTotal} verified
       </div>
 
@@ -58,7 +58,7 @@ export const MeterPanel: React.FC = () => {
         <div className="bar-fill" style={{ width: `${budgetPct}%`, background: budgetColor }} />
       </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "var(--text-dim)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "var(--text-dim)" }}>
         <span>{approx ? "≈ estimated share" : "provider-reported cost"}</span>
         <span>lim {runState.cost.active_llm_limit || 10}</span>
       </div>

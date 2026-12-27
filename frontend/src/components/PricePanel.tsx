@@ -61,7 +61,7 @@ export const PricePanel: React.FC = () => {
         </span>
       </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "var(--text-dim)", marginTop: "auto", paddingTop: 4 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "var(--text-secondary)", marginTop: "auto", paddingTop: 4 }}>
         <span>{formatTokens(tok.total)} tokens used</span>
         <span>
           {cacheHitPct}% cache hit

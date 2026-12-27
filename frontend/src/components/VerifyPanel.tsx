@@ -18,18 +18,18 @@ export const VerifyPanel: React.FC = () => {
         <span className="panel-meta">{termPct}% COMPLETE</span>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, fontSize: 11, marginBottom: 10, marginTop: 2 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, fontSize: 12, marginBottom: 10, marginTop: 2 }}>
         <div>
           <strong style={{ color: "var(--emerald)" }}>{kpis.checksPassed}</strong>{" "}
-          <span style={{ color: "var(--text-dim)", fontSize: 9 }}>passed</span>
+          <span style={{ color: "var(--text-secondary)", fontSize: 10 }}>passed</span>
         </div>
         <div>
           <strong style={{ color: "var(--amber)" }}>{kpis.retriesUsed}</strong>{" "}
-          <span style={{ color: "var(--text-dim)", fontSize: 9 }}>retries</span>
+          <span style={{ color: "var(--text-secondary)", fontSize: 10 }}>retries</span>
         </div>
         <div>
           <strong style={{ color: "var(--text-primary)" }}>{runState.review.clean_room_ok}</strong>{" "}
-          <span style={{ color: "var(--text-dim)", fontSize: 9 }}>clean-room</span>
+          <span style={{ color: "var(--text-secondary)", fontSize: 10 }}>clean-room</span>
         </div>
       </div>
 
@@ -37,7 +37,7 @@ export const VerifyPanel: React.FC = () => {
         <div className="bar-fill" style={{ width: `${termPct}%`, background: termPct === 100 ? "var(--emerald)" : "var(--blue)" }} />
       </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "var(--text-dim)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "var(--text-secondary)" }}>
         <span>{formatDurationMs(wallMs)} elapsed</span>
         <span>{kpis.tasksTerminal}/{kpis.taskTotal} tasks finished</span>
       </div>

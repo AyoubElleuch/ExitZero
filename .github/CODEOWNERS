@@ -1,0 +1,9 @@
+# CI, evals, and releases. Workflows hold GITHUB_TOKEN / publish permissions,
+# making this path the CI and release security boundary.
+/.github/ @AyoubElleuch
+
+# Local execution guards and secret scrubbing (AST guard, subprocess limits, export scrubber).
+/backend/guard.py @AyoubElleuch
+/backend/sandbox.py @AyoubElleuch
+/backend/scrub.py @AyoubElleuch
+/SECURITY.md @AyoubElleuch

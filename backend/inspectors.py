@@ -13,6 +13,7 @@ from backend.pack import load_pack
 from backend.prompts import SYSTEM_PROMPT_TEMPLATE
 from backend.recorder import read_events
 from backend.state import fold_events, r8
+from backend.stream_metrics import aggregate_stream_measurements
 
 HEAD_CAP = 6 * 1024
 TAIL_CAP = 18 * 1024
@@ -171,6 +172,7 @@ def build_task_inspector(run_dir: Path, task_id: str) -> dict[str, Any]:
                 "cost_source": llm_d.get("cost_source") or "unavailable",
                 "latency_ms": llm_d.get("latency_ms"),
                 "ttft_ms": llm_d.get("ttft_ms"),
+                "stream_timing": llm_d.get("stream_timing"),
                 "provider_request_id": llm_d.get("provider_request_id"),
                 "finish_reason": llm_d.get("finish_reason"),
                 "http_retries": int(llm_d.get("http_retries") or 0),
@@ -274,6 +276,8 @@ def build_overview_inspector(run_dir: Path) -> dict[str, Any]:
                     "cost_source": d["cost_source"],
                     "latency_ms": d["latency_ms"],
                     "ttft_ms": d.get("ttft_ms"),
+                    "stream_timing": d.get("stream_timing"),
+                    "ok": d.get("ok", False),
                     "provider_request_id": d.get("provider_request_id"),
                     "started_t_ms": call_starts.get(cid, max(0, int(ev["t_ms"]) - int(d["latency_ms"]))),
                     "ended_t_ms": int(ev["t_ms"]),
@@ -335,6 +339,7 @@ def build_overview_inspector(run_dir: Path) -> dict[str, Any]:
         },
         "cost": state["cost"],
         "llm_calls": llm_calls,
+        "stream_metrics": aggregate_stream_measurements([call for call in llm_calls if call.get("purpose") in ("code", "repair")]),
         "provenance": {
             "events_sha256_raw_prefix": prov.get("events_sha256_raw_prefix"),
             "exported_events_sha256": prov.get("exported_events_sha256"),
@@ -350,93 +355,110 @@ def build_bench_summary(
     pack_id: str = "core-72",
     pack_hash: Optional[str] = None,
     generated_from: str = "local_recorded_runs",
+    configured_models: Optional[list[dict[str, Any]]] = None,
 ) -> dict[str, Any]:
-    """Aggregate completed multi-lane runs for pack_id grouped by executor_model."""
-    grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
-    resolved_pack_hash = pack_hash
+    """Aggregate completed runs only within the same benchmark settings.
 
+    Configured models are a separate unranked roster: unavailable, unmeasured,
+    cancelled or diagnostic runs must never become fabricated leaderboard zeros.
+    """
+    grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    latest: dict[str, dict[str, Any]] = {}
+    resolved_pack_hash = pack_hash
+    roster = {m["id"]: m for m in configured_models or []}
+    pack = load_pack(pack_id, tasks_dir=PROJECT_ROOT / "tasks")
     for rdir in sorted(run_dirs, reverse=True):
         manifest = _load_json_if_exists(rdir / "manifest.json")
-        if not isinstance(manifest, dict):
-            continue
-        if manifest.get("pack_id") != pack_id:
-            continue
-        if manifest.get("status") != "completed":
-            continue
-        cfg = manifest.get("config") or {}
-        if int(cfg.get("lane_count") or 10) == 1:
-            continue  # Exclude 1-lane baselines from multi-lane bench bars
-        if pack_hash and manifest.get("pack_hash") != pack_hash:
+        if not isinstance(manifest, dict) or manifest.get("pack_id") != pack_id:
             continue
         if resolved_pack_hash is None:
             resolved_pack_hash = manifest.get("pack_hash")
-
-        tot = manifest.get("totals") or {}
-        summary = _load_json_if_exists(rdir / "summary.json") or {}
-        model_id = (manifest.get("models") or {}).get("executor")
-        if not model_id:
+        if resolved_pack_hash and manifest.get("pack_hash") != resolved_pack_hash:
             continue
-        effort = str(cfg.get("effort") or "low")
-        grouped.setdefault((model_id, effort), []).append(
-            {
-                "run_id": manifest.get("run_id") or rdir.name,
-                "started_at": manifest.get("started_at") or "",
-                "checks_passed": int(tot.get("checks_passed") or 0),
-                "tasks_verified": int(tot.get("tasks_verified") or 0),
-                "task_count": int(tot.get("task_count") or 18),
-                "first_pass_tasks": int(tot.get("first_pass_tasks") or 0),
-                "cost_usd": float(tot.get("cost_usd") or 0.0),
-                "wall_time_ms": int(tot.get("wall_time_ms") or manifest.get("wall_time_ms") or 0),
-                "tasks": summary.get("tasks") or {},
-            }
-        )
+        model_id = (manifest.get("models") or {}).get("executor")
+        if not model_id or (configured_models is not None and model_id not in roster):
+            continue
+        cfg = manifest.get("config") or {}
+        tot = manifest.get("totals") or {}
+        run_id = manifest.get("run_id") or rdir.name
+        status = "diagnostic_only" if manifest.get("diagnostic_only") or (manifest.get("provenance") or {}).get("diagnostic_only") else manifest.get("status")
+        started = manifest.get("started_at") or ""
+        if model_id not in latest or started > latest[model_id]["started_at"]:
+            latest[model_id] = {"run_id": run_id, "started_at": started, "status": status,
+                                "checks_passed": tot.get("checks_passed"), "check_count": pack.check_count}
+        if status != "completed" or cfg.get("lane_count") == 1:
+            continue
+        # Preserve distinct slots, lane count, effort, token cap, retry/review and
+        # prompt settings. Unknown configuration is never grouped with another run.
+        keys = ("lane_count", "concurrency_cap", "effort", "max_output_tokens", "budget_usd", "max_attempts", "pytest_timeout_s", "llm_review", "cache_ttl", "prompt_options")
+        comparison = {key: cfg.get(key) for key in keys}
+        comparison["configured_runtime_effort_at_start"] = manifest.get("configured_runtime_effort_at_start")
+        comparison_complete = all(key in cfg and cfg[key] is not None for key in keys)
+        cohort_key = json.dumps(comparison, sort_keys=True, separators=(",", ":")) if comparison_complete else f"unknown:{run_id}"
+        summary = _load_json_if_exists(rdir / "summary.json") or {}
+        metrics = manifest.get("stream_metrics")
+        if not isinstance(metrics, dict):
+            # Older WAL has no timing; never infer decode from token count/TTFT.
+            try:
+                calls = [e["data"] for e in read_events(rdir) if e["type"] == "llm_call_finished" and e["data"].get("purpose") in ("code", "repair")]
+            except (OSError, ValueError):
+                calls = []
+            metrics = aggregate_stream_measurements(calls)
+            if not calls and tot.get("llm_calls"):
+                metrics["total_calls"] = int(tot["llm_calls"])
+        wall = int(tot.get("wall_time_ms") or manifest.get("wall_time_ms") or 0)
+        verified = int(tot.get("tasks_verified") or 0)
+        recorded_output = (tot.get("tokens") or {}).get("output")
+        grouped.setdefault((model_id, cohort_key), []).append({
+            "run_id": run_id, "started_at": started, "config": comparison, "comparable": comparison_complete,
+            "checks_passed": int(tot.get("checks_passed") or 0), "tasks_verified": verified,
+            "task_count": int(tot.get("task_count") or len(pack.task_ids)), "first_pass_tasks": tot.get("first_pass_tasks"),
+            "cost_usd": float(tot.get("cost_usd") or 0.0), "wall_time_ms": wall,
+            "tasks_per_min": verified * 60000.0 / wall if wall > 0 else None,
+            # Run-wide effective recorded output includes tests, waits and retries;
+            # never label it decode. Some calls in legacy records lack reported usage.
+            "recorded_run_output_tps": recorded_output * 1000.0 / wall if isinstance(recorded_output, int) and recorded_output > 0 and wall > 0 else None,
+            "stream_metrics": metrics, "tasks": summary.get("tasks") or {},
+        })
 
-    pack = load_pack(pack_id, tasks_dir=PROJECT_ROOT / "tasks")
-    models_out: list[dict[str, Any]] = []
-    for (model_id, effort), runs in grouped.items():
+    def median_present(values):
+        values = [v for v in values if isinstance(v, (int, float))]
+        return round(statistics.median(values), 3) if values else None
+
+    models_out = []
+    for (model_id, cohort_key), runs in grouped.items():
         runs.sort(key=lambda r: r["started_at"], reverse=True)
         n = len(runs)
-        med_checks = statistics.median(r["checks_passed"] for r in runs)
-        mean_checks = round(sum(r["checks_passed"] for r in runs) / n, 2)
-        med_tasks = statistics.median(r["tasks_verified"] for r in runs)
-        mean_cost = r8(sum(r["cost_usd"] for r in runs) / n)
-        med_wall = int(round(statistics.median(r["wall_time_ms"] for r in runs)))
-        mean_fp = round(
-            sum((r["first_pass_tasks"] / max(1, r["task_count"])) * 100.0 for r in runs) / n,
-            1,
-        )
-
-        matrix = []
-        for tid in pack.task_ids:
-            ok_count = sum(1 for r in runs if (r["tasks"].get(tid) or {}).get("verified") is True)
-            matrix.append({"task_id": tid, "pass_rate": round(ok_count / n, 3)})
-
-        base_short = model_id.split("/")[-1].split("::")[-1][:18]
-        short = f"{base_short} ({effort})"
-        models_out.append(
-            {
-                "model": model_id,
-                "effort": effort,
-                "short_label": short,
-                "n_runs": n,
-                "median_checks_passed": med_checks,
-                "mean_checks_passed": mean_checks,
-                "median_tasks_verified": med_tasks,
-                "mean_cost_usd": mean_cost,
-                "median_wall_time_ms": med_wall,
-                "mean_first_pass_pct": mean_fp,
-                "task_pass_matrix": matrix,
-                "run_ids": [r["run_id"] for r in runs],
-                "latest_run_id": runs[0]["run_id"],
-            }
-        )
-
-    models_out.sort(key=lambda m: (-m["median_checks_passed"], m["mean_cost_usd"]))
+        cfg = runs[0]["config"]
+        fp = [100.0 * r["first_pass_tasks"] / r["task_count"] for r in runs if isinstance(r["first_pass_tasks"], int) and r["task_count"] > 0]
+        matrix = [{"task_id": tid, "pass_rate": round(sum((r["tasks"].get(tid) or {}).get("verified") is True for r in runs) / n, 3)} for tid in pack.task_ids]
+        models_out.append({
+            "model": model_id, "effort": cfg["effort"], "effort_kind": "requested",
+            "short_label": roster.get(model_id, {}).get("label") or model_id.split("/")[-1].split("::")[-1][:18],
+            "cohort_key": cohort_key, "comparison_config": cfg, "comparable": runs[0]["comparable"],
+            "n_runs": n, "median_checks_passed": statistics.median(r["checks_passed"] for r in runs),
+            "mean_checks_passed": round(sum(r["checks_passed"] for r in runs) / n, 2),
+            "median_checks_pct": round(statistics.median(r["checks_passed"] for r in runs) * 100 / pack.check_count, 1) if pack.check_count else None,
+            "median_tasks_verified": statistics.median(r["tasks_verified"] for r in runs),
+            "mean_cost_usd": r8(sum(r["cost_usd"] for r in runs) / n),
+            "median_wall_time_ms": int(round(statistics.median(r["wall_time_ms"] for r in runs))),
+            "mean_first_pass_pct": round(sum(fp) / len(fp), 1) if fp else None,
+            "median_tasks_per_min": median_present(r["tasks_per_min"] for r in runs),
+            "median_recorded_run_output_tps": median_present(r["recorded_run_output_tps"] for r in runs),
+            "median_stream_tps": median_present(r["stream_metrics"].get("median_stream_tps") for r in runs),
+            "median_aggregate_stream_tps": median_present(r["stream_metrics"].get("aggregate_stream_tps") for r in runs),
+            "measured_calls": sum(int(r["stream_metrics"].get("measured_calls") or 0) for r in runs),
+            "total_calls": sum(int(r["stream_metrics"].get("total_calls") or 0) for r in runs),
+            "task_pass_matrix": matrix, "run_ids": [r["run_id"] for r in runs], "latest_run_id": runs[0]["run_id"],
+        })
+    # Sort inside cohorts only; there is no universal rank across unlike settings.
+    models_out.sort(key=lambda m: (m["cohort_key"], -m["median_checks_passed"], m["mean_cost_usd"]))
     return {
-        "pack_id": pack_id,
-        "pack_hash": resolved_pack_hash or pack.pack_hash,
-        "generated_from": generated_from,
+        "pack_id": pack_id, "pack_hash": resolved_pack_hash or pack.pack_hash,
+        "generated_from": generated_from, "check_count": pack.check_count, "task_count": len(pack.task_ids),
         "models": models_out,
+        "configured_models": [{"id": mid, "label": m.get("label") or mid, "availability": m.get("availability") or "unknown",
+                               "configured_runtime_effort": m.get("configured_runtime_effort"), "latest_run": latest.get(mid)} for mid, m in roster.items()],
     }
 
 

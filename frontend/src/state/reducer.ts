@@ -432,6 +432,7 @@ export function applyEvent(state: RunState, ev: RunEnvelope): RunState {
       output_tokens: tok.output,
       cost_usd: r8(d.cost_usd),
       latency_ms: d.latency_ms,
+      ...(d.stream_timing != null ? { stream_timing: d.stream_timing } : {}),
       started_t_ms: startedT,
       ended_t_ms: t_ms,
     });

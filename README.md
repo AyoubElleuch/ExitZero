@@ -183,3 +183,41 @@ These reduce risk, but they are **not a hardened sandbox**. Read [SECURITY.md](S
 PRs are welcome. Check [CONTRIBUTING.md](CONTRIBUTING.md) for dev setup and tests, and [ARCHITECTURE.md](ARCHITECTURE.md) for how the scheduler, runner, and HUD fit together.
 
 Licensed under [MIT](LICENSE).
+
+### Private model roster and stream-rate benchmark
+
+For a private OpenAI-compatible endpoint, optionally set `CUSTOM_MODEL_PROFILES`
+to a JSON list of configured model IDs, labels, and optional operator-declared
+runtime effort (see `.env.example`). This activates custom-only provider
+discovery: only matching IDs currently listed by the endpoint can start a run.
+Known IDs absent from discovery remain visible as offline; failed discovery is
+shown as unknown rather than assuming availability. No public catalog/key
+settings are used in this mode. The upstream endpoint remains the operator's
+responsibility (enforce private routing and isolation there). An optional
+`CUSTOM_CONCURRENCY_CAP` bounds run concurrency.
+
+Benchmark comparisons group completed runs with the same pack hash, requested
+effort, lane/slot settings, token cap, budget, retry/time-limit and prompt/review
+settings. Missing configuration is not ranked across cohorts. Cancelled and
+diagnostic-only records do not become leaderboard scores.
+The displayed runtime effort is operator-declared, not proof of actual model
+reasoning or an API parameter.
+
+* **Observed stream t/s (approximate)** uses provider-reported output tokens
+  divided by the client-observed interval from the first to last non-empty
+  generated delta. Separate content and reasoning windows are recorded. It
+  excludes role/usage/finish frames and time before the first or after the last
+  delta. SSE messages can contain multiple tokens, and buffering or client
+  delays can distort timings; this is not exact engine decode throughput.
+* **Aggregate stream t/s** sums qualified output tokens and divides by the
+  union of their overlapping active-generation windows within one run; coverage
+  shows measured/finished executor calls. Single-delta, buffered/very short,
+  incomplete, non-streaming, ambiguous reasoning-token accounting or missing/partially unobserved usage is not assigned
+  a decode estimate.
+* **Recorded run output/s** divides recorded output tokens by total wall time,
+  including verification, waiting and retries. Older runs without observed
+  windows retain their original quality/effective-run measurements with stream
+  rate unavailable.
+
+No historical timing is fabricated. A provider with an actual decode counter is
+needed for precise engine-side token timing.

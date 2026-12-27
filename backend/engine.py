@@ -32,11 +32,13 @@ from backend.recorder import (
     RunRecorder,
     compute_prefix_sha256,
     make_run_id,
+    read_events,
     utc_now_iso_ms,
     write_json_atomic,
 )
 from backend.sandbox import ActiveSandboxRegistry, SandboxResult, run_pytest_sandbox
 from backend.state import apply_event, initial_state, r8
+from backend.stream_metrics import aggregate_stream_measurements
 
 
 @dataclass
@@ -477,6 +479,7 @@ class RunEngine:
                             "gateway_request_id": call_res.gateway_request_id,
                             "latency_ms": call_res.latency_ms,
                             "ttft_ms": call_res.ttft_ms,
+                            "stream_timing": call_res.stream_timing,
                             "tokens": call_res.tokens,
                             "cost_usd": call_res.cost_usd,
                             "cost_source": call_res.cost_source,
@@ -500,6 +503,7 @@ class RunEngine:
                             "provider_request_id": call_res.provider_request_id,
                             "latency_ms": call_res.latency_ms,
                             "ttft_ms": call_res.ttft_ms,
+                            "stream_timing": call_res.stream_timing,
                             "tokens": call_res.tokens,
                             "cost_usd": r8(call_res.cost_usd),
                             "cost_source": call_res.cost_source,
@@ -1013,6 +1017,7 @@ class RunEngine:
                     "provider_request_id": res.provider_request_id,
                     "latency_ms": res.latency_ms,
                     "ttft_ms": res.ttft_ms,
+                    "stream_timing": res.stream_timing,
                     "tokens": res.tokens,
                     "cost_usd": r8(res.cost_usd),
                     "cost_source": res.cost_source,
@@ -1113,6 +1118,7 @@ class RunEngine:
                 "orchestrator": self.orchestrator_model if self.cfg.llm_review else None,
             },
             "config": cfg_dict,
+            "configured_runtime_effort_at_start": self.settings.local_profiles().get(self.executor_model, {}).get("runtime_effort"),
             "pricing_snapshot": pricing_snap,
             "runner": runner_info,
             "baseline_run_id": self.cfg.baseline_run_id,
@@ -1261,6 +1267,9 @@ class RunEngine:
         self._manifest["ended_at"] = utc_now_iso_ms()
         self._manifest["wall_time_ms"] = wall_ms
         self._manifest["totals"] = totals
+        self._manifest["stream_metrics"] = aggregate_stream_measurements([
+            e["data"] for e in read_events(self.run_dir) if e["type"] == "llm_call_finished" and e["data"].get("purpose") in ("code", "repair")
+        ])
         self._manifest["provenance"]["events_sha256_raw_prefix"] = prefix_sha
         write_json_atomic(self.run_dir / "manifest.json", self._manifest)
         write_json_atomic(self.run_dir / "summary.json", self.state)

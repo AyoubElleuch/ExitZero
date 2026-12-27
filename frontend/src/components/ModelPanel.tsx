@@ -143,7 +143,11 @@ export const ModelPanel: React.FC = () => {
           </button>
         </div>
 
-        {availableEfforts.length === 0 ? (
+        {appConfig?.custom_only ? (
+          <div className="effort-none-pill" title="Custom API effort is not enforced by ExitZero; this is operator-declared runtime metadata.">
+            runtime · {catalogItem?.configured_runtime_effort || "unknown"}
+          </div>
+        ) : availableEfforts.length === 0 ? (
           <div
             className="effort-none-pill"
             title="This model does not advertise a reasoning parameter in the API"

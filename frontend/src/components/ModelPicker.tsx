@@ -76,7 +76,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
   const allItems: CatalogModelItem[] = useMemo(() => {
     const byId = new Map<string, CatalogModelItem>();
     for (const item of catalogModels) {
-      byId.set(item.id, item);
+      if (!appConfig?.custom_only || item.id in appConfig.models) byId.set(item.id, item);
     }
     if (appConfig?.models) {
       for (const [id, m] of Object.entries(appConfig.models)) {
@@ -89,6 +89,8 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
             context_length: m.context_length,
             pricing: m.pricing,
             curated: true,
+            availability: m.availability,
+            configured_runtime_effort: m.configured_runtime_effort,
           });
         }
       }
@@ -207,6 +209,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
   }, [allItems, query, favSet, providerFilter]);
 
   const selectModelId = (id: string) => {
+    if (appConfig?.custom_only && allItems.find((m) => m.id === id)?.availability !== "available") return;
     onChange(id);
     if (!IS_STATIC_REPLAY) {
       fetch("/api/user-data/preferences", {
@@ -221,6 +224,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
   const renderRow = (m: CatalogModelItem) => {
     const isSelected = m.id === value;
     const isFav = favSet.has(m.id);
+    const unavailable = appConfig?.custom_only && m.availability !== "available";
     const inP = m.pricing?.input_per_m;
     const outP = m.pricing?.output_per_m;
     const priceText =
@@ -233,7 +237,9 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
       <div
         key={m.id}
         className={`mp-row ${isSelected ? "selected" : ""}`}
-        onClick={() => selectModelId(m.id)}
+        onClick={() => !unavailable && selectModelId(m.id)}
+        aria-disabled={!!unavailable}
+        style={unavailable ? { opacity: 0.6, cursor: "not-allowed" } : undefined}
       >
         <div className="mp-row-main">
           <div className="mp-row-top">
@@ -247,6 +253,8 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
             <span className="mp-row-id">{m.id}</span>
             <span className="mp-row-meta">
               {priceText} · {formatContext(m.context_length)}
+              {m.availability && ` · ${m.availability}`}
+              {m.configured_runtime_effort && ` · configured ${m.configured_runtime_effort}`}
             </span>
           </div>
         </div>
@@ -265,7 +273,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
 
   const trimmedQ = query.trim();
   const canUseManualId =
-    trimmedQ.length > 0 &&
+    !appConfig?.custom_only && trimmedQ.length > 0 &&
     DIRECT_OR_SLUG_RE.test(trimmedQ) &&
     !allItems.some((m) => m.id === trimmedQ);
 

@@ -1,0 +1,63 @@
+name: ExitZero Model Eval (CI Gate)
+
+on:
+  workflow_dispatch:
+    inputs:
+      pack:
+        description: "Benchmark pack ID (core-72, hard-72, extreme-72, custom)"
+        required: true
+        default: "core-72"
+      model:
+        description: "Model ID (e.g. openai::gpt-4o-mini or anthropic::claude-sonnet-4-5)"
+        required: true
+        default: "openai::gpt-4o-mini"
+      min_pass:
+        description: "Minimum check pass percentage (0-100)"
+        required: true
+        default: "90"
+      budget:
+        description: "Max budget in USD"
+        required: true
+        default: "1.00"
+      max_cost:
+        description: "Optional CI gate: max allowed cost in USD"
+        required: false
+        default: "0.75"
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run ExitZero CI Regression Eval
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python -m backend.cli ci \
+            --pack "${{ inputs.pack }}" \
+            --model "${{ inputs.model }}" \
+            --min-pass "${{ inputs.min_pass }}" \
+            --budget "${{ inputs.budget }}" \
+            --max-cost "${{ inputs.max_cost }}" \
+            --json-out ci-report.json \
+            --markdown-out ci-summary.md
+
+      - name: Upload CI Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exitzero-ci-report
+          path: |
+            ci-report.json
+            ci-summary.md

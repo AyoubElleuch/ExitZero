@@ -1,13 +1,14 @@
-"""Headless CLI for ExitZero (`python -m backend.cli <smoke|verify-pack|run|list>`)."""
+"""Headless CLI for ExitZero (`python -m backend.cli <smoke|verify-pack|run|ci|list|export>`)."""
 
 from __future__ import annotations
 
 import argparse
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from rich.console import Console
 from rich.panel import Panel
@@ -22,6 +23,98 @@ from backend.state import fold_events, format_log_line
 from backend.verify_pack import verify_pack
 
 console = Console()
+
+
+def evaluate_ci_gates(
+    *,
+    status: str,
+    checks_passed: int,
+    check_count: int,
+    tasks_verified: int,
+    task_count: int,
+    cost_usd: float,
+    wall_time_ms: int,
+    min_pass_pct: float = 100.0,
+    max_cost_usd: Optional[float] = None,
+    max_wall_s: Optional[float] = None,
+) -> dict[str, Any]:
+    """Evaluate pass/cost/time regression gates and return structured CI verdict."""
+    pass_pct = round((checks_passed / max(1, check_count)) * 100.0, 2)
+    wall_s = round(wall_time_ms / 1000.0, 2)
+    gates: list[dict[str, Any]] = []
+
+    gates.append(
+        {
+            "name": "status",
+            "ok": status == "completed",
+            "actual": status,
+            "threshold": "completed",
+        }
+    )
+    gates.append(
+        {
+            "name": "pass_rate",
+            "ok": pass_pct >= min_pass_pct,
+            "actual": f"{pass_pct:.1f}% ({checks_passed}/{check_count})",
+            "threshold": f">= {min_pass_pct:.1f}%",
+        }
+    )
+    if max_cost_usd is not None:
+        gates.append(
+            {
+                "name": "max_cost",
+                "ok": cost_usd <= max_cost_usd,
+                "actual": f"${cost_usd:.4f}",
+                "threshold": f"<= ${max_cost_usd:.4f}",
+            }
+        )
+    if max_wall_s is not None:
+        gates.append(
+            {
+                "name": "max_wall_time",
+                "ok": wall_s <= max_wall_s,
+                "actual": f"{wall_s:.1f}s",
+                "threshold": f"<= {max_wall_s:.1f}s",
+            }
+        )
+
+    passed = all(g["ok"] for g in gates)
+    return {
+        "passed": passed,
+        "status": status,
+        "pass_pct": pass_pct,
+        "checks_passed": checks_passed,
+        "check_count": check_count,
+        "tasks_verified": tasks_verified,
+        "task_count": task_count,
+        "cost_usd": round(cost_usd, 6),
+        "wall_time_s": wall_s,
+        "gates": gates,
+    }
+
+
+def _format_ci_markdown(report: dict[str, Any]) -> str:
+    badge = "PASS" if report["passed"] else "FAIL"
+    lines = [
+        f"## ExitZero CI Eval — {badge}",
+        "",
+        f"- **Run ID**: `{report['run_id']}`",
+        f"- **Pack**: `{report['pack_id']}`",
+        f"- **Model**: `{report['model']}` (`effort={report['effort']}`)",
+        f"- **Score**: **{report['checks_passed']}/{report['check_count']}** checks ({report['pass_pct']:.1f}%) · {report['tasks_verified']}/{report['task_count']} tasks",
+        f"- **Cost / Time**: `${report['cost_usd']:.4f}` · `{report['wall_time_s']:.1f}s`",
+        "",
+        "| Gate | Result | Actual | Threshold |",
+        "|------|--------|--------|-----------|",
+    ]
+    for g in report["gates"]:
+        mark = "PASS" if g["ok"] else "FAIL"
+        lines.append(f"| `{g['name']}` | **{mark}** | {g['actual']} | {g['threshold']} |")
+    failed_tasks = report.get("failed_tasks") or []
+    if failed_tasks:
+        lines.extend(["", f"**Failed tasks ({len(failed_tasks)}):** " + ", ".join(f"`{t}`" for t in failed_tasks)])
+    lines.append("")
+    return "\n".join(lines)
 
 
 def _cmd_verify_pack(args: argparse.Namespace) -> int:
@@ -125,6 +218,124 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return 0 if tot.get("status") == "completed" else 1
 
 
+def _cmd_ci(args: argparse.Namespace) -> int:
+    settings = Settings()
+    reg = load_models_config(settings)
+
+    if args.from_run:
+        rdir = settings.runs_dir / args.from_run
+        mpath = rdir / "manifest.json"
+        if not mpath.exists():
+            console.print(f"[red]Run not found: {args.from_run}[/red]")
+            return 2
+        m = json.loads(mpath.read_text(encoding="utf-8"))
+        tot = m.get("totals") or {}
+        spath = rdir / "summary.json"
+        state = json.loads(spath.read_text(encoding="utf-8")) if spath.exists() else fold_events(read_events(rdir))
+        run_id = str(m.get("run_id") or args.from_run)
+        pack_id = str(m.get("pack_id") or (state.get("config") or {}).get("pack_id") or "core-72")
+        model_id = str((m.get("models") or {}).get("executor") or "unknown")
+        effort = str(m.get("effort") or (state.get("config") or {}).get("effort") or "low")
+        status = str(m.get("status") or state.get("status") or "unknown")
+        task_count = int(tot.get("task_count") or state.get("task_count") or 18)
+        check_count = task_count * 4
+        checks_passed = int(tot.get("checks_passed") or 0)
+        tasks_verified = int(tot.get("tasks_verified") or 0)
+        cost_usd = float(tot.get("cost_usd") or 0.0)
+        wall_ms = int(tot.get("wall_time_ms") or m.get("wall_time_ms") or state.get("wall_time_ms") or 0)
+        failed_tasks = [tid for tid, t in (state.get("tasks") or {}).items() if not t.get("verified")]
+    else:
+        if args.pack_file:
+            from backend.custom_pack import import_custom_pack_bundle
+
+            bundle = json.loads(Path(args.pack_file).read_text(encoding="utf-8"))
+            import_custom_pack_bundle(bundle, mode="replace", tasks_dir=settings.tasks_dir)
+            pack_id = "custom"
+        else:
+            pack_id = args.pack
+
+        model_id = args.model or settings.executor_model or reg.default_executor_model
+        effort = args.effort
+        cfg = RunConfig(
+            pack_id=pack_id,
+            executor_model=model_id,
+            lane_count=args.lanes,
+            concurrency_cap=args.concurrency,
+            effort=effort,
+            max_output_tokens=args.max_tokens,
+            budget_usd=args.budget,
+            pytest_timeout_s=args.timeout,
+            llm_review=False,
+        )
+
+        def _on_ev(ev: dict[str, Any]) -> None:
+            if args.quiet:
+                return
+            line = format_log_line(ev)
+            if line is None:
+                return
+            console.print(f"[{ev['t_ms']/1000:6.2f}s] {line['text']}")
+
+        engine = RunEngine(settings, cfg, registry=reg, on_event=_on_ev)
+        state = asyncio.run(engine.run())
+        tot = state.get("totals") or {}
+        run_id = engine.run_id
+        status = str(tot.get("status") or state.get("status") or "unknown")
+        task_count = int(tot.get("task_count") or state.get("task_count") or 18)
+        check_count = task_count * 4
+        checks_passed = int(tot.get("checks_passed") or 0)
+        tasks_verified = int(tot.get("tasks_verified") or 0)
+        cost_usd = float(tot.get("cost_usd") or 0.0)
+        wall_ms = int(tot.get("wall_time_ms") or state.get("wall_time_ms") or 0)
+        failed_tasks = [tid for tid, t in (state.get("tasks") or {}).items() if not t.get("verified")]
+
+    verdict = evaluate_ci_gates(
+        status=status,
+        checks_passed=checks_passed,
+        check_count=check_count,
+        tasks_verified=tasks_verified,
+        task_count=task_count,
+        cost_usd=cost_usd,
+        wall_time_ms=wall_ms,
+        min_pass_pct=args.min_pass,
+        max_cost_usd=args.max_cost,
+        max_wall_s=args.max_wall_s,
+    )
+    report = {
+        "run_id": run_id,
+        "pack_id": pack_id,
+        "model": model_id,
+        "effort": effort,
+        "failed_tasks": failed_tasks,
+        **verdict,
+    }
+
+    md = _format_ci_markdown(report)
+    if args.json_out:
+        out_p = Path(args.json_out)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if args.markdown_out:
+        out_m = Path(args.markdown_out)
+        out_m.parent.mkdir(parents=True, exist_ok=True)
+        out_m.write_text(md, encoding="utf-8")
+    gh_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if gh_summary:
+        with Path(gh_summary).open("a", encoding="utf-8") as fh:
+            fh.write("\n" + md)
+
+    table = Table(title=f"ExitZero CI Gate — {'PASS' if report['passed'] else 'FAIL'} ({run_id})")
+    table.add_column("Gate")
+    table.add_column("Status")
+    table.add_column("Actual")
+    table.add_column("Threshold")
+    for g in report["gates"]:
+        st_str = "[green]PASS[/green]" if g["ok"] else "[red]FAIL[/red]"
+        table.add_row(g["name"], st_str, str(g["actual"]), str(g["threshold"]))
+    console.print(table)
+    return 0 if report["passed"] else 1
+
+
 def _cmd_smoke(args: argparse.Namespace) -> int:
     from scripts.smoke_api import run_smoke
 
@@ -170,6 +381,25 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--llm-review", action="store_true")
     p_run.add_argument("--orchestrator-model", default=None)
     p_run.set_defaults(func=_cmd_run)
+
+    p_ci = sub.add_parser("ci", help="Run headless regression eval with pass/cost/time gates (CI mode)")
+    p_ci.add_argument("--pack", default="core-72", help="Task pack ID (core-72, hard-72, extreme-72, custom)")
+    p_ci.add_argument("--pack-file", default=None, help="Path to a shared .exitzero-pack.json bundle")
+    p_ci.add_argument("--from-run", default=None, help="Evaluate gates against an existing recorded run ID (zero LLM cost)")
+    p_ci.add_argument("--model", default=None, help="Executor model ID")
+    p_ci.add_argument("--effort", choices=["low", "medium", "high", "max"], default="low")
+    p_ci.add_argument("--max-tokens", type=int, default=4096)
+    p_ci.add_argument("--lanes", type=int, default=10)
+    p_ci.add_argument("--concurrency", type=int, default=10)
+    p_ci.add_argument("--budget", type=float, default=1.0)
+    p_ci.add_argument("--timeout", type=float, default=15.0)
+    p_ci.add_argument("--min-pass", type=float, default=90.0, help="Minimum check pass percentage (0-100)")
+    p_ci.add_argument("--max-cost", type=float, default=None, help="Maximum allowed run cost in USD")
+    p_ci.add_argument("--max-wall-s", type=float, default=None, help="Maximum allowed wall time in seconds")
+    p_ci.add_argument("--json-out", default=None, help="Write structured CI JSON report to path")
+    p_ci.add_argument("--markdown-out", default=None, help="Write Markdown summary report to path")
+    p_ci.add_argument("--quiet", action="store_true", help="Suppress per-event log lines")
+    p_ci.set_defaults(func=_cmd_ci)
 
     p_list = sub.add_parser("list", help="List recent recorded runs")
     p_list.add_argument("--limit", type=int, default=20)

@@ -1,0 +1,17 @@
+{
+  "task_id": "role_permissions",
+  "title": "Role-based workflow permissions",
+  "tag": "PERMISSIONS",
+  "difficulty": 3,
+  "signature": "export function can(role: string, action: string, isOwner: boolean): boolean;",
+  "prompt": "Use solution.ts with the exact exported types and function signature. Do not use any external libraries.\nRecognized actions: read, edit, approve, delete. Unknown action or role always denied. viewer may read only. developer may read and edit only their own items. reviewer may read and approve only other developers' items (isOwner=false). admin may perform every recognized action. Match role/action exactly and case-sensitively. Never implicitly trust unknown roles or use ownership for read permission.",
+  "entry_file": "solution.ts",
+  "language": "typescript",
+  "test_names": [
+    "test_viewer",
+    "test_developer",
+    "test_reviewer",
+    "test_admin_unknown"
+  ],
+  "pytest_timeout_s": 30.0
+}

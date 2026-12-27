@@ -1,0 +1,17 @@
+{
+  "task_id": "abort_stream",
+  "title": "Abortable asynchronous event collection",
+  "tag": "STREAM",
+  "difficulty": 4,
+  "signature": "export function collectEvents(source: AsyncIterable<number>, signal: AbortSignal): Promise<number[]>;",
+  "prompt": "Use solution.ts with the exact exported types and function signature. Do not use any external libraries.\nCollect numbers from the iterator in order until it completes. On abort, resolve with values already collected, excluding any value received after abort. If signal is already aborted, return [] without obtaining an iterator. Abort must also unblock an outstanding next() that never resolves. When abort occurs after iterator creation, invoke its optional return() exactly once for cleanup; do not wait for cleanup to finish. Suppress cleanup failures after abort. On non-abort next() failure reject with the original error unchanged. Remove the abort listener when collection finishes. Do not mutate the source or signal. Use standard JavaScript/DOM APIs.",
+  "entry_file": "solution.ts",
+  "language": "typescript",
+  "test_names": [
+    "test_normal",
+    "test_preaborted",
+    "test_abort_pending_cleanup",
+    "test_failure_propagates"
+  ],
+  "pytest_timeout_s": 30.0
+}

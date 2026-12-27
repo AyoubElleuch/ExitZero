@@ -1,0 +1,17 @@
+{
+  "task_id": "mcp_text_result",
+  "title": "Safe MCP text result presentation",
+  "tag": "MCP-ADAPTER",
+  "difficulty": 3,
+  "signature": "export type ToolResult = { isError?: boolean; content?: readonly unknown[] };\nexport function formatResult(result: ToolResult): string;",
+  "prompt": "Use solution.ts with the exact exported types and function signature. Do not use any external libraries.\nRender textual content only. For each content entry in order, if it is a non-null object whose type is exactly \"text\" and whose text is a string with nonempty trimmed content, append the trimmed text. Ignore every other item, including other types with a text field, null, primitives and empty text. Join accepted text items with one newline. If no accepted text, return \"Tool failed.\" when isError is true, otherwise \"No textual result.\". If there is accepted text and isError is true, prefix \"Error: \" once. Never stringify raw non-text results or expose arbitrary object fields.",
+  "entry_file": "solution.ts",
+  "language": "typescript",
+  "test_names": [
+    "test_text_order",
+    "test_non_text_ignored",
+    "test_error",
+    "test_empty"
+  ],
+  "pytest_timeout_s": 30.0
+}

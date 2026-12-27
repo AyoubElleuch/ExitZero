@@ -1,0 +1,17 @@
+{
+  "task_id": "config_validation",
+  "title": "Runtime configuration validation",
+  "tag": "CONFIG",
+  "difficulty": 2,
+  "signature": "type Config struct { Provider string; Port, TimeoutSeconds int; Rootless bool }\nfunc ValidateConfig(cfg Config) error",
+  "prompt": "Use package solution in solution.go. Use only the Go standard library; implement the exact types and function signature.\nValidate fields in order. Provider must be exactly docker, podman or kubernetes; otherwise error text is \"provider\". Port must be between 1 and 65535 inclusive, error \"port\". TimeoutSeconds must be between 1 and 120 inclusive, error \"timeout\". Rootless mode is not supported with kubernetes, error \"rootless\". Return nil for a valid config. Errors' text must match exactly, and first failing field wins.",
+  "entry_file": "solution.go",
+  "language": "go",
+  "test_names": [
+    "TestValidBoundaries",
+    "TestProviderExact",
+    "TestPortAndTimeout",
+    "TestRootlessRestriction"
+  ],
+  "pytest_timeout_s": 30.0
+}

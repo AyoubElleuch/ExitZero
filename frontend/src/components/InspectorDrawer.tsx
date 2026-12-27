@@ -129,7 +129,7 @@ export const InspectorDrawer: React.FC<{ dataSource: DataSource }> = ({ dataSour
           <div className="inspector-tabs">
             {(["code", "diff", "pytest", "prompt", "review"] as TaskTab[]).map((t) => (
               <button key={t} className={`pill-btn ${tab === t ? "active" : ""}`} onClick={() => setTab(t)}>
-                {t.toUpperCase()}
+                {t === "pytest" ? "TESTS" : t.toUpperCase()}
               </button>
             ))}
             {effectiveTask && effectiveTask.attempts.length > 1 && (
@@ -238,7 +238,7 @@ export const InspectorDrawer: React.FC<{ dataSource: DataSource }> = ({ dataSour
                           </div>
                         ))}
                       </div>
-                      <pre className="code-block">{activeAttempt.pytest_output || "(pytest did not run)"}</pre>
+                      <pre className="code-block">{activeAttempt.pytest_output || "(test runner did not run)"}</pre>
                     </>
                   )}
 

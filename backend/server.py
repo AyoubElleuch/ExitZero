@@ -36,6 +36,8 @@ from backend.inspectors import (
 from backend.manager import EngineManager
 from backend.models_cfg import load_models_config
 from backend.pack import list_available_packs, load_pack
+from backend.native import require_native_runner
+from backend.sandbox import SandboxError
 from backend.recorder import read_events, write_json_atomic
 from backend.state import fold_events
 from backend.ws import WsHub, handle_run_ws
@@ -223,6 +225,14 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     @app.get("/api/config")
     async def api_config() -> dict[str, Any]:
         packs = list_available_packs(tasks_dir=cfg_settings.tasks_dir)
+        import asyncio
+        availability = {}
+        for language in sorted({task.language for pack in packs for task in pack.tasks.values()} - {"python"}):
+            try:
+                await asyncio.to_thread(require_native_runner, language)
+                availability[language] = None
+            except SandboxError as exc:
+                availability[language] = str(exc)
         models_out: dict[str, Any] = {}
         pricing_source = "fallback_snapshot"
         for mid in registry.model_ids:
@@ -268,6 +278,9 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                     "pack_hash": pack.pack_hash,
                     "task_count": len(pack.task_ids),
                     "check_count": pack.check_count,
+                    "languages": sorted({t.language for t in pack.tasks.values()}),
+                    "runner_available": all(availability.get(t.language) is None for t in pack.tasks.values()),
+                    "runner_unavailable_reason": next((availability[t.language] for t in pack.tasks.values() if availability.get(t.language)), None),
                     "tasks": [
                         {
                             "task_id": tid,
@@ -275,6 +288,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                             "tag": pack.tasks[tid].tag,
                             "difficulty": pack.tasks[tid].difficulty,
                             "test_names": list(pack.tasks[tid].test_names),
+                            "language": pack.tasks[tid].language,
                         }
                         for tid in pack.task_ids
                     ],
@@ -328,6 +342,13 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                 status_code=422,
                 detail="This pack has no tests yet. Add at least one custom test before running.",
             )
+        try:
+            for language in sorted({task.language for task in loaded_pack.tasks.values()} - {"python"}):
+                # The engine repeats this preflight for headless callers (cached on success).
+                import asyncio
+                await asyncio.to_thread(require_native_runner, language)
+        except SandboxError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         if cfg_settings.custom_only:
             await registry.refresh_live_pricing(timeout_s=3.0)
         if cfg_settings.custom_only and req.concurrency_cap > registry.default_concurrency_cap:

@@ -30,7 +30,10 @@ export const BenchPanel: React.FC<{
   ).some((c) => c >= 2);
   const activePackId = bench?.pack_id || selectedPack;
   const packMeta = appConfig?.packs?.find((p) => p.pack_id === activePackId);
-  const totalChecks = bench?.check_count ?? packMeta?.check_count ?? 72;
+  const totalChecks =
+    bench?.check_count ??
+    packMeta?.check_count ??
+    (["go-24", "typescript-24"].includes(activePackId) ? 24 : 72);
   const packLabel =
     activePackId === "extreme-72"
       ? "EXTRA HARD"
@@ -38,7 +41,7 @@ export const BenchPanel: React.FC<{
         ? "HARD"
         : activePackId === "custom"
           ? (packMeta?.title || "CUSTOM").toUpperCase()
-          : "DEFAULT";
+          : activePackId === "go-24" ? "GO" : activePackId === "typescript-24" ? "TYPESCRIPT" : "DEFAULT";
 
   const handleModelClick = (model: string, runIds: string[]) => {
     if (!runIds.length || !onLoadReplay) return;

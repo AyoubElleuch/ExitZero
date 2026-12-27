@@ -1,0 +1,17 @@
+{
+  "task_id": "cleanup_plan",
+  "title": "Ownership-safe lifecycle cleanup",
+  "tag": "LIFECYCLE",
+  "difficulty": 3,
+  "signature": "type Resource struct { ID, Owner, Kind string; Preserve bool }\nfunc CleanupPlan(owner string, resources []Resource) ([]string, error)",
+  "prompt": "Use package solution in solution.go. Use only the Go standard library; implement the exact types and function signature.\nReturn resource IDs eligible for deletion, never perform deletion. Reject empty owner. Only resources whose Owner equals owner exactly and Preserve is false are candidates. Unrelated or preserved resources are ignored, including invalid records. Every candidate must have non-empty ID, unique candidate ID, and Kind one of workload, network, volume. On invalid candidate return nil,error without partial output. Order eligible IDs by Kind: workload first, network second, volume last; within each kind sort ID ascending (Go string order). Return a non-nil empty slice when none are eligible; do not mutate resources.",
+  "entry_file": "solution.go",
+  "language": "go",
+  "test_names": [
+    "TestOwnership",
+    "TestPreservation",
+    "TestOrderAndInput",
+    "TestInvalidCandidate"
+  ],
+  "pytest_timeout_s": 30.0
+}

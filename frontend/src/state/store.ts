@@ -106,7 +106,7 @@ export interface SelectedInspector {
   checkIndex?: number;
 }
 
-export type PackId = "core-72" | "hard-72" | "extreme-72" | "custom";
+export type PackId = "core-72" | "hard-72" | "extreme-72" | "go-24" | "typescript-24" | "custom";
 
 export interface HudStore {
   // Transport & mode

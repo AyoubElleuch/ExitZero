@@ -109,10 +109,60 @@ def build_repair_user_prompt(
     return "\n".join(parts)
 
 
-def build_messages(user_prompt: str, language: str = "python") -> list[dict[str, str]]:
+CHARS_PER_TOKEN_EST = 4
+
+
+def build_context_padding(target_tokens: int) -> str:
+    """Generate deterministic synthetic codebase reference context sized to ~target_tokens.
+
+    Designed for fixed 100K / 256K context-length stress benchmarks (KV-cache friendly,
+    reproducible across runs and concurrent sessions).
+    """
+    if target_tokens <= 0:
+        return ""
+    target_chars = target_tokens * CHARS_PER_TOKEN_EST
+    header = (
+        "<reference_codebase_context>\n"
+        "# Synthetic repository reference context for fixed context-length benchmarking.\n"
+        "# Focus on the Task Specification at the end of this prompt.\n\n"
+    )
+    footer = "\n</reference_codebase_context>\n\n"
+    chunks: list[str] = [header]
+    total_len = len(header) + len(footer)
+    idx = 0
+    while total_len < target_chars:
+        block = (
+            f"# --- module: pkg/service_{idx:04d}.py ---\n"
+            f"class ServiceNode{idx:04d}:\n"
+            f'    """Deterministic reference service node {idx:04d} for context-length evaluation."""\n'
+            f"    VERSION = {idx % 97 + 1}\n"
+            f"    def __init__(self, key: str, limit: int = {(idx % 16 + 1) * 64}) -> None:\n"
+            f"        self.key = key\n"
+            f"        self.limit = limit\n"
+            f"        self.state = {{'id': {idx}, 'active': True, 'retries': 0}}\n"
+            f"    def compute_digest(self, payload: str) -> int:\n"
+            f"        acc = {idx * 31 + 7}\n"
+            f"        for ch in payload:\n"
+            f"            acc = (acc * 131 + ord(ch)) & 0xFFFFFFFF\n"
+            f"        return acc % max(1, self.limit)\n\n"
+        )
+        chunks.append(block)
+        total_len += len(block)
+        idx += 1
+    chunks.append(footer)
+    return "".join(chunks)
+
+
+def build_messages(user_prompt: str, language: str = "python", *, context_tokens: int = 0) -> list[dict[str, str]]:
     """Return stateless [system, user] messages with byte-identical system prefix."""
+    sys_prompt = system_prompt(language)
+    if context_tokens > 0:
+        base_tokens = (len(sys_prompt) + len(user_prompt)) // CHARS_PER_TOKEN_EST
+        pad_tokens = max(0, context_tokens - base_tokens)
+        if pad_tokens > 0:
+            user_prompt = build_context_padding(pad_tokens) + user_prompt
     return [
-        {"role": "system", "content": system_prompt(language)},
+        {"role": "system", "content": sys_prompt},
         {"role": "user", "content": user_prompt},
     ]
 

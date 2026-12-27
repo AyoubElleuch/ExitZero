@@ -48,7 +48,7 @@ export const TokensPanel: React.FC = () => {
                 call
                   ? `${call.call_id} · ${call.task_id || "review"} · ${call.output_tokens} out · $${call.cost_usd.toFixed(
                       5
-                    )} · ${call.latency_ms}ms`
+                    )} · ${call.latency_ms}ms · observed stream t/s ${call.stream_timing?.observed_stream_tps?.toFixed(1) ?? "N/A"} (${call.stream_timing?.status ?? "unrecorded"})`
                   : "empty slot"
               }
               style={{

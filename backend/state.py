@@ -476,6 +476,7 @@ def apply_event(state: dict[str, Any], ev: dict[str, Any]) -> dict[str, Any]:
                 "output_tokens": tok["output"],
                 "cost_usd": r8(d["cost_usd"]),
                 "latency_ms": d["latency_ms"],
+                **({"stream_timing": d["stream_timing"]} if d.get("stream_timing") is not None else {}),
                 "started_t_ms": started_t,
                 "ended_t_ms": t_ms,
             }

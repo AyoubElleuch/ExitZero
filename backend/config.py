@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import json
 import re
 from pathlib import Path
 from typing import Literal, Optional
@@ -32,6 +33,8 @@ class Settings(BaseSettings):
     custom_api_base_url: Optional[str] = Field(default=None, alias="CUSTOM_API_BASE_URL")
     custom_api_key: Optional[str] = Field(default=None, alias="CUSTOM_API_KEY")
     custom_provider_name: str = Field(default="Private", alias="CUSTOM_PROVIDER_NAME")
+    custom_model_profiles: Optional[str] = Field(default=None, alias="CUSTOM_MODEL_PROFILES")
+    custom_concurrency_cap: Optional[int] = Field(default=None, alias="CUSTOM_CONCURRENCY_CAP", ge=1, le=10)
 
     executor_model: Optional[str] = Field(default=None, alias="EXECUTOR_MODEL")
     orchestrator_model: Optional[str] = Field(default=None, alias="ORCHESTRATOR_MODEL")
@@ -44,6 +47,40 @@ class Settings(BaseSettings):
     port: int = Field(default=8741, alias="PORT", ge=1, le=65535)
     env: Literal["production", "development"] = Field(default="production", alias="ENV")
     host: Literal["127.0.0.1"] = "127.0.0.1"
+
+    def local_profiles(self) -> dict[str, dict]:
+        """Explicit custom-only roster, including currently unavailable models.
+
+        Opt-in, so ordinary deployments keep provider discovery unchanged. Values
+        are operator-declared metadata, not observations or credentials.
+        """
+        if self.custom_model_profiles is None:
+            return {}
+        if not self.custom_api_base_url:
+            raise ValueError("CUSTOM_MODEL_PROFILES requires CUSTOM_API_BASE_URL")
+        profiles = json.loads(self.custom_model_profiles)
+        if not isinstance(profiles, list) or not profiles:
+            raise ValueError("CUSTOM_MODEL_PROFILES must be a nonempty JSON list")
+        result = {}
+        for profile in profiles:
+            if not isinstance(profile, dict) or set(profile) - {"id", "label", "runtime_effort"}:
+                raise ValueError("invalid custom model profile")
+            raw = profile.get("id")
+            if not isinstance(raw, str) or not re.fullmatch(r"[A-Za-z0-9._:/-]{1,256}", raw):
+                raise ValueError("invalid custom model id")
+            mid = "custom::" + raw
+            if mid in result:
+                raise ValueError("duplicate custom model id")
+            label = profile.get("label", raw)
+            effort = profile.get("runtime_effort")
+            if not isinstance(label, str) or not label.strip() or len(label) > 120 or (effort is not None and (not isinstance(effort, str) or not effort.strip() or len(effort) > 40)):
+                raise ValueError("invalid custom model display metadata")
+            result[mid] = {"label": label, "runtime_effort": effort}
+        return result
+
+    @property
+    def custom_only(self) -> bool:
+        return self.custom_model_profiles is not None
 
     @property
     def project_root(self) -> Path:
@@ -96,6 +133,8 @@ class Settings(BaseSettings):
         return [v for v in vals if v]
 
     def is_provider_configured(self, provider: str) -> bool:
+        if self.custom_only and provider != "custom":
+            return False
         if provider == "openrouter":
             return bool(self.openrouter_api_key)
         if provider == "openai":

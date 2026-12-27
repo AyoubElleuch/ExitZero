@@ -200,6 +200,25 @@ class WorkerProgressData(StrictModel):
     chars_per_sec: float = Field(ge=0.0)
 
 
+class DeltaWindowData(StrictModel):
+    first_ms: Optional[float] = None
+    last_ms: Optional[float] = None
+    deltas: int = Field(ge=0)
+
+
+class StreamTimingData(StrictModel):
+    status: Literal["observed", "missing_usage", "incomplete_stream", "non_streaming", "unobserved_output", "insufficient_samples", "buffered_or_too_short"]
+    streamed: bool
+    provider_output_tokens: Optional[int] = Field(default=None, ge=0)
+    request_started_ms: float = Field(ge=0)
+    response_ended_ms: float = Field(ge=0)
+    generated: DeltaWindowData
+    content: DeltaWindowData
+    reasoning: DeltaWindowData
+    observed_stream_tps: Optional[float] = Field(default=None, ge=0)
+    effective_output_tps: Optional[float] = Field(default=None, ge=0)
+
+
 class LlmCallFinishedData(StrictModel):
     call_id: str
     worker_id: Optional[str] = None
@@ -211,6 +230,7 @@ class LlmCallFinishedData(StrictModel):
     provider_request_id: Optional[str] = None
     latency_ms: int = Field(ge=0)
     ttft_ms: Optional[int] = Field(default=None, ge=0)
+    stream_timing: Optional[StreamTimingData] = None
     tokens: CallTokens
     cost_usd: float = Field(ge=0.0)
     cost_source: CostSource

@@ -15,6 +15,7 @@ import httpx
 
 from backend.config import Settings
 from backend.models_cfg import ModelProfile, ModelRegistry
+from backend.stream_metrics import StreamMeasurement, reported_output_tokens
 
 _SECRET_RE = re.compile(r"(?:sk-or-v1-[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._-]{8,})")
 
@@ -63,6 +64,7 @@ class CallResult:
     param_fallbacks: list[str] = field(default_factory=list)
     gateway_request_id: Optional[str] = None
     usage_missing: bool = False
+    stream_timing: Optional[dict[str, Any]] = None
 
 
 class AimdLimiter:
@@ -284,7 +286,6 @@ class LlmClient:
 
         if (
             stream
-            and profile.provider != "custom"
             and "stream_options" not in stripped_params
             and "stream_options" not in body
         ):
@@ -301,8 +302,11 @@ class LlmClient:
         protocol: str = "openai",
         on_progress: Optional[Callable[[int, int, float], Awaitable[None]]],
         cancel_event: Optional[asyncio.Event],
-    ) -> tuple[str, Optional[dict[str, Any]], Optional[str], Optional[str], Optional[int], Optional[str]]:
+    ) -> tuple[str, Optional[dict[str, Any]], Optional[str], Optional[str], Optional[int], Optional[str], dict[str, Any]]:
         t0 = time.perf_counter()
+        measurement = StreamMeasurement(bool(body.get("stream", True)))
+        output_reported: Optional[int] = None
+        terminal = False
         ttft_ms: Optional[int] = None
         content_parts: list[str] = []
         content_chars = 0
@@ -353,12 +357,19 @@ class LlmClient:
                             u = msg.get("usage") or {}
                             in_tok = int(u.get("input_tokens") or 0)
                             cache_read_tok = int(u.get("cache_read_input_tokens") or 0)
+                        elif etype == "message_stop":
+                            terminal = True
+                        elif etype == "content_block_start":
+                            block = evt.get("content_block") or {}
+                            if block.get("type") not in ("text", "thinking") or block.get("text") or block.get("thinking"):
+                                measurement.unobserved_output = True
                         elif etype == "content_block_delta":
                             delta = evt.get("delta") or {}
                             dtype = delta.get("type")
                             if dtype == "text_delta":
                                 c = delta.get("text") or ""
                                 if c:
+                                    measurement.observe(c, "")
                                     if ttft_ms is None:
                                         ttft_ms = int((time.perf_counter() - t0) * 1000)
                                     content_parts.append(c)
@@ -366,16 +377,21 @@ class LlmClient:
                             elif dtype == "thinking_delta":
                                 rc = delta.get("thinking") or ""
                                 if rc:
+                                    measurement.observe("", rc)
                                     if ttft_ms is None:
                                         ttft_ms = int((time.perf_counter() - t0) * 1000)
                                     reasoning_chars += len(rc)
+                            elif dtype not in ("signature_delta",):
+                                measurement.unobserved_output = True
                         elif etype == "message_delta":
                             delta = evt.get("delta") or {}
                             if delta.get("stop_reason"):
                                 finish_reason = str(delta["stop_reason"])
+                                terminal = True
                             u = evt.get("usage") or {}
                             if u.get("output_tokens") is not None:
                                 out_tok = int(u["output_tokens"])
+                                output_reported = reported_output_tokens(u["output_tokens"])
                         if on_progress is not None:
                             now = time.perf_counter()
                             total_c = content_chars + reasoning_chars
@@ -396,6 +412,8 @@ class LlmClient:
                 u = data.get("usage") or {}
                 in_tok = int(u.get("input_tokens") or 0)
                 out_tok = int(u.get("output_tokens") or 0)
+                output_reported = reported_output_tokens(u.get("output_tokens"))
+                terminal = True
                 cache_read_tok = int(u.get("cache_read_input_tokens") or 0)
                 for blk in data.get("content") or []:
                     if isinstance(blk, dict) and blk.get("type") == "text":
@@ -406,7 +424,7 @@ class LlmClient:
                 "completion_tokens": out_tok,
                 "prompt_tokens_details": {"cached_tokens": cache_read_tok},
             }
-            return "".join(content_parts), last_usage, req_id, finish_reason, ttft_ms, gw_req_id
+            return "".join(content_parts), last_usage, req_id, finish_reason, ttft_ms, gw_req_id, measurement.finish(output_reported, terminal)
 
         if body.get("stream", True):
             async with client.stream("POST", "/chat/completions", headers=headers, json=body) as resp:
@@ -435,6 +453,7 @@ class LlmClient:
                     if not payload:
                         continue
                     if payload == "[DONE]":
+                        terminal = True
                         break
                     try:
                         chunk = json.loads(payload)
@@ -446,12 +465,19 @@ class LlmClient:
                     u = chunk.get("usage")
                     if isinstance(u, dict):
                         last_usage = u
+                        output_reported = reported_output_tokens(u.get("completion_tokens"))
                     for choice in chunk.get("choices") or []:
                         if choice.get("finish_reason"):
                             finish_reason = choice["finish_reason"]
+                            terminal = True
                         delta = choice.get("delta") or {}
                         rc = delta.get("reasoning_content") or delta.get("reasoning") or ""
                         c = delta.get("content") or ""
+                        if choice.get("index", 0) != 0 or delta.get("tool_calls") or delta.get("function_call") or not isinstance(c, str) or not isinstance(rc, str):
+                            measurement.unobserved_output = True
+                        c = c if isinstance(c, str) else ""
+                        rc = rc if isinstance(rc, str) else ""
+                        measurement.observe(c, rc)
                         if (c or rc) and ttft_ms is None:
                             ttft_ms = int((time.perf_counter() - t0) * 1000)
                         if rc:
@@ -478,6 +504,8 @@ class LlmClient:
             req_id = data.get("id")
             if isinstance(data.get("usage"), dict):
                 last_usage = data["usage"]
+                output_reported = reported_output_tokens(last_usage.get("completion_tokens"))
+            terminal = True
             choices = data.get("choices") or []
             if choices:
                 finish_reason = choices[0].get("finish_reason")
@@ -487,7 +515,11 @@ class LlmClient:
                     content_parts.append(c)
                     ttft_ms = int((time.perf_counter() - t0) * 1000)
 
-        return "".join(content_parts), last_usage, req_id, finish_reason, ttft_ms, gw_req_id
+        if isinstance(last_usage, dict):
+            details = last_usage.get("completion_tokens_details") or {}
+            if isinstance(details, dict) and (details.get("reasoning_tokens") or 0) > 0 and not measurement.reasoning.deltas:
+                measurement.unobserved_output = True
+        return "".join(content_parts), last_usage, req_id, finish_reason, ttft_ms, gw_req_id, measurement.finish(output_reported, terminal)
 
     async def complete(
         self,
@@ -588,9 +620,9 @@ class LlmClient:
                         raise asyncio.TimeoutError(f"LLM call exceeded {self._call_timeout_s}s timeout")
                     if cancel_wait in done and cancel_event.is_set():
                         raise asyncio.CancelledError("Run cancelled during HTTP call")
-                    content, usage, req_id, finish_reason, ttft_ms, gw_req_id = http_task.result()
+                    content, usage, req_id, finish_reason, ttft_ms, gw_req_id, stream_timing = http_task.result()
                 else:
-                    content, usage, req_id, finish_reason, ttft_ms, gw_req_id = await asyncio.wait_for(
+                    content, usage, req_id, finish_reason, ttft_ms, gw_req_id, stream_timing = await asyncio.wait_for(
                         http_task,
                         timeout=self._call_timeout_s,
                     )
@@ -617,6 +649,7 @@ class LlmClient:
                         param_fallbacks=param_fallbacks,
                         gateway_request_id=gw_req_id,
                         usage_missing=usage_missing,
+                        stream_timing=stream_timing,
                     )
 
                 return CallResult(
@@ -636,6 +669,7 @@ class LlmClient:
                     param_fallbacks=param_fallbacks,
                     gateway_request_id=gw_req_id,
                     usage_missing=usage_missing,
+                    stream_timing=stream_timing,
                 )
 
             except asyncio.CancelledError:

@@ -106,7 +106,7 @@ Every run is saved to `runs/<run_id>/events.jsonl` so you can scrub through it l
 ### Setup & Launch
 
 ```bash
-git clone https://github.com/<your-handle>/ExitZero
+git clone https://github.com/AyoubElleuch/ExitZero
 cd ExitZero
 
 # 1. Create a Python venv (npm start picks up .venv automatically)

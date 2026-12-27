@@ -57,6 +57,10 @@ class ModelProfile:
         return self.upstream_model or self.model_id
 
 
+class ConcurrencyCapError(ValueError):
+    """Requested concurrency exceeds the configured custom-only cap."""
+
+
 class ModelRegistry:
     """Loads config/models.json and merges live model discovery across all configured providers."""
 
@@ -93,6 +97,11 @@ class ModelRegistry:
         if self._local_profiles and self._settings.custom_concurrency_cap is not None:
             return self._settings.custom_concurrency_cap
         return int(self._models_raw.get("default_concurrency_cap", 10))
+
+    def validate_concurrency_cap(self, requested: int) -> None:
+        """Reject over-cap local requests without clamping benchmark labels."""
+        if self._settings.custom_only and requested > self.default_concurrency_cap:
+            raise ConcurrencyCapError("Concurrency exceeds configured custom-only cap")
 
     @property
     def providers(self) -> dict[str, dict[str, Any]]:

@@ -194,7 +194,7 @@ Known IDs absent from discovery remain visible as offline; failed discovery is
 shown as unknown rather than assuming availability. No public catalog/key
 settings are used in this mode. The upstream endpoint remains the operator's
 responsibility (enforce private routing and isolation there). An optional
-`CUSTOM_CONCURRENCY_CAP` bounds run concurrency.
+`CUSTOM_CONCURRENCY_CAP` bounds run concurrency. HTTP, CLI run/CI and engine entry points reject requests above the cap; a sweep validates every requested session count before starting its first run. Counts are not silently reduced.
 
 Benchmark comparisons group completed runs with the same pack hash, requested
 effort, lane/slot settings, token cap, budget, retry/time-limit and prompt/review

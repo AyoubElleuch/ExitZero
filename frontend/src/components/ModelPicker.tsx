@@ -299,7 +299,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
         createPortal(
           <div
             ref={popoverRef}
-            className="mp-popover"
+            className="mp-popover mp-model-popover"
             style={{ top: popoverPos.top, left: popoverPos.left, width: popoverPos.width }}
           >
             <div className="mp-search-wrap">
@@ -407,6 +407,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
+                flexShrink: 0,
                 padding: "5px 10px",
                 borderTop: "1px solid var(--border-hairline)",
                 background: "var(--bg-inset)",

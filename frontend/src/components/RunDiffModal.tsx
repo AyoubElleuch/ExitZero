@@ -73,6 +73,7 @@ const PROVIDER_META: Record<string, { label: string; logoId: string }> = {
   openai: { label: "OpenAI", logoId: "openai" },
   google: { label: "Google", logoId: "gemini" },
   anthropic: { label: "Anthropic", logoId: "anthropic" },
+  vercel: { label: "Vercel", logoId: "vercel" },
   custom: { label: "Private", logoId: "ollama" },
 };
 
@@ -81,6 +82,7 @@ function providerFromModelId(modelId: string): { id: string; label: string; logo
   if (modelId.startsWith("openai::")) id = "openai";
   else if (modelId.startsWith("google::")) id = "google";
   else if (modelId.startsWith("anthropic::")) id = "anthropic";
+  else if (modelId.startsWith("vercel::")) id = "vercel";
   else if (modelId.startsWith("custom::")) id = "custom";
   const meta = PROVIDER_META[id] || { label: id, logoId: "ollama" };
   return { id, ...meta };

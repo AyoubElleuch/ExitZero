@@ -111,6 +111,7 @@ class ApiKeysUpdateIn(BaseModel):
     openai_base_url: Optional[str] = Field(default=None, max_length=512)
     gemini_api_key: Optional[str] = Field(default=None, max_length=512)
     anthropic_api_key: Optional[str] = Field(default=None, max_length=512)
+    vercel_api_key: Optional[str] = Field(default=None, max_length=512)
     custom_api_base_url: Optional[str] = Field(default=None, max_length=512)
     custom_api_key: Optional[str] = Field(default=None, max_length=512)
     custom_provider_name: Optional[str] = Field(default=None, max_length=64)
@@ -713,6 +714,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         "openai": ("OPENAI_BUDGET_USD", "openai_budget_usd"),
         "google": ("GEMINI_BUDGET_USD", "gemini_budget_usd"),
         "anthropic": ("ANTHROPIC_BUDGET_USD", "anthropic_budget_usd"),
+        "vercel": ("VERCEL_BUDGET_USD", "vercel_budget_usd"),
         "custom": ("CUSTOM_BUDGET_USD", "custom_budget_usd"),
     }
 
@@ -742,6 +744,8 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             return "google"
         if model_id.startswith("anthropic::"):
             return "anthropic"
+        if model_id.startswith("vercel::"):
+            return "vercel"
         if model_id.startswith("custom::"):
             return "custom"
         return "openrouter"
@@ -799,6 +803,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     def _api_keys_snapshot() -> dict[str, Any]:
         gem_key = cfg_settings.gemini_api_key or cfg_settings.google_api_key
+        vercel_key = cfg_settings.ai_gateway_api_key or cfg_settings.vercel_api_key
         usage_by = _compute_provider_spend()
         return {
             "env_file": ".env",
@@ -823,6 +828,11 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                     "configured": bool(cfg_settings.anthropic_api_key),
                     "masked": mask_secret(cfg_settings.anthropic_api_key),
                     "usage": usage_by["anthropic"],
+                },
+                "vercel": {
+                    "configured": bool(vercel_key),
+                    "masked": mask_secret(vercel_key),
+                    "usage": usage_by["vercel"],
                 },
                 "custom": {
                     "configured": bool(cfg_settings.custom_api_base_url),
@@ -871,6 +881,12 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                 cfg_settings.google_api_key = None
                 os.environ.pop("GOOGLE_API_KEY", None)
         _apply_secret(req.anthropic_api_key, "ANTHROPIC_API_KEY", "anthropic_api_key")
+        if req.vercel_api_key is not None:
+            _apply_secret(req.vercel_api_key, "AI_GATEWAY_API_KEY", "ai_gateway_api_key")
+            if req.vercel_api_key.strip() == "":
+                env_updates["VERCEL_API_KEY"] = None
+                cfg_settings.vercel_api_key = None
+                os.environ.pop("VERCEL_API_KEY", None)
         _apply_secret(req.custom_api_key, "CUSTOM_API_KEY", "custom_api_key")
 
         if req.openai_base_url is not None:

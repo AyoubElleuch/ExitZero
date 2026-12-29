@@ -44,6 +44,7 @@ export type BrandKey =
   | "internlm"
   | "snowflake"
   | "openrouter"
+  | "vercel"
   | "ollama"
   | "huggingface"
   | "generic";
@@ -63,6 +64,7 @@ const MONO_BRANDS = new Set<BrandKey>([
   "inception",
   "reka",
   "inflection",
+  "vercel",
   "ollama",
 ]);
 
@@ -112,6 +114,7 @@ const BRAND_RULES: Array<{ brand: BrandKey; patterns: RegExp }> = [
   { brand: "ollama", patterns: /ollama/ },
   { brand: "huggingface", patterns: /huggingface|hugging-face|allenai|olmo|molmo|tulu/ },
   { brand: "openrouter", patterns: /openrouter/ },
+  { brand: "vercel", patterns: /\bvercel\b/ },
 ];
 
 export function detectModelBrand(modelId?: string, label?: string): BrandKey {

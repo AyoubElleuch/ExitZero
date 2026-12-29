@@ -122,6 +122,10 @@ class EngineManager:
             any_configured = True
             key = self.settings.api_key_for_env("ANTHROPIC_API_KEY") or ""
             probe_specs.append(("anthropic", "anthropic", "https://api.anthropic.com/v1/models", {"x-api-key": key, "anthropic-version": "2023-06-01"}, True))
+        if self.settings.is_provider_configured("vercel"):
+            any_configured = True
+            key = self.settings.api_key_for_env("AI_GATEWAY_API_KEY") or ""
+            probe_specs.append(("vercel", "vercel", "https://ai-gateway.vercel.sh/v1/models", {"Authorization": f"Bearer {key}"}, True))
         if self.settings.is_provider_configured("custom") and self.settings.custom_api_base_url:
             any_configured = True
             key = self.settings.api_key_for_env("CUSTOM_API_KEY")

@@ -1075,6 +1075,11 @@
   font-family: var(--font-mono);
 }
 
+.mp-model-popover {
+  height: 380px;
+  max-height: calc(100vh - 24px);
+}
+
 .theme-swatch-mini {
   display: inline-flex;
   align-items: center;
@@ -1156,6 +1161,7 @@
   padding: 8px 10px;
   border-bottom: 1px solid var(--border-hairline);
   background: var(--bg-inset);
+  flex-shrink: 0;
 }
 
 .mp-search-input {
@@ -1193,7 +1199,9 @@
 
 .mp-list {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 4px;
 }
 
@@ -1272,7 +1280,18 @@
   padding: 6px 8px;
   border-bottom: 1px solid var(--border-hairline);
   background: var(--bg-panel);
+  flex-shrink: 0;
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.mp-prov-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.mp-prov-bar .pill-btn {
+  flex-shrink: 0;
 }
 
 .mp-prov-badge {

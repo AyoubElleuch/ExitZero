@@ -20,6 +20,7 @@ TOKEN_REGEX_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ("sk_or_token", re.compile(r"sk-or-[A-Za-z0-9_-]{10,}"), "<REDACTED>"),
     ("sk_ant_token", re.compile(r"sk-ant-[A-Za-z0-9_-]{10,}"), "<REDACTED>"),
     ("sk_token", re.compile(r"sk-[A-Za-z0-9]{16,}"), "<REDACTED>"),
+    ("vck_token", re.compile(r"vck_[A-Za-z0-9_-]{10,}"), "<REDACTED>"),
     ("gh_token", re.compile(r"(?:ghp_|gho_|ghs_|github_pat_)[A-Za-z0-9_]{16,}"), "<REDACTED>"),
     ("slack_token", re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}"), "<REDACTED>"),
     ("bearer_token", re.compile(r"(?i)Bearer\s+[A-Za-z0-9._~+/=\-]{10,}"), "Bearer <REDACTED>"),
@@ -73,8 +74,9 @@ def _collect_secret_literals(settings: Settings) -> list[str]:
                 secrets_found.add(sv)
 
     # Also read .env / Settings values since pydantic-settings does not export to os.environ
-    if settings.openrouter_api_key and len(settings.openrouter_api_key.strip()) >= 8:
-        secrets_found.add(settings.openrouter_api_key.strip())
+    for secret in settings.all_secret_values():
+        if len(secret.strip()) >= 8:
+            secrets_found.add(secret.strip())
 
     env_path = PROJECT_ROOT / ".env"
     if env_path.exists():

@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     gemini_api_key: Optional[str] = Field(default=None, alias="GEMINI_API_KEY")
     google_api_key: Optional[str] = Field(default=None, alias="GOOGLE_API_KEY")
     anthropic_api_key: Optional[str] = Field(default=None, alias="ANTHROPIC_API_KEY")
+    ai_gateway_api_key: Optional[str] = Field(default=None, alias="AI_GATEWAY_API_KEY")
+    vercel_api_key: Optional[str] = Field(default=None, alias="VERCEL_API_KEY")
     custom_api_base_url: Optional[str] = Field(default=None, alias="CUSTOM_API_BASE_URL")
     custom_api_key: Optional[str] = Field(default=None, alias="CUSTOM_API_KEY")
     custom_provider_name: str = Field(default="Private", alias="CUSTOM_PROVIDER_NAME")
@@ -43,6 +45,7 @@ class Settings(BaseSettings):
     openai_budget_usd: Optional[float] = Field(default=None, alias="OPENAI_BUDGET_USD")
     gemini_budget_usd: Optional[float] = Field(default=None, alias="GEMINI_BUDGET_USD")
     anthropic_budget_usd: Optional[float] = Field(default=None, alias="ANTHROPIC_BUDGET_USD")
+    vercel_budget_usd: Optional[float] = Field(default=None, alias="VERCEL_BUDGET_USD")
     custom_budget_usd: Optional[float] = Field(default=None, alias="CUSTOM_BUDGET_USD")
     port: int = Field(default=8741, alias="PORT", ge=1, le=65535)
     env: Literal["production", "development"] = Field(default="production", alias="ENV")
@@ -116,6 +119,8 @@ class Settings(BaseSettings):
             return self.gemini_api_key or self.google_api_key or None
         if env_name == "ANTHROPIC_API_KEY":
             return self.anthropic_api_key or None
+        if env_name in ("AI_GATEWAY_API_KEY", "VERCEL_API_KEY"):
+            return self.ai_gateway_api_key or self.vercel_api_key or None
         if env_name == "CUSTOM_API_KEY":
             return self.custom_api_key or None
         return None
@@ -128,6 +133,8 @@ class Settings(BaseSettings):
             self.gemini_api_key,
             self.google_api_key,
             self.anthropic_api_key,
+            self.ai_gateway_api_key,
+            self.vercel_api_key,
             self.custom_api_key,
         ]
         return [v for v in vals if v]
@@ -143,6 +150,8 @@ class Settings(BaseSettings):
             return bool(self.gemini_api_key or self.google_api_key)
         if provider == "anthropic":
             return bool(self.anthropic_api_key)
+        if provider == "vercel":
+            return bool(self.ai_gateway_api_key or self.vercel_api_key)
         if provider == "custom":
             return bool(self.custom_api_base_url)
         return False

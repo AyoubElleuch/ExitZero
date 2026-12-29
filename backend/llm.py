@@ -17,7 +17,7 @@ from backend.config import Settings
 from backend.models_cfg import ModelProfile, ModelRegistry
 from backend.stream_metrics import StreamMeasurement, reported_output_tokens
 
-_SECRET_RE = re.compile(r"(?:sk-or-v1-[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._-]{8,})")
+_SECRET_RE = re.compile(r"(?:sk-or-v1-[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{12,}|vck_[A-Za-z0-9_-]{8,}|Bearer\s+[A-Za-z0-9._-]{8,})")
 
 REMOVABLE_PARAMS: tuple[str, ...] = (
     "prompt_cache_options",

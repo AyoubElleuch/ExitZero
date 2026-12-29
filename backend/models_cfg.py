@@ -15,7 +15,7 @@ import httpx
 from backend.config import PROJECT_ROOT, Settings
 
 _OPENROUTER_ID_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._:-]+$")
-_DIRECT_ID_RE = re.compile(r"^(openai|google|anthropic|custom)::[A-Za-z0-9._:/-]+$")
+_DIRECT_ID_RE = re.compile(r"^(openai|google|anthropic|vercel|custom)::[A-Za-z0-9._:/-]+$")
 
 _OPENAI_EXCLUDE_TOKENS = (
     "embedding",
@@ -133,6 +133,15 @@ class ModelRegistry:
                 "api_protocol": "anthropic",
             },
         )
+        out.setdefault(
+            "vercel",
+            {
+                "label": "Vercel",
+                "base_url": "https://ai-gateway.vercel.sh/v1",
+                "api_key_env": "AI_GATEWAY_API_KEY",
+                "api_protocol": "openai",
+            },
+        )
         if self._settings.custom_api_base_url:
             out["custom"] = {
                 "label": self._settings.custom_provider_name or "Private",
@@ -152,7 +161,7 @@ class ModelRegistry:
         """Return metadata for all supported providers and whether each is configured."""
         provs = self.providers
         result: list[dict[str, Any]] = []
-        for pid in (("custom",) if self._local_profiles else ("openrouter", "openai", "google", "anthropic", "custom")):
+        for pid in (("custom",) if self._local_profiles else ("openrouter", "openai", "google", "anthropic", "vercel", "custom")):
             if pid == "custom" and not self._settings.custom_api_base_url:
                 continue
             p = provs.get(pid) or {}
@@ -229,7 +238,7 @@ class ModelRegistry:
                 }
             return list(items.values())
 
-        # 1. Direct provider discovered models (OpenAI, Google, Anthropic, Custom)
+        # 1. Direct provider discovered models (OpenAI, Google, Anthropic, Vercel, Custom)
         for mid, entry in self._direct_catalog.items():
             raw_id = mid.split("::", 1)[1] if "::" in mid else mid
             efforts = entry.get("efforts")
@@ -243,7 +252,7 @@ class ModelRegistry:
                 "context_length": entry["context_length"],
                 "pricing": entry["pricing"],
                 "efforts": efforts,
-                "curated": True,
+                "curated": entry["provider"] != "vercel",
             }
 
         # 2. Curated OpenRouter models from config/models.json
@@ -351,6 +360,28 @@ class ModelRegistry:
                 allowed_efforts=("low", "medium", "high", "max"),
                 omit_effort_if_unsupported=True,
                 api_protocol="anthropic",
+                upstream_model=raw_model,
+                requires_api_key=True,
+            )
+
+        if prov == "vercel":
+            efforts = tuple(entry.get("efforts") or ("low", "medium", "high", "max"))
+            return ModelProfile(
+                model_id=model_id,
+                provider="vercel",
+                label=label,
+                short_label=short,
+                base_url="https://ai-gateway.vercel.sh/v1",
+                api_key_env="AI_GATEWAY_API_KEY",
+                max_token_param="max_tokens",
+                effort_style="top_level",
+                omit_sampling=True,
+                extra_body={},
+                supports_cache_ttl=False,
+                context_length=ctx,
+                allowed_efforts=efforts,
+                omit_effort_if_unsupported=True,
+                api_protocol="openai",
                 upstream_model=raw_model,
                 requires_api_key=True,
             )
@@ -659,6 +690,68 @@ class ModelRegistry:
             }
         return out
 
+    async def _fetch_vercel(self, timeout_s: float) -> dict[str, dict[str, Any]]:
+        key = self._settings.api_key_for_env("AI_GATEWAY_API_KEY")
+        headers = {"Authorization": f"Bearer {key}"} if key else {}
+        try:
+            async with httpx.AsyncClient(timeout=timeout_s) as client:
+                resp = await client.get("https://ai-gateway.vercel.sh/v1/models", headers=headers)
+                resp.raise_for_status()
+                data = resp.json().get("data") or []
+        except Exception:
+            return {}
+
+        def _per_m(val: Any) -> Optional[float]:
+            if val is None or val == "":
+                return None
+            try:
+                return round(float(val) * 1_000_000, 8)
+            except (TypeError, ValueError):
+                return None
+
+        allowed_effort_vals = ("low", "medium", "high", "max")
+        out: dict[str, dict[str, Any]] = {}
+        for m in data:
+            if not isinstance(m, dict) or not m.get("id"):
+                continue
+            if m.get("type") and m.get("type") != "language":
+                continue
+            raw_id = str(m["id"])
+            ctx = int(m["context_window"]) if m.get("context_window") else 128000
+            p = m.get("pricing") or {}
+
+            efforts: list[str] = []
+            ropts = m.get("reasoning_options")
+            if isinstance(ropts, list):
+                for opt in ropts:
+                    if isinstance(opt, dict) and opt.get("type") == "effort" and isinstance(opt.get("values"), list):
+                        efforts = [v for v in opt["values"] if v in allowed_effort_vals]
+                        break
+            if not efforts:
+                sp = set(m.get("supported_parameters") or [])
+                if "reasoning_effort" in sp:
+                    efforts = ["low", "medium", "high", "max"]
+                elif "reasoning" in sp or "include_reasoning" in sp:
+                    efforts = ["low", "high", "max"]
+
+            cid = f"vercel::{raw_id}"
+            out[cid] = {
+                "name": str(m.get("name") or raw_id),
+                "short_label": raw_id.split("/")[-1][:18],
+                "provider": "vercel",
+                "context_length": ctx,
+                "efforts": efforts,
+                "pricing": {
+                    "input_per_m": _per_m(p.get("input")),
+                    "output_per_m": _per_m(p.get("output")),
+                    "cache_read_per_m": _per_m(p.get("input_cache_read")),
+                    "cache_write_per_m": _per_m(p.get("input_cache_write")),
+                    "context_length": ctx,
+                    "source": "vercel_live",
+                },
+            }
+        return out
+
     async def _fetch_custom(self, timeout_s: float) -> dict[str, dict[str, Any]]:
         base = self._settings.custom_api_base_url
         if not base:
@@ -718,17 +811,19 @@ class ModelRegistry:
             if self._custom_discovery_ok:
                 self._live_fetched_at = time.time()
             return self._custom_discovery_ok
-        or_ok, oai, goo, ant, cust = await asyncio.gather(
+        or_ok, oai, goo, ant, ver, cust = await asyncio.gather(
             self._fetch_openrouter(timeout_s),
             self._fetch_openai(timeout_s),
             self._fetch_google(timeout_s),
             self._fetch_anthropic(timeout_s),
+            self._fetch_vercel(timeout_s),
             self._fetch_custom(timeout_s),
         )
         merged: dict[str, dict[str, Any]] = {}
         merged.update(oai)
         merged.update(goo)
         merged.update(ant)
+        merged.update(ver)
         merged.update(cust)
         if merged:
             self._direct_catalog = merged

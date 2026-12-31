@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -63,23 +65,30 @@ def _run_code_against_spec(spec: TaskSpec, code: str) -> dict[str, Any]:
         shutil.rmtree(td, ignore_errors=True)
 
 
+def _verify_reference(spec: TaskSpec) -> dict[str, Any]:
+    return _run_code_against_spec(spec, spec.ref_solution_file.read_text(encoding="utf-8"))
+
+
 def verify_pack(pack_id: str = "core-72", quiet: bool = False) -> bool:
     """Validate pack structure and execute all reference solutions (expects 100% pass)."""
     pack = load_pack(pack_id)
     total_passed = 0
     all_ok = True
-    for tid in pack.task_ids:
-        spec = pack.tasks[tid]
-        code = spec.ref_solution_file.read_text(encoding="utf-8")
-        res = _run_code_against_spec(spec, code)
-        total_passed += res["passed"]
-        if not res["ok"]:
-            all_ok = False
-        if not quiet:
-            status = "PASS" if res["ok"] else "FAIL"
-            print(f"  [{status}] {tid:16s} {res['passed']}/4  exit={res['exit_code']}")
-            if res["guard_errors"]:
-                print(f"         guard_errors={res['guard_errors']}")
+    specs = [pack.tasks[tid] for tid in pack.task_ids]
+    # Each pytest sandbox has its own process and temp directory. Keep compiler
+    # packs serial since the native toolchains already parallelize internally.
+    workers = min(6, os.cpu_count() or 1) if all(s.language == "python" for s in specs) else 1
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        # map yields in manifest order, even if a later suite finishes first.
+        for spec, res in zip(specs, pool.map(_verify_reference, specs)):
+            total_passed += res["passed"]
+            if not res["ok"]:
+                all_ok = False
+            if not quiet:
+                status = "PASS" if res["ok"] else "FAIL"
+                print(f"  [{status}] {spec.task_id:16s} {res['passed']}/4  exit={res['exit_code']}")
+                if res["guard_errors"]:
+                    print(f"         guard_errors={res['guard_errors']}")
     if not quiet:
         print(f"{total_passed}/{pack.check_count} reference tests passed (pack_hash={pack.pack_hash[:18]})")
     return all_ok and total_passed == pack.check_count

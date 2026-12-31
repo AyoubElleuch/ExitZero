@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 
 import pytest
@@ -31,6 +32,28 @@ def test_core_72_pack_loads_and_verifies_reference_solutions() -> None:
     assert len(pack.task_ids) == 18
     assert pack.check_count == 72
     assert verify_pack("core-72", quiet=True) is True
+
+
+def test_parallel_verification_reports_failures_in_pack_order(monkeypatch, capsys) -> None:
+    pack = load_pack("core-72")
+    first, second = pack.task_ids[:2]
+    second_started = threading.Event()
+
+    def check(spec, code):
+        if spec.task_id == first:
+            assert second_started.wait(timeout=5), "expected overlapping checks"
+        if spec.task_id == second:
+            second_started.set()
+            return {"ok": False, "passed": 3, "exit_code": 1, "guard_errors": []}
+        return {"ok": True, "passed": 4, "exit_code": 0, "guard_errors": []}
+
+    monkeypatch.setattr("backend.verify_pack.os.cpu_count", lambda: 2)
+    monkeypatch.setattr("backend.verify_pack._run_code_against_spec", check)
+    assert not verify_pack("core-72")
+    rows = capsys.readouterr().out.splitlines()
+    assert [row.split()[1] for row in rows[:-1]] == list(pack.task_ids)
+    assert "[FAIL]" in rows[1]
+    assert rows[-1].startswith("71/72 reference tests passed")
 
 
 def test_buggy_negative_controls_fail_expected_tests() -> None:

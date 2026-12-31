@@ -1,13 +1,9 @@
-import { applyEvent, foldEvents, initialState } from "../state/reducer";
+import { foldEvents, initialState } from "../state/reducer";
 import type { RunEnvelope, RunState } from "../state/types";
 
 export type ReplaySpeed = "0.5" | "1" | "2" | "4" | "fit45";
 
-/**
- * Fast-forward `events` from `startIdx` up to `targetMs` (inclusive),
- * skipping superseded intermediate `worker_progress` ticks so 10,000-event
- * runs seek in <3ms instead of deep-cloning 10,000 times.
- */
+/** Apply all events through targetMs in one batch, preserving the starting frame. */
 function advanceEvents(
   startState: RunState,
   events: RunEnvelope[],
@@ -19,36 +15,14 @@ function advanceEvents(
     endIdx += 1;
   }
 
-  // Find the last worker_progress index per worker_id in [startIdx, endIdx)
-  // so we only apply the final progress tick for each worker before targetMs.
-  const lastProgByWorker = new Map<string, number>();
-  for (let i = startIdx; i < endIdx; i++) {
-    const ev = events[i];
-    if (ev.type === "worker_progress") {
-      const wid = String(ev.data?.worker_id || "");
-      lastProgByWorker.set(wid, i);
-    }
+  if (endIdx === startIdx) {
+    return { state: startState, nextIdx: startIdx, lastEv: null };
   }
-
-  let st = startState;
-  let lastEv: RunEnvelope | null = null;
-  for (let i = startIdx; i < endIdx; i++) {
-    const ev = events[i];
-    if (ev.type === "worker_progress") {
-      const wid = String(ev.data?.worker_id || "");
-      if (lastProgByWorker.get(wid) !== i) {
-        // Keep last_seq contiguous without deep-cloning RunState
-        if (ev.seq === st.last_seq + 1) {
-          st = { ...st, last_seq: ev.seq, t_ms: Math.max(st.t_ms, ev.t_ms) };
-        }
-        continue;
-      }
-    }
-    st = applyEvent(st, ev);
-    lastEv = ev;
-  }
-
-  return { state: st, nextIdx: endIdx, lastEv };
+  return {
+    state: foldEvents(events.slice(startIdx, endIdx), startState),
+    nextIdx: endIdx,
+    lastEv: events[endIdx - 1],
+  };
 }
 
 export function buildStateAt(events: RunEnvelope[], targetMs: number): RunState {
@@ -108,8 +82,7 @@ export class ReplayEngine {
   }
 
   private buildKeyframes(): void {
-    // Precompute ~12 evenly-spaced keyframes (skipping superseded worker_progress)
-    // so seeking anywhere on a 10+ minute run is O(1) instant.
+    // Precompute evenly spaced snapshots to limit how much each seek replays.
     this.keyframes = [{ tMs: 0, nextIdx: 0, state: initialState() }];
     if (this.events.length < 40 || this.durationMs <= 0) return;
 

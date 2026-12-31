@@ -38,7 +38,7 @@ from backend.recorder import (
     write_json_atomic,
 )
 from backend.sandbox import ActiveSandboxRegistry, SandboxResult, run_pytest_sandbox
-from backend.state import apply_event, initial_state, r8
+from backend.state import apply_event_in_place, initial_state, r8
 from backend.stream_metrics import aggregate_stream_measurements
 
 
@@ -146,7 +146,7 @@ class RunEngine:
                 idx += 1
 
     def _handle_recorded_event(self, ev: dict[str, Any]) -> None:
-        self.state = apply_event(self.state, ev)
+        apply_event_in_place(self.state, ev)
         now = time.monotonic()
         if (now - self._last_checkpoint_t) >= 5.0:
             self._last_checkpoint_t = now

@@ -42,3 +42,18 @@ def test_idempotency_and_gap_detection() -> None:
     # Skipping a seq raises ValueError
     with pytest.raises(ValueError):
         apply_event(st, events[mid + 1])
+
+
+def test_fold_preserves_snapshot_semantics_and_sequence_checks() -> None:
+    events = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))["events"]
+    original = json.dumps(events)
+    snapshot = initial_state()
+    for event in events:
+        before = json.dumps(snapshot)
+        updated = apply_event(snapshot, event)
+        assert json.dumps(snapshot) == before
+        snapshot = updated
+    assert fold_events(events[:5] + events[4:]) == snapshot
+    assert json.dumps(events) == original
+    with pytest.raises(ValueError, match="Non-contiguous"):
+        fold_events(events[:5] + events[6:])

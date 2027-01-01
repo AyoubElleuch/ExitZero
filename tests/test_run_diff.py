@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from backend.config import Settings
+from backend.inspectors import build_run_comparison
 from backend.server import create_app
 
 
@@ -143,6 +144,9 @@ def test_compare_runs_endpoint(tmp_path: Path, monkeypatch):
     assert resp.status_code == 200
     body = resp.json()
     assert body["same_pack"] is True
+    assert body["same_pack_revision"] is True  # hashes recovered from the event logs
+    assert [row["task_id"] for row in body["tasks"]] == ["topo_sort"]
+    assert body["counts"] == {"both_pass": 0, "both_fail": 0, "only_a": 0, "only_b": 1}
     assert body["deltas"]["checks"] == 8
     assert body["deltas"]["tasks"] == 2
     assert body["deltas"]["cost_usd"] == -0.04
@@ -152,3 +156,55 @@ def test_compare_runs_endpoint(tmp_path: Path, monkeypatch):
     assert topo["outcome_diff"] == "only_b"
     assert "-    return n" in topo["unified_diff"]
     assert "+    return sorted(n)" in topo["unified_diff"]
+
+    manifest_path = runs_dir / run_b / "manifest.json"
+    updated = json.loads(manifest_path.read_text(encoding="utf-8"))
+    updated["pack_hash"] = "sha256:changed"
+    manifest_path.write_text(json.dumps(updated), encoding="utf-8")
+    revised = client.get(f"/api/runs/compare?run_a={run_a}&run_b={run_b}").json()
+    assert revised["same_pack"] is True and revised["same_pack_revision"] is False
+    assert revised["run_a"]["pack_hash"] == "sha256:test"
+    assert revised["run_b"]["pack_hash"] == "sha256:changed"
+
+
+def test_comparison_honors_failed_review_and_zero_terminal_score(tmp_path: Path):
+    left, right = tmp_path / "left", tmp_path / "right"
+    left.mkdir()
+    right.mkdir()
+    events = [
+        ("task_finished", {"task_id": "a", "verified": True, "passed": 4}),
+        ("review_task_result", {"task_id": "a", "clean_room_ok": False, "clean_room_passed": 0}),
+        ("run_completed", {"checks_passed": 0, "cost_usd": 0.25, "tokens": {"total": 85}}),
+    ]
+    (left / "events.jsonl").write_text(
+        "".join(json.dumps({"type": kind, "data": data}) + "\n" for kind, data in events),
+        encoding="utf-8",
+    )
+    (right / "summary.json").write_text(json.dumps({
+        "tasks": {"a": {"verified": True, "last_passed_count": 4}},
+        "config": {"models": {"executor": "recorded-model"}},
+        "cost": {"cost_usd_total": 0.12},
+        "totals": {"checks_passed": 4},
+    }), encoding="utf-8")
+    result = build_run_comparison(left, right)
+    assert result["same_pack_revision"] is None
+    assert result["run_a"]["checks_passed"] == 0
+    assert result["run_a"]["tokens_total"] == 85
+    assert result["run_b"]["model"] == "recorded-model"
+    assert result["deltas"]["cost_usd"] == -0.13
+    task = next(t for t in result["tasks"] if t["task_id"] == "a")
+    assert task["outcome_diff"] == "only_b"
+    assert task["checks_delta"] == 4
+
+
+def test_different_task_lists_do_not_create_failures(tmp_path: Path):
+    for side, names in [("a", ["old", "shared"]), ("b", ["shared", "new"])]:
+        folder = tmp_path / side
+        folder.mkdir()
+        (folder / "summary.json").write_text(json.dumps({
+            "config": {"pack_id": "custom"},
+            "tasks": {name: {"verified": True, "last_passed_count": 4} for name in names},
+        }), encoding="utf-8")
+    result = build_run_comparison(tmp_path / "a", tmp_path / "b")
+    assert [row["task_id"] for row in result["tasks"]] == ["shared"]
+    assert result["counts"] == {"both_pass": 1, "both_fail": 0, "only_a": 0, "only_b": 0}

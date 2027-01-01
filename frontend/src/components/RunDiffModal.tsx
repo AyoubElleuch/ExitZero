@@ -53,6 +53,7 @@ interface RunComparisonData {
   run_a: CompareRunSummary;
   run_b: CompareRunSummary;
   same_pack: boolean;
+  same_pack_revision: boolean | null;
   deltas: {
     checks: number;
     tasks: number;
@@ -66,6 +67,10 @@ interface RunComparisonData {
     only_b: number;
   };
   tasks: CompareTaskRow[];
+}
+
+export function scoresDiffer(row: Pick<CompareTaskRow, "outcome_diff" | "checks_delta">): boolean {
+  return row.outcome_diff === "only_a" || row.outcome_diff === "only_b" || row.checks_delta !== 0;
 }
 
 const PROVIDER_META: Record<string, { label: string; logoId: string }> = {
@@ -108,14 +113,31 @@ function fmtPctDelta(a: number, b: number): string {
   return pct > 0 ? ` (+${pct}%)` : ` (${pct}%)`;
 }
 
-function pickPairForPack(runs: RunListItem[], packId: string): [string, string] {
+type PairCandidate = Pick<RunListItem, "pack_id" | "pack_hash" | "run_id" | "is_active" | "executor_model">;
+
+export function pickPairForPack(runs: PairCandidate[], packId: string): [string, string] {
   const inPack = runs.filter((r) => r.pack_id === packId);
   const completed = inPack.filter((r) => !r.is_active);
   const list = completed.length >= 2 ? completed : inPack;
   if (list.length < 2) return [list[0]?.run_id || "", list[0]?.run_id || ""];
   const first = list[0];
-  const diffModel = list.find((r) => r.run_id !== first.run_id && r.executor_model !== first.executor_model);
-  return [first.run_id, (diffModel || list[1]).run_id];
+  const others = list.slice(1);
+  const matching = others.filter((r) => first.pack_hash && r.pack_hash === first.pack_hash);
+  const pool = matching.length ? matching : others;
+  const diffModel = pool.find((r) => r.executor_model !== first.executor_model);
+  return [first.run_id, (diffModel || pool[0]).run_id];
+}
+
+export function RevisionNotice({ matches }: { matches: boolean | null }) {
+  if (matches === true) return null;
+  return (
+    <div className="rd-warn-pill rd-revision" role="status">
+      {matches === false
+        ? "Different pack revisions. Scores may reflect changes to the tests."
+        : "Pack revision unknown. These runs may have used different tests."}
+      {" "}Only shared tasks appear below.
+    </div>
+  );
 }
 
 interface DiffRunDropdownProps {
@@ -398,6 +420,7 @@ export const RunDiffModal: React.FC<RunDiffModalProps> = ({ onClose }) => {
       return;
     }
     let active = true;
+    setData(null);
     setLoading(true);
     setError(null);
     fetch(`/api/runs/compare?run_a=${encodeURIComponent(runA)}&run_b=${encodeURIComponent(runB)}`)
@@ -411,7 +434,7 @@ export const RunDiffModal: React.FC<RunDiffModalProps> = ({ onClose }) => {
       .then((res: RunComparisonData) => {
         if (!active) return;
         setData(res);
-        const firstDiff = res.tasks.find((t) => t.outcome_diff === "only_a" || t.outcome_diff === "only_b");
+        const firstDiff = res.tasks.find(scoresDiffer);
         setSelectedTaskId((prev) =>
           prev && res.tasks.some((t) => t.task_id === prev)
             ? prev
@@ -429,27 +452,18 @@ export const RunDiffModal: React.FC<RunDiffModalProps> = ({ onClose }) => {
     };
   }, [runA, runB]);
 
-  const visibleTasks = useMemo(() => {
-    if (!data) return [];
-    if (filterMode === "diffs") {
-      return data.tasks.filter(
-        (t) => t.outcome_diff === "only_a" || t.outcome_diff === "only_b" || t.checks_delta !== 0
-      );
-    }
-    return data.tasks;
-  }, [data, filterMode]);
+  const differences = useMemo(() => data?.tasks.filter(scoresDiffer) ?? [], [data]);
+  const visibleTasks = filterMode === "diffs" ? differences : data?.tasks ?? [];
 
   const activeTask = useMemo(() => {
     if (!data) return null;
     return (
       visibleTasks.find((t) => t.task_id === selectedTaskId) ||
       visibleTasks[0] ||
-      data.tasks[0] ||
       null
     );
   }, [data, visibleTasks, selectedTaskId]);
 
-  const diffCount = data ? data.counts.only_a + data.counts.only_b : 0;
   const provA = data ? providerFromModelId(data.run_a.model) : null;
   const provB = data ? providerFromModelId(data.run_b.model) : null;
 
@@ -517,6 +531,8 @@ export const RunDiffModal: React.FC<RunDiffModalProps> = ({ onClose }) => {
 
           <DiffRunDropdown side="B" runs={packRuns} value={runB} onChange={setRunB} />
         </div>
+
+        {data && <RevisionNotice matches={data.same_pack_revision} />}
 
         {/* KPI Delta Strip (or accurate KPI skeleton while loading) */}
         {loading ? (
@@ -655,17 +671,19 @@ export const RunDiffModal: React.FC<RunDiffModalProps> = ({ onClose }) => {
                     className={`pill-btn sm ${filterMode === "diffs" ? "active" : ""}`}
                     onClick={() => setFilterMode("diffs")}
                   >
-                    Diffs ({diffCount})
+                    Diffs ({differences.length})
                   </button>
                 </div>
 
                 <div className="rd-task-list">
                   {visibleTasks.length === 0 ? (
-                    <div className="rd-empty-note">Both runs had identical pass/fail results on every task.</div>
+                    <div className="rd-empty-note">
+                      {data.tasks.length ? "No score differences on shared tasks." : "No shared tasks in these runs."}
+                    </div>
                   ) : (
                     visibleTasks.map((t) => {
                       const active = activeTask?.task_id === t.task_id;
-                      const isDiff = t.outcome_diff === "only_a" || t.outcome_diff === "only_b";
+                      const isDiff = scoresDiffer(t);
                       return (
                         <button
                           key={t.task_id}

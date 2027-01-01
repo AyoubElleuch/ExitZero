@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from backend.config import Settings
+from backend.inspectors import build_run_comparison
 from backend.server import create_app
 
 
@@ -152,3 +153,32 @@ def test_compare_runs_endpoint(tmp_path: Path, monkeypatch):
     assert topo["outcome_diff"] == "only_b"
     assert "-    return n" in topo["unified_diff"]
     assert "+    return sorted(n)" in topo["unified_diff"]
+
+
+def test_comparison_honors_failed_review_and_zero_terminal_score(tmp_path: Path):
+    left, right = tmp_path / "left", tmp_path / "right"
+    left.mkdir()
+    right.mkdir()
+    events = [
+        ("task_finished", {"task_id": "a", "verified": True, "passed": 4}),
+        ("review_task_result", {"task_id": "a", "clean_room_ok": False, "clean_room_passed": 0}),
+        ("run_completed", {"checks_passed": 0, "cost_usd": 0.25, "tokens": {"total": 85}}),
+    ]
+    (left / "events.jsonl").write_text(
+        "".join(json.dumps({"type": kind, "data": data}) + "\n" for kind, data in events),
+        encoding="utf-8",
+    )
+    (right / "summary.json").write_text(json.dumps({
+        "tasks": {"a": {"verified": True, "last_passed_count": 4}},
+        "config": {"models": {"executor": "recorded-model"}},
+        "cost": {"cost_usd_total": 0.12},
+        "totals": {"checks_passed": 4},
+    }), encoding="utf-8")
+    result = build_run_comparison(left, right)
+    assert result["run_a"]["checks_passed"] == 0
+    assert result["run_a"]["tokens_total"] == 85
+    assert result["run_b"]["model"] == "recorded-model"
+    assert result["deltas"]["cost_usd"] == -0.13
+    task = next(t for t in result["tasks"] if t["task_id"] == "a")
+    assert task["outcome_diff"] == "only_b"
+    assert task["checks_delta"] == 4

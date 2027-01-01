@@ -35,6 +35,10 @@ def test_array_append_and_sequential_shift():
         ],
     )
     assert res == {"arr": ["Y", "z"]}
+    assert apply_patch(doc, [
+        {"op": "add", "path": "/arr/1", "value": "middle"},
+        {"op": "add", "path": "/arr/3", "value": "end"},
+    ]) == {"arr": ["x", "middle", "y", "end"]}
 
 
 def test_missing_path_and_invalid_op_errors():
@@ -46,3 +50,10 @@ def test_missing_path_and_invalid_op_errors():
         apply_patch({"arr": [1]}, [{"op": "remove", "path": "/arr/-"}])
     with pytest.raises(ValueError):
         apply_patch({}, [{"op": "bogus", "path": "/a"}])
+    doc = {"arr": [1]}
+    with pytest.raises(IndexError):
+        apply_patch(doc, [
+            {"op": "remove", "path": "/arr/0"},
+            {"op": "add", "path": "/arr/1", "value": 3},
+        ])
+    assert doc == {"arr": [1]}

@@ -18,6 +18,14 @@ def test_list_policy_replace_vs_extend():
     assert merge_configs(base, over, list_policy="extend") == {"tags": ["a", "b", "c"]}
     with pytest.raises(ValueError):
         merge_configs(base, over, list_policy="merge")
+    base = {"db": {"replicas": [{"id": 1}]}}
+    over = {"db": {"replicas": [{"id": 2}]}}
+    merged = merge_configs(base, over, list_policy="extend")
+    assert merged["db"]["replicas"] == [{"id": 1}, {"id": 2}]
+    for replica in merged["db"]["replicas"]:
+        replica.clear()
+    assert base["db"]["replicas"] == [{"id": 1}]
+    assert over["db"]["replicas"] == [{"id": 2}]
 
 
 def test_delete_sentinel_and_nested_delete():

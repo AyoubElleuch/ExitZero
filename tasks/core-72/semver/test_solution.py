@@ -15,6 +15,8 @@ def test_precedence_and_build_metadata():
     assert compare_semver("1.0.0-alpha.1", "1.0.0-alpha.beta") == -1
     assert compare_semver("1.0.0-rc.1", "1.0.0") == -1
     assert compare_semver("1.0.0+build.1", "1.0.0+build.99") == 0
+    assert compare_semver("1.0.0-beta.10", "1.0.0-beta.2") == 1
+    assert compare_semver("1.0.0-beta.10", "1.0.0-beta.a") == -1
 
 
 def test_caret_ranges_zero_major_and_minor():

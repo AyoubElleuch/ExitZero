@@ -16,6 +16,10 @@ def test_ttl_zero_and_none():
     assert s.get("ephemeral", now=10.0) is None
     s.set("forever", 42, ttl=None, now=10.0)
     assert s.get("forever", now=1e9) == 42
+    s.set("forever", False, ttl=0.5, now=1e9)
+    assert s.get("forever", now=1e9, default=True) is False
+    assert s.get("forever", now=1e9 + 0.5, default="expired") == "expired"
+    assert s.delete("forever") is False
 
 
 def test_delete_idempotent_and_overwrite():

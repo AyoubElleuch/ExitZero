@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import pytest
 from solution import next_fire
 
@@ -9,6 +9,11 @@ def test_every_n_minutes_and_strictly_after():
     # 10:15:30 -> next whole minute is 10:16, next match is 10:30
     assert next_fire("*/15 * * * *", datetime(2026, 5, 1, 10, 15, 30)) == datetime(2026, 5, 1, 10, 30)
     assert next_fire("5,20-22 9 * * *", datetime(2026, 5, 1, 9, 20, 0)) == datetime(2026, 5, 1, 9, 21)
+    zone = timezone(timedelta(hours=5, minutes=30))
+    start = datetime(2026, 5, 1, 9, 11, 59, 999999, tzinfo=zone)
+    result = next_fire("2-20/5 9 * * *", start)
+    assert result == datetime(2026, 5, 1, 9, 12, tzinfo=zone)
+    assert result.tzinfo == zone
 
 
 def test_dom_dow_or_semantics():

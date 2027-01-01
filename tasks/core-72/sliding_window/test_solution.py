@@ -18,6 +18,11 @@ def test_exact_boundary_expiry():
     # At now=10.0, ts=0.0 satisfies ts <= 10.0 - 10.0 so it is expired
     assert lim.count("u1", 10.0) == 1
     assert lim.allow("u1", 10.0) is True
+    # Two accepted requests at the same instant expire together.
+    assert lim.allow("u1", 20.0) is True
+    assert lim.allow("u1", 20.0) is True
+    assert lim.allow("u1", 20.0) is False
+    assert lim.count("u1", 30.0) == 0
 
 
 def test_per_key_isolation():

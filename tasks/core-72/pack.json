@@ -1,6 +1,6 @@
 {
   "pack_id": "core-72",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "Core 72 — stdlib systems & parsing",
   "check_count": 72,
   "tasks": [

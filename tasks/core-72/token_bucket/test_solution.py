@@ -17,6 +17,9 @@ def test_fractional_accumulation():
     assert tb.allow(1.0, now=1.0) is False
     assert abs(tb.available(now=1.0) - 0.5) < 1e-9
     assert tb.allow(1.0, now=2.0) is True
+    assert tb.allow(0.0, now=3.0) is True
+    assert tb.allow(0.5 + 5e-13, now=3.0) is True
+    assert tb.available(now=3.0) == 0.0
 
 
 def test_capacity_ceiling():

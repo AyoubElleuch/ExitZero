@@ -18,6 +18,10 @@ def test_subtract_splits_and_trims():
     assert subtract_intervals([(0, 10)], [(2, 4), (6, 8)]) == [(0, 2), (4, 6), (8, 10)]
     assert subtract_intervals([(0, 5), (6, 10)], [(3, 7)]) == [(0, 3), (7, 10)]
     assert subtract_intervals([(1, 5)], [(0, 6)]) == []
+    # Both inputs need normalizing before the cuts are applied.
+    assert subtract_intervals(
+        [(8, 12), (0, 5), (4, 8)], [(7, 10), (2, 5), (4, 6), (-3, 1)]
+    ) == [(1, 2), (6, 7), (10, 12)]
 
 
 def test_empty_and_invalid_intervals():

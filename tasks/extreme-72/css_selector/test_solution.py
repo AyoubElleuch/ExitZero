@@ -20,6 +20,12 @@ def test_basic_and_attribute_selectors():
     dom = _dom()
     assert [n["attrs"]["data-k"] for n in query_selector_all(dom, "li[data-k^=alpha]")] == ["alpha-1", "alpha-3"]
     assert [n["id"] for n in query_selector_all(dom, "#title, #foot")] == ["title", "foot"]
+    # Equal-looking siblings are distinct nodes. A selector list cannot duplicate them.
+    children = dom["children"][1]["children"]
+    children.append(dict(children[1]))
+    matches = query_selector_all(dom, "li:last-child, .item, li.active")
+    assert len(matches) == len(children)
+    assert all(node is child for node, child in zip(matches, children))
 
 
 def test_combinators_child_and_siblings():

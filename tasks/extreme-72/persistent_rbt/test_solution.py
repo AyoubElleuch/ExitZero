@@ -43,3 +43,14 @@ def test_structural_sharing_speed_2500():
     assert len(versions[100]) == 100
     assert versions[100].get(0) == 0
     assert versions[-1].get(0) == 2000
+    # Fork intermediate versions and retain every deletion snapshot.
+    branches = [versions[1000]]
+    for k in range(0, 1000, 2):
+        branches.append(branches[-1].delete(k))
+    original = dict(versions[1000].items())
+    assert len(original) == 1000
+    for i in (0, 1, 127, 499, 500):
+        assert branches[i].items() == sorted(
+            (k, v) for k, v in original.items() if k % 2 or k >= 2 * i
+        )
+    assert len(versions[-1]) == 1000

@@ -34,6 +34,14 @@ def test_true_conflict_markers():
         ">>>>>>> theirs",
         "footer",
     ]
+    # Two separate conflict regions must preserve the unchanged middle.
+    clean, lines = merge3(["a", "mid", "b"], ["A", "mid", "B"], ["x", "mid", "y"])
+    assert not clean
+    assert lines == [
+        "<<<<<<< ours", "A", "=======", "x", ">>>>>>> theirs",
+        "mid",
+        "<<<<<<< ours", "B", "=======", "y", ">>>>>>> theirs",
+    ]
 
 
 def test_insertions_and_deletions_merge():

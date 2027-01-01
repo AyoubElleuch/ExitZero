@@ -45,6 +45,12 @@ def test_recursion_and_higher_order():
     f(8)
     """
     assert run_program(src) == 42
+    # Both functions close over the same scope before odd is bound.
+    assert run_program("""
+        let even = fn(n) { if (n == 0) { 1 } else { odd(n - 1) } };
+        let odd = fn(n) { if (n == 0) { 0 } else { even(n - 1) } };
+        even(12) * 10 + odd(11)
+    """) == 11
 
 
 def test_while_loop_closure_capture():

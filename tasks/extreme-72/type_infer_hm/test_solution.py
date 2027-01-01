@@ -10,6 +10,12 @@ def test_identity_and_higher_order():
 def test_let_polymorphism():
     assert infer_type("let id = fun x -> x in (id 1, id true)") == "(int, bool)"
     assert infer_type("let k = fun x -> fun y -> x in (k 1 true, k false 2)") == "(int, bool)"
+    # A let-bound function may generalize its argument but not a captured type.
+    assert infer_type("fun x -> let f = fun y -> (x, y) in (f 1, f true)") == (
+        "'a -> (('a, int), ('a, bool))"
+    )
+    with pytest.raises(ValueError):
+        infer_type("fun f -> let g = fun x -> f x in (g 1, g true)")
 
 
 def test_conditionals_and_pairs():

@@ -1,4 +1,5 @@
 import random
+from itertools import permutations
 from solution import hungarian
 
 
@@ -21,6 +22,20 @@ def test_rectangular_matrices():
     cost2, pairs2 = hungarian(mt)
     assert cost2 == 3.0
     assert pairs2 == [(0, 1), (1, 0)]
+    rng = random.Random(117)
+    for height, width in [(3, 6), (5, 4), (4, 4)]:
+        matrix = [[rng.randrange(-5, 6) for _ in range(width)] for _ in range(height)]
+        # Enumerate the smaller dimension against distinct choices in the larger.
+        wide = matrix if height <= width else list(zip(*matrix))
+        optimum = min(sum(row[j] for row, j in zip(wide, cols))
+                      for cols in permutations(range(len(wide[0])), len(wide)))
+        total, assignment = hungarian(matrix)
+        assert total == optimum
+        assert assignment == sorted(assignment)
+        assert len(assignment) == len({i for i, _ in assignment}) == min(height, width)
+        assert len({j for _, j in assignment}) == len(assignment)
+        assert all(0 <= i < height and 0 <= j < width for i, j in assignment)
+        assert sum(matrix[i][j] for i, j in assignment) == total
 
 
 def test_empty_and_single():

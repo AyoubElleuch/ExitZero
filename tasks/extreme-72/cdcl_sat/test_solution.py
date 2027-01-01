@@ -24,6 +24,11 @@ def test_php_6_5_unsat():
             for p2 in range(p1 + 1, np):
                 clauses.append([-v(p1, h), -v(p2, h)])
     assert solve_cdcl(clauses) is None
+    # Free one pigeon. The remaining constraints must now have a valid model.
+    relaxed = clauses[1:]
+    model = solve_cdcl(relaxed)
+    _verify(relaxed, model)
+    assert all(isinstance(model[i], bool) for i in range(1, np * nh + 1))
 
 
 def test_structured_60_var_sat():

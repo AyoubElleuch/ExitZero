@@ -21,6 +21,12 @@ def test_nullable_and_epsilon_chains():
     assert earley_parse(g, "S", ["c"]) is True
     assert earley_parse(g, "S", ["a", "a", "a", "c"]) is True
     assert earley_parse(g, "S", ["a", "a"]) is False
+    # Mutually nullable recursion with the same non-terminal on both sides.
+    cyclic = {"S": [["A", "b", "A"]], "A": [["B"], []], "B": [["A"], ["a", "A"]]}
+    for text in ("b", "ab", "ba", "aaabaaa"):
+        assert earley_parse(cyclic, "S", list(text)) is True
+    for text in ("", "aaa", "abb"):
+        assert earley_parse(cyclic, "S", list(text)) is False
 
 
 def test_ambiguous_grammar_no_hang():

@@ -27,3 +27,8 @@ def test_large_ntt_performance():
     n = 2048
     inv = poly_inv([1, MOD - 1], n)
     assert inv == [1] * n
+    # Dense factors with a known triangular product, including modular wraparound.
+    assert MOD == 998244353
+    size = 8193
+    product = poly_mul([MOD - 1] * size, [2] * size)
+    assert product == [(-2 * min(i + 1, 2 * size - 1 - i)) % MOD for i in range(2 * size - 1)]

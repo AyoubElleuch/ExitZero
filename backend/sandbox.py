@@ -237,7 +237,7 @@ def parse_junit(
 
     tail_msg = (output_text.strip()[-500:] if output_text.strip() else f"pytest exited {exit_code}")
 
-    if exit_code not in (0, 1) or not junit_path.exists():
+    def invalid_report(message: str) -> list[dict[str, Any]]:
         return [
             {
                 "test_name": name,
@@ -245,77 +245,48 @@ def parse_junit(
                 "reason": "collection_error",
                 "outcome": "collection_error",
                 "duration_ms": 0,
-                "message": tail_msg,
+                "message": message,
             }
             for name in test_names
         ]
 
-    raw_bytes = junit_path.read_bytes()
+    if exit_code not in (0, 1) or not junit_path.exists():
+        return invalid_report(tail_msg)
+
+    with junit_path.open("rb") as report:
+        raw_bytes = report.read(MAX_JUNIT_BYTES + 1)
     if len(raw_bytes) > MAX_JUNIT_BYTES:
-        return [
-            {
-                "test_name": name,
-                "status": "failed",
-                "reason": "collection_error",
-                "outcome": "collection_error",
-                "duration_ms": 0,
-                "message": "JUnit XML exceeded 5 MB limit",
-            }
-            for name in test_names
-        ]
+        return invalid_report("JUnit XML exceeded 5 MB limit")
 
     raw_text = raw_bytes.decode("utf-8", errors="replace")
     if "<!DOCTYPE" in raw_text.upper() or "<!ENTITY" in raw_text.upper():
-        return [
-            {
-                "test_name": name,
-                "status": "failed",
-                "reason": "collection_error",
-                "outcome": "collection_error",
-                "duration_ms": 0,
-                "message": "Rejected JUnit XML containing DOCTYPE/ENTITY",
-            }
-            for name in test_names
-        ]
+        return invalid_report("Rejected JUnit XML containing DOCTYPE/ENTITY")
 
     try:
         root = ET.fromstring(raw_text)
     except ET.ParseError as exc:
-        return [
-            {
-                "test_name": name,
-                "status": "failed",
-                "reason": "collection_error",
-                "outcome": "collection_error",
-                "duration_ms": 0,
-                "message": f"Malformed JUnit XML: {exc}",
-            }
-            for name in test_names
-        ]
+        return invalid_report(f"Malformed JUnit XML: {exc}")
 
     by_name: dict[str, ET.Element] = {}
     for tc in root.iter("testcase"):
         tc_name = tc.attrib.get("name", "")
+        if tc_name in by_name:
+            return invalid_report("duplicate test nodeids")
         by_name[tc_name] = tc
 
-    expected_set = set(test_names)
-    if set(by_name.keys()) != expected_set:
-        return [
-            {
-                "test_name": name,
-                "status": "failed",
-                "reason": "collection_error",
-                "outcome": "collection_error",
-                "duration_ms": 0,
-                "message": "unexpected/missing test nodeids",
-            }
-            for name in test_names
-        ]
+    if set(by_name) != set(test_names):
+        return invalid_report("unexpected/missing test nodeids")
 
     results: list[dict[str, Any]] = []
     for name in test_names:
         tc = by_name[name]
-        dur_ms = int(round(float(tc.attrib.get("time", "0") or 0.0) * 1000))
+        try:
+            duration = float(tc.attrib.get("time", "0"))
+            if duration < 0:
+                return invalid_report("Negative JUnit duration")
+            dur_ms = round(duration * 1000)
+        except (ValueError, OverflowError):
+            return invalid_report("Invalid JUnit duration")
         skipped = tc.find("skipped")
         err = tc.find("error")
         fail = tc.find("failure")
@@ -331,7 +302,8 @@ def parse_junit(
                 }
             )
         elif err is not None:
-            msg = (err.attrib.get("message") or (err.text or "error")).strip().splitlines()[0][:240]
+            raw_m = (err.attrib.get("message") or err.text or "").strip()
+            msg = raw_m.splitlines()[0][:240] if raw_m else "error"
             results.append(
                 {
                     "test_name": name,

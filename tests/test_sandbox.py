@@ -8,8 +8,35 @@ import sys
 from pathlib import Path
 
 import psutil
+import pytest
 
-from backend.sandbox import build_clean_env, run_pytest_sandbox
+from backend.sandbox import build_clean_env, parse_junit, run_pytest_sandbox
+
+
+@pytest.mark.parametrize("cases", [
+    '<testcase name="a"><failure/></testcase><testcase name="a"/>',
+    '<testcase name="a" time="nan"/>',
+    '<testcase name="a" time="inf"/>',
+    '<testcase name="a" time="-1"/>',
+    '<testcase name="a" time="unknown"/>',
+])
+def test_ambiguous_junit_cannot_earn_credit(tmp_path: Path, cases: str) -> None:
+    path = tmp_path / "report.xml"
+    path.write_text(f'<testsuite>{cases}<testcase name="b"/></testsuite>', encoding="utf-8")
+    results = parse_junit(path, ["a", "b"], exit_code=1, timed_out=False, timeout_s=1, output_text="")
+    assert [r["test_name"] for r in results] == ["a", "b"]
+    assert all(r["reason"] == "collection_error" for r in results)
+
+
+def test_blank_junit_error_preserves_other_results(tmp_path: Path) -> None:
+    path = tmp_path / "report.xml"
+    path.write_text(
+        '<testsuite><testcase name="b"/><testcase name="a"><error>  </error></testcase></testsuite>',
+        encoding="utf-8",
+    )
+    results = parse_junit(path, ["a", "b"], exit_code=1, timed_out=False, timeout_s=1, output_text="")
+    assert results[0]["reason"] == "error" and results[0]["message"] == "error"
+    assert results[1]["status"] == "passed"
 
 
 def _write_sample_tests(path: Path) -> None:

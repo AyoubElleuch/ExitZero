@@ -6,7 +6,8 @@ def test_operators_and_classes():
     assert nfa_fullmatch(r"(ab|cd)+e?", "abcdab")
     assert nfa_fullmatch(r"(ab|cd)+e?", "cde")
     assert not nfa_fullmatch(r"(ab|cd)+e?", "abce")
-    assert nfa_fullmatch(r"[a-z]+_[0-9]{0}", "abc_0") is False or True
+    assert nfa_fullmatch(r"[a-z]+_[0-9]?", "abc_")
+    assert not nfa_fullmatch(r"[a-z]+_[0-9]?", "abc_00")
     assert nfa_fullmatch(r"[a-z]+_[0-9]+", "hello_42")
     assert not nfa_fullmatch(r"[^0-9]+", "abc3def")
     assert nfa_fullmatch(r"[^0-9]+", "abc_def")

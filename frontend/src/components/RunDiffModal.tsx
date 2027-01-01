@@ -53,6 +53,7 @@ interface RunComparisonData {
   run_a: CompareRunSummary;
   run_b: CompareRunSummary;
   same_pack: boolean;
+  same_pack_revision: boolean | null;
   deltas: {
     checks: number;
     tasks: number;
@@ -112,14 +113,31 @@ function fmtPctDelta(a: number, b: number): string {
   return pct > 0 ? ` (+${pct}%)` : ` (${pct}%)`;
 }
 
-function pickPairForPack(runs: RunListItem[], packId: string): [string, string] {
+type PairCandidate = Pick<RunListItem, "pack_id" | "pack_hash" | "run_id" | "is_active" | "executor_model">;
+
+export function pickPairForPack(runs: PairCandidate[], packId: string): [string, string] {
   const inPack = runs.filter((r) => r.pack_id === packId);
   const completed = inPack.filter((r) => !r.is_active);
   const list = completed.length >= 2 ? completed : inPack;
   if (list.length < 2) return [list[0]?.run_id || "", list[0]?.run_id || ""];
   const first = list[0];
-  const diffModel = list.find((r) => r.run_id !== first.run_id && r.executor_model !== first.executor_model);
-  return [first.run_id, (diffModel || list[1]).run_id];
+  const others = list.slice(1);
+  const matching = others.filter((r) => first.pack_hash && r.pack_hash === first.pack_hash);
+  const pool = matching.length ? matching : others;
+  const diffModel = pool.find((r) => r.executor_model !== first.executor_model);
+  return [first.run_id, (diffModel || pool[0]).run_id];
+}
+
+export function RevisionNotice({ matches }: { matches: boolean | null }) {
+  if (matches === true) return null;
+  return (
+    <div className="rd-warn-pill rd-revision" role="status">
+      {matches === false
+        ? "Different pack revisions. Scores may reflect changes to the tests."
+        : "Pack revision unknown. These runs may have used different tests."}
+      {" "}Only shared tasks appear below.
+    </div>
+  );
 }
 
 interface DiffRunDropdownProps {
@@ -402,6 +420,7 @@ export const RunDiffModal: React.FC<RunDiffModalProps> = ({ onClose }) => {
       return;
     }
     let active = true;
+    setData(null);
     setLoading(true);
     setError(null);
     fetch(`/api/runs/compare?run_a=${encodeURIComponent(runA)}&run_b=${encodeURIComponent(runB)}`)
@@ -512,6 +531,8 @@ export const RunDiffModal: React.FC<RunDiffModalProps> = ({ onClose }) => {
 
           <DiffRunDropdown side="B" runs={packRuns} value={runB} onChange={setRunB} />
         </div>
+
+        {data && <RevisionNotice matches={data.same_pack_revision} />}
 
         {/* KPI Delta Strip (or accurate KPI skeleton while loading) */}
         {loading ? (

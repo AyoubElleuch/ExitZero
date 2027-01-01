@@ -144,6 +144,7 @@ def test_compare_runs_endpoint(tmp_path: Path, monkeypatch):
     assert resp.status_code == 200
     body = resp.json()
     assert body["same_pack"] is True
+    assert body["same_pack_revision"] is True  # hashes recovered from the event logs
     assert [row["task_id"] for row in body["tasks"]] == ["topo_sort"]
     assert body["counts"] == {"both_pass": 0, "both_fail": 0, "only_a": 0, "only_b": 1}
     assert body["deltas"]["checks"] == 8
@@ -155,6 +156,15 @@ def test_compare_runs_endpoint(tmp_path: Path, monkeypatch):
     assert topo["outcome_diff"] == "only_b"
     assert "-    return n" in topo["unified_diff"]
     assert "+    return sorted(n)" in topo["unified_diff"]
+
+    manifest_path = runs_dir / run_b / "manifest.json"
+    updated = json.loads(manifest_path.read_text(encoding="utf-8"))
+    updated["pack_hash"] = "sha256:changed"
+    manifest_path.write_text(json.dumps(updated), encoding="utf-8")
+    revised = client.get(f"/api/runs/compare?run_a={run_a}&run_b={run_b}").json()
+    assert revised["same_pack"] is True and revised["same_pack_revision"] is False
+    assert revised["run_a"]["pack_hash"] == "sha256:test"
+    assert revised["run_b"]["pack_hash"] == "sha256:changed"
 
 
 def test_comparison_honors_failed_review_and_zero_terminal_score(tmp_path: Path):
@@ -177,6 +187,7 @@ def test_comparison_honors_failed_review_and_zero_terminal_score(tmp_path: Path)
         "totals": {"checks_passed": 4},
     }), encoding="utf-8")
     result = build_run_comparison(left, right)
+    assert result["same_pack_revision"] is None
     assert result["run_a"]["checks_passed"] == 0
     assert result["run_a"]["tokens_total"] == 85
     assert result["run_b"]["model"] == "recorded-model"

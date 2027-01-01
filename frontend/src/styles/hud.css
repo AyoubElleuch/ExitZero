@@ -3219,6 +3219,13 @@
   color: var(--amber);
 }
 
+.rd-revision {
+  margin: 10px 18px 0;
+  padding: 6px 10px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .rd-pick-bar {
   display: flex;
   align-items: center;

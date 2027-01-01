@@ -494,6 +494,7 @@ def _fast_load_run_state_for_compare(run_dir: Path) -> dict[str, Any]:
                 if ev_type == "run_started":
                     cfg = dict(d.get("config") or {})
                     cfg["pack_id"] = d.get("pack_id") or cfg.get("pack_id")
+                    cfg["pack_hash"] = d.get("pack_hash") or cfg.get("pack_hash")
                     models_d = d.get("models") or {}
                     if models_d.get("executor"):
                         cfg["executor_model"] = models_d["executor"]
@@ -589,6 +590,7 @@ def _extract_run_for_compare(run_dir: Path) -> tuple[dict[str, Any], dict[str, d
         "short_label": short,
         "effort": effort,
         "pack_id": pack_id,
+        "pack_hash": manifest.get("pack_hash") or cfg.get("pack_hash") or None,
         "lane_count": lane_count,
         "status": str(manifest.get("status") or state.get("status") or "unknown"),
         "checks_passed": checks_passed,
@@ -684,10 +686,15 @@ def build_run_comparison(
             }
         )
 
+    same_pack = sum_a["pack_id"] == sum_b["pack_id"]
+    same_revision = None
+    if sum_a["pack_hash"] and sum_b["pack_hash"]:
+        same_revision = same_pack and sum_a["pack_hash"] == sum_b["pack_hash"]
     return {
         "run_a": sum_a,
         "run_b": sum_b,
-        "same_pack": sum_a["pack_id"] == sum_b["pack_id"],
+        "same_pack": same_pack,
+        "same_pack_revision": same_revision,
         "deltas": {
             "checks": sum_b["checks_passed"] - sum_a["checks_passed"],
             "tasks": sum_b["tasks_verified"] - sum_a["tasks_verified"],

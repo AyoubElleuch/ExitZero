@@ -68,6 +68,10 @@ interface RunComparisonData {
   tasks: CompareTaskRow[];
 }
 
+export function scoresDiffer(row: Pick<CompareTaskRow, "outcome_diff" | "checks_delta">): boolean {
+  return row.outcome_diff === "only_a" || row.outcome_diff === "only_b" || row.checks_delta !== 0;
+}
+
 const PROVIDER_META: Record<string, { label: string; logoId: string }> = {
   openrouter: { label: "OpenRouter", logoId: "openrouter" },
   openai: { label: "OpenAI", logoId: "openai" },
@@ -411,7 +415,7 @@ export const RunDiffModal: React.FC<RunDiffModalProps> = ({ onClose }) => {
       .then((res: RunComparisonData) => {
         if (!active) return;
         setData(res);
-        const firstDiff = res.tasks.find((t) => t.outcome_diff === "only_a" || t.outcome_diff === "only_b");
+        const firstDiff = res.tasks.find(scoresDiffer);
         setSelectedTaskId((prev) =>
           prev && res.tasks.some((t) => t.task_id === prev)
             ? prev
@@ -429,27 +433,18 @@ export const RunDiffModal: React.FC<RunDiffModalProps> = ({ onClose }) => {
     };
   }, [runA, runB]);
 
-  const visibleTasks = useMemo(() => {
-    if (!data) return [];
-    if (filterMode === "diffs") {
-      return data.tasks.filter(
-        (t) => t.outcome_diff === "only_a" || t.outcome_diff === "only_b" || t.checks_delta !== 0
-      );
-    }
-    return data.tasks;
-  }, [data, filterMode]);
+  const differences = useMemo(() => data?.tasks.filter(scoresDiffer) ?? [], [data]);
+  const visibleTasks = filterMode === "diffs" ? differences : data?.tasks ?? [];
 
   const activeTask = useMemo(() => {
     if (!data) return null;
     return (
       visibleTasks.find((t) => t.task_id === selectedTaskId) ||
       visibleTasks[0] ||
-      data.tasks[0] ||
       null
     );
   }, [data, visibleTasks, selectedTaskId]);
 
-  const diffCount = data ? data.counts.only_a + data.counts.only_b : 0;
   const provA = data ? providerFromModelId(data.run_a.model) : null;
   const provB = data ? providerFromModelId(data.run_b.model) : null;
 
@@ -655,7 +650,7 @@ export const RunDiffModal: React.FC<RunDiffModalProps> = ({ onClose }) => {
                     className={`pill-btn sm ${filterMode === "diffs" ? "active" : ""}`}
                     onClick={() => setFilterMode("diffs")}
                   >
-                    Diffs ({diffCount})
+                    Diffs ({differences.length})
                   </button>
                 </div>
 
@@ -667,7 +662,7 @@ export const RunDiffModal: React.FC<RunDiffModalProps> = ({ onClose }) => {
                   ) : (
                     visibleTasks.map((t) => {
                       const active = activeTask?.task_id === t.task_id;
-                      const isDiff = t.outcome_diff === "only_a" || t.outcome_diff === "only_b";
+                      const isDiff = scoresDiffer(t);
                       return (
                         <button
                           key={t.task_id}

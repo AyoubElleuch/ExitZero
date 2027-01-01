@@ -661,7 +661,9 @@ export const RunDiffModal: React.FC<RunDiffModalProps> = ({ onClose }) => {
 
                 <div className="rd-task-list">
                   {visibleTasks.length === 0 ? (
-                    <div className="rd-empty-note">Both runs had identical pass/fail results on every task.</div>
+                    <div className="rd-empty-note">
+                      {data.tasks.length ? "No score differences on shared tasks." : "No shared tasks in these runs."}
+                    </div>
                   ) : (
                     visibleTasks.map((t) => {
                       const active = activeTask?.task_id === t.task_id;

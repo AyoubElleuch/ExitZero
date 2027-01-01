@@ -144,6 +144,8 @@ def test_compare_runs_endpoint(tmp_path: Path, monkeypatch):
     assert resp.status_code == 200
     body = resp.json()
     assert body["same_pack"] is True
+    assert [row["task_id"] for row in body["tasks"]] == ["topo_sort"]
+    assert body["counts"] == {"both_pass": 0, "both_fail": 0, "only_a": 0, "only_b": 1}
     assert body["deltas"]["checks"] == 8
     assert body["deltas"]["tasks"] == 2
     assert body["deltas"]["cost_usd"] == -0.04
@@ -182,3 +184,16 @@ def test_comparison_honors_failed_review_and_zero_terminal_score(tmp_path: Path)
     task = next(t for t in result["tasks"] if t["task_id"] == "a")
     assert task["outcome_diff"] == "only_b"
     assert task["checks_delta"] == 4
+
+
+def test_different_task_lists_do_not_create_failures(tmp_path: Path):
+    for side, names in [("a", ["old", "shared"]), ("b", ["shared", "new"])]:
+        folder = tmp_path / side
+        folder.mkdir()
+        (folder / "summary.json").write_text(json.dumps({
+            "config": {"pack_id": "custom"},
+            "tasks": {name: {"verified": True, "last_passed_count": 4} for name in names},
+        }), encoding="utf-8")
+    result = build_run_comparison(tmp_path / "a", tmp_path / "b")
+    assert [row["task_id"] for row in result["tasks"]] == ["shared"]
+    assert result["counts"] == {"both_pass": 1, "both_fail": 0, "only_a": 0, "only_b": 0}

@@ -642,43 +642,14 @@ def build_run_comparison(
     sum_a, tasks_a = _extract_run_for_compare(run_dir_a)
     sum_b, tasks_b = _extract_run_for_compare(run_dir_b)
 
-    # Fast pack.json order read (avoids AST-parsing all 18 test_solution.py files)
-    ordered_ids: list[str] = []
-    pack_json = (tasks_dir or (PROJECT_ROOT / "tasks")) / sum_a["pack_id"] / "pack.json"
-    raw_pack = _load_json_if_exists(pack_json)
-    if isinstance(raw_pack, dict) and isinstance(raw_pack.get("tasks"), list):
-        ordered_ids = [str(x) for x in raw_pack["tasks"]]
-    for tid in list(tasks_a.keys()) + list(tasks_b.keys()):
-        if tid not in ordered_ids:
-            ordered_ids.append(tid)
-
+    # The current installation can have a different task list from either run.
+    # Compare shared tasks in recorded order. Absence is not a failed check.
     counts = {"both_pass": 0, "both_fail": 0, "only_a": 0, "only_b": 0}
     rows: list[dict[str, Any]] = []
-    for tid in ordered_ids:
-        a = tasks_a.get(tid) or {
-            "task_id": tid,
-            "title": tid,
-            "tag": "",
-            "verified": False,
-            "passed": 0,
-            "total": 4,
-            "attempts": 0,
-            "cost_usd": 0.0,
-            "duration_ms": None,
-            "code": "",
-        }
-        b = tasks_b.get(tid) or {
-            "task_id": tid,
-            "title": tid,
-            "tag": "",
-            "verified": False,
-            "passed": 0,
-            "total": 4,
-            "attempts": 0,
-            "cost_usd": 0.0,
-            "duration_ms": None,
-            "code": "",
-        }
+    for tid, a in tasks_a.items():
+        if tid not in tasks_b:
+            continue
+        b = tasks_b[tid]
         if a["verified"] and b["verified"]:
             outcome_diff = "both_pass"
         elif not a["verified"] and not b["verified"]:

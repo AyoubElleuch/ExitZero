@@ -241,14 +241,22 @@ def apply_event(state: dict[str, Any], ev: dict[str, Any]) -> dict[str, Any]:
     Idempotent if ev['seq'] <= state['last_seq'].
     Raises ValueError on non-contiguous seq gap.
     """
-    seq = int(ev["seq"])
-    last_seq = int(state["last_seq"])
-    if seq <= last_seq:
+    if int(ev["seq"]) <= int(state["last_seq"]):
         return state
+    snapshot = copy.deepcopy(state)
+    apply_event_in_place(snapshot, ev)
+    return snapshot
+
+
+def apply_event_in_place(ns: dict[str, Any], ev: dict[str, Any]) -> None:
+    """Advance an exclusively owned state. Use apply_event for retained snapshots."""
+    seq = int(ev["seq"])
+    last_seq = int(ns["last_seq"])
+    if seq <= last_seq:
+        return
     if seq != last_seq + 1:
         raise ValueError(f"Non-contiguous event seq: expected {last_seq + 1}, got {seq}")
 
-    ns = copy.deepcopy(state)
     ev_type = ev["type"]
     d = ev["data"]
     t_ms = int(ev["t_ms"])
@@ -476,7 +484,7 @@ def apply_event(state: dict[str, Any], ev: dict[str, Any]) -> dict[str, Any]:
                 "output_tokens": tok["output"],
                 "cost_usd": r8(d["cost_usd"]),
                 "latency_ms": d["latency_ms"],
-                **({"stream_timing": d["stream_timing"]} if d.get("stream_timing") is not None else {}),
+                **({"stream_timing": copy.deepcopy(d["stream_timing"])} if d.get("stream_timing") is not None else {}),
                 "started_t_ms": started_t,
                 "ended_t_ms": t_ms,
             }
@@ -727,12 +735,10 @@ def apply_event(state: dict[str, Any], ev: dict[str, Any]) -> dict[str, Any]:
         if len(ns["ticker"]) > 20:
             ns["ticker"] = ns["ticker"][-20:]
 
-    return ns
-
 
 def fold_events(events: list[dict[str, Any]]) -> dict[str, Any]:
     """Fold an ordered event list into a final RunState."""
     st = initial_state()
     for ev in events:
-        st = apply_event(st, ev)
+        apply_event_in_place(st, ev)
     return st

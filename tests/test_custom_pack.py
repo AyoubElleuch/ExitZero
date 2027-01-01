@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from backend.config import Settings
@@ -34,24 +35,27 @@ BROKEN_REF_CODE = """def double(n: int) -> int:
 """
 
 
-def _make_client(tmp_path: Path) -> tuple[TestClient, Settings]:
+@pytest.fixture
+def custom_app(tmp_path: Path, monkeypatch) -> tuple[TestClient, Settings]:
     tasks_dir = tmp_path / "tasks"
     tasks_dir.mkdir(parents=True, exist_ok=True)
     runs_dir = tmp_path / "runs"
     runs_dir.mkdir(parents=True, exist_ok=True)
     data_dir = tmp_path / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
-    settings = Settings(
-        tasks_dir=tasks_dir,
-        runs_dir=runs_dir,
-        data_dir=data_dir,
-    )
+    # These paths are computed properties. Settings ignores extra constructor
+    # arguments, which would let the replace-import test overwrite a real pack.
+    monkeypatch.setattr(Settings, "tasks_dir", property(lambda self: tasks_dir))
+    monkeypatch.setattr(Settings, "runs_dir", property(lambda self: runs_dir))
+    monkeypatch.setattr(Settings, "data_dir", property(lambda self: data_dir))
+    settings = Settings(_env_file=None)
+    assert settings.tasks_dir == tmp_path / "tasks"
     app = create_app(settings)
     return TestClient(app), settings
 
 
-def test_custom_pack_crud_rename_and_verify(tmp_path: Path):
-    client, settings = _make_client(tmp_path)
+def test_custom_pack_crud_rename_and_verify(custom_app):
+    client, settings = custom_app
 
     # 1. Initially empty with default title "Custom"
     r0 = client.get("/api/custom-pack")
@@ -156,8 +160,8 @@ def test_custom_pack_crud_rename_and_verify(tmp_path: Path):
     assert rd.json()["task_count"] == 0
 
 
-def test_custom_pack_export_and_import_bundle(tmp_path: Path):
-    client, _ = _make_client(tmp_path)
+def test_custom_pack_export_and_import_bundle(custom_app):
+    client, _ = custom_app
 
     # Seed one task and rename pack
     client.post(

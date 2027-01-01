@@ -207,13 +207,17 @@ function recomputeTaskPassed(state: RunState, taskId: string): void {
 }
 
 export function applyEvent(state: RunState, ev: RunEnvelope): RunState {
+  if (Number(ev.seq) <= state.last_seq) return state;
+  return applyEventInPlace(structuredClone(state), ev);
+}
+
+function applyEventInPlace(ns: RunState, ev: RunEnvelope): RunState {
   const seq = Number(ev.seq);
-  if (seq <= state.last_seq) return state;
-  if (seq !== state.last_seq + 1) {
-    throw new Error(`Non-contiguous event seq: expected ${state.last_seq + 1}, got ${seq}`);
+  if (seq <= ns.last_seq) return ns;
+  if (seq !== ns.last_seq + 1) {
+    throw new Error(`Non-contiguous event seq: expected ${ns.last_seq + 1}, got ${seq}`);
   }
 
-  const ns: RunState = structuredClone(state);
   const t = ev.type;
   const d = ev.data;
   const t_ms = Number(ev.t_ms);
@@ -432,7 +436,7 @@ export function applyEvent(state: RunState, ev: RunEnvelope): RunState {
       output_tokens: tok.output,
       cost_usd: r8(d.cost_usd),
       latency_ms: d.latency_ms,
-      ...(d.stream_timing != null ? { stream_timing: d.stream_timing } : {}),
+      ...(d.stream_timing != null ? { stream_timing: structuredClone(d.stream_timing) } : {}),
       started_t_ms: startedT,
       ended_t_ms: t_ms,
     });
@@ -668,10 +672,11 @@ export function applyEvent(state: RunState, ev: RunEnvelope): RunState {
   return ns;
 }
 
-export function foldEvents(events: RunEnvelope[]): RunState {
-  let st = initialState();
+export function foldEvents(events: RunEnvelope[], base?: RunState): RunState {
+  // A keyframe or a previously rendered frame may still reference the base.
+  const st = base ? structuredClone(base) : initialState();
   for (const ev of events) {
-    st = applyEvent(st, ev);
+    applyEventInPlace(st, ev);
   }
   return st;
 }

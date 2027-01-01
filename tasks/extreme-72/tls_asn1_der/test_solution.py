@@ -12,6 +12,13 @@ def test_integers_and_booleans_canonical():
 
 
 def test_oid_and_nested_seq_set_sorting():
+    for oid, encoded in [
+        ("2.47", b"\x06\x01\x7f"),
+        ("2.48", b"\x06\x02\x81\x00"),
+        ("2.999.3", b"\x06\x03\x88\x37\x03"),
+    ]:
+        assert der_encode(("OID", oid)) == encoded
+        assert der_decode(encoded) == ("OID", oid)
     tree = (
         "SEQ",
         [
@@ -37,6 +44,8 @@ def test_long_length_encoding():
 
 def test_rejects_non_canonical_ber():
     for bad in [
+        b"\x06\x01\x81",        # truncated first subidentifier
+        b"\x06\x02\x80\x01",  # non-minimal first subidentifier
         b"\x01\x01\x01",        # non-0xFF True
         b"\x02\x02\x00\x05",  # non-minimal positive int
         b"\x02\x02\xff\x80",  # non-minimal negative int

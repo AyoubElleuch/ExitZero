@@ -29,6 +29,11 @@ def test_stale_prefix_no_truncation():
     assert log.last_index() == 3
     assert log.term_at(3) == 2
     assert log.commit_index() == 2
+    # A heartbeat confirms only the matching prefix, even with a higher commit.
+    assert log.append_entries(2, 1, [], leader_commit=99)
+    assert log.commit_index() == 2
+    assert log.append_entries(3, 2, [], leader_commit=99)
+    assert log.commit_index() == 3
 
 
 def test_snapshot_compaction():

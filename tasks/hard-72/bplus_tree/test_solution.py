@@ -39,6 +39,13 @@ def test_delete_rebalance_and_collapse():
         assert t.delete(k) is True
     assert len(t) == 0
     assert t.range_query(0, 100) == []
+    # Split a collapsed tree again, then remove separators across several leaves.
+    for k in range(63, -1, -1):
+        t.put(k, -k)
+    for k in range(0, 64, 2):
+        assert t.delete(k)
+    assert len(t) == 32
+    assert t.range_query(11, 49) == [(k, -k) for k in range(11, 50, 2)]
 
 
 def test_randomized_stress_against_dict():

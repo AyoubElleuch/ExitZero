@@ -47,3 +47,9 @@ def test_null_handling_and_aliases():
     assert res == [{"id": 1}]
     res2 = run_sql("SELECT COUNT(note) AS non_null, COUNT(*) AS all_rows FROM items", tables)
     assert res2 == [{"non_null": 1, "all_rows": 2}]
+    rows = {"items": [{"g": "b", "v": 5}, {"g": "b", "v": None},
+                      {"g": "a", "v": 5}, {"g": "c", "v": 2}]}
+    assert run_sql(
+        "SELECT g, COUNT(v) AS n, SUM(v) AS total FROM items "
+        "GROUP BY g ORDER BY total DESC, g ASC LIMIT 2 OFFSET 1", rows
+    ) == [{"g": "b", "n": 1, "total": 5}, {"g": "c", "n": 1, "total": 2}]

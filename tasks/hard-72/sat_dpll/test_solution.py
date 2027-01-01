@@ -13,6 +13,11 @@ def test_basic_sat_and_unsat():
     assert solve_sat([[1], [-1]]) is None
     c = [[1, 2], [-1, 3], [-2, -3], [1, -2]]
     _check(c, solve_sat(c))
+    # Propagation can satisfy a clause before every variable has been bound.
+    clauses = [[1], [1, 7], [9, -9], [-3, -3]]
+    model = solve_sat(clauses)
+    _check(clauses, model)
+    assert all(isinstance(model[v], bool) for v in (1, 3, 7, 9))
 
 
 def test_unit_propagation_chain():

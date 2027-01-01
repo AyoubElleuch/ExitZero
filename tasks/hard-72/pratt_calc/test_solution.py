@@ -14,6 +14,9 @@ def test_short_circuit_and_ternary():
     assert eval_expr("1 || (1 / 0)") == 1.0
     assert eval_expr("x > 0 ? 10 / x : -1", {"x": 0}) == -1.0
     assert eval_expr("x > 0 ? 10 / x : -1", {"x": 2}) == 5.0
+    assert eval_expr("0 ? missing : 1 ? 7 : 1 / 0") == 7
+    assert eval_expr("0 || 2 && 3") == 1.0
+    assert eval_expr("1 || missing && 1 / 0") == 1.0
 
 
 def test_let_scoping_and_builtins():

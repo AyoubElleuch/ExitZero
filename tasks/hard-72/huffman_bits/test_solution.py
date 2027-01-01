@@ -29,3 +29,5 @@ def test_corrupted_blob_rejected():
     enc = huffman_encode(b"hello world" * 10)
     with pytest.raises(ValueError):
         huffman_decode(enc[:12])
+    with pytest.raises(ValueError):
+        huffman_decode(enc[:-1])

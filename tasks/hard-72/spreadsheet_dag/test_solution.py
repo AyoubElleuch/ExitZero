@@ -24,6 +24,16 @@ def test_incremental_recalc_only_dirty():
     assert s.get_value("A2") == 20.0
     assert s.get_value("B2") == 15.0
     assert s.recalc_count() - before == 1  # only A2 recalculated
+    # Replacing a formula must detach its old dependencies.
+    s.set_cell("A2", "=B1 + 1")
+    s.set_cell("C1", "=A2 + B2")
+    assert s.get_value("C1") == 21
+    before = s.recalc_count()
+    s.set_cell("A1", 99)
+    assert s.get_value("C1") == 21
+    assert s.recalc_count() == before
+    s.set_cell("b1", 7)
+    assert s.get_value("C1") == 25
 
 
 def test_cycle_detection_and_recovery():

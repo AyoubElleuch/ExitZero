@@ -21,6 +21,13 @@ def test_object_array_constraints():
     assert validate_schema({"name": "ez", "tags": ["a"]}, sch) == []
     assert validate_schema({"name": "ez", "tags": ["a"], "extra": 1}, sch) != []
     assert validate_schema({"name": "e", "tags": []}, sch) != []
+    schema = {
+        "type": "object", "properties": {"id": {"type": "string"}},
+        "additionalProperties": {"type": "array", "items": {"type": "integer", "minimum": 1}},
+    }
+    assert validate_schema({"id": "a", "b": [1, 2]}, schema) == []
+    assert validate_schema({"id": "a", "b": [1, 0]}, schema)
+    assert validate_schema({"id": "a", "b": [True]}, schema)
 
 
 def test_combinators_all_any_one_not():

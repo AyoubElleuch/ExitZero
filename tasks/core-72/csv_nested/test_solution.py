@@ -16,6 +16,11 @@ def test_quoted_commas_and_escaped_quotes():
         {"id": "1", "meta": {"note": 'hello, "world"'}},
         {"id": "2", "meta": {"note": "a,b,c"}},
     ]
+    text = '\r\nid,meta.note\r\n1,"top\r\n\r\nbottom"\r\n\r\n2,""\r\n'
+    assert parse_csv_nested(text) == [
+        {"id": "1", "meta": {"note": "top\r\n\r\nbottom"}},
+        {"id": "2", "meta": {"note": ""}},
+    ]
 
 
 def test_ragged_rows_padded_and_truncated():

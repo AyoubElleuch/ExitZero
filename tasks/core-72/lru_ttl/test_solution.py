@@ -23,6 +23,11 @@ def test_expired_entries_free_capacity():
     assert c.get("b", now=6.0) == 2
     assert c.get("c", now=6.0) == 3
     assert c.get("a", now=6.0) is None
+    # The expired key can be newer than the oldest live key.
+    c.put("a", 4, ttl=1, now=7)
+    c.put("d", 5, ttl=None, now=8)
+    assert c.get("c", now=8) == 3
+    assert c.get("d", now=8) == 5
 
 
 def test_overwrite_moves_to_mru():

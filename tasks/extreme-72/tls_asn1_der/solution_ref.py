@@ -43,8 +43,11 @@ def _enc_oid(oid: str) -> bytes:
     arcs = [int(x) for x in oid.split(".")]
     if len(arcs) < 2 or arcs[0] not in (0, 1, 2) or (arcs[0] < 2 and arcs[1] >= 40):
         raise ValueError("Invalid OID")
-    out = bytearray([arcs[0] * 40 + arcs[1]])
-    for arc in arcs[2:]:
+    if arcs[1] < 0:
+        raise ValueError("Negative OID arc")
+    out = bytearray()
+    # The combined first two arcs are one base-128 value, not one octet.
+    for arc in [arcs[0] * 40 + arcs[1], *arcs[2:]]:
         if arc < 0:
             raise ValueError("Negative OID arc")
         if arc == 0:
@@ -64,14 +67,8 @@ def _enc_oid(oid: str) -> bytes:
 def _dec_oid(body: bytes) -> str:
     if not body:
         raise ValueError("Empty OID")
-    first = body[0]
-    if first < 40:
-        arcs = [0, first]
-    elif first < 80:
-        arcs = [1, first - 40]
-    else:
-        arcs = [2, first - 80]
-    i = 1
+    arcs = []
+    i = 0
     while i < len(body):
         if body[i] == 0x80:
             raise ValueError("Non-minimal OID subidentifier")
@@ -84,7 +81,11 @@ def _dec_oid(body: bytes) -> str:
             val = (val << 7) | (b & 0x7F)
             if not (b & 0x80):
                 break
-        arcs.append(val)
+        if not arcs:
+            first = min(2, val // 40)
+            arcs.extend([first, val - 40 * first])
+        else:
+            arcs.append(val)
     return ".".join(str(x) for x in arcs)
 
 

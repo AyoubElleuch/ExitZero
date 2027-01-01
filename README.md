@@ -88,6 +88,12 @@ ExitZero ships with three 72-check packs (18 pure-Python tasks × 4 unit tests e
 | `extreme-72` | **Extra Hard** | Frontier-level CS & systems (`link_cut_tree`, `fft_bigint`, `datalog_eval`, `tls_asn1_der`, `window_sql`, …) |
 | `custom` | **Custom** | Drop in your own task specs and `pytest` suites |
 
+Version 1.1.0 keeps 18 tasks and four scored tests per task in each Python tier.
+Default checks boundary conditions, Hard combines operations, and Extra Hard
+checks larger inputs and longer sequences of changes. A test passes only when
+all its assertions pass. Compare scores within the same pack hash. Older runs
+remain available for replay, but the leaderboard starts fresh for each new hash.
+
 Every run is saved to `runs/<run_id>/events.jsonl` so you can scrub through it later in the HUD, compare runs, or export a scrubbed static replay site (`npm run build:static`).
 
 ---

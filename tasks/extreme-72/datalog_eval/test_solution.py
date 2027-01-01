@@ -24,6 +24,11 @@ def test_stratified_negation_unreachable():
     ]
     db = eval_datalog(facts, rules)
     assert db["unreach"] == {("d",)}
+    # Put the negative rule first. It must still wait for the recursive fixpoint.
+    facts.extend([("edge", ("c", "e")), ("node", ("e",)), ("edge", ("e", "b"))])
+    db = eval_datalog(facts, list(reversed(rules)))
+    assert db["reach"] == {("a",), ("b",), ("c",), ("e",)}
+    assert db["unreach"] == {("d",)}
 
 
 def test_multi_stratum_pipeline():

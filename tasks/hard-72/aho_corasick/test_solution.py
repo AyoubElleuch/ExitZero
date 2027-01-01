@@ -20,6 +20,12 @@ def test_nested_suffix_patterns():
     assert (3, 4, "c") in got
     assert (4, 5, "a") in got
     assert (4, 6, "ab") in got
+    patterns = ["a", "aa", "aaa", "ba", "baa", "aba"]
+    matcher = AhoCorasick(patterns)
+    for text in ("baaaa", "ababa", "", "aa"):
+        expected = sorted((i, i + len(p), p) for i in range(len(text))
+                          for p in patterns if text.startswith(p, i))
+        assert matcher.search(text) == expected
 
 
 def test_empty_and_duplicate_patterns():

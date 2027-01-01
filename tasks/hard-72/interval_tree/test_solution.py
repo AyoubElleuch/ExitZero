@@ -32,6 +32,12 @@ def test_duplicates_and_validation():
     assert len(t.stab(3)) == 2
     assert t.delete(1, 5, "dup") is True
     assert len(t.stab(3)) == 1
+    tree = IntervalTree()
+    for label in ("z", "b", "b", "a"):
+        tree.insert(-5, 0, label)
+    assert tree.delete(-5, 0, "b")
+    assert tree.stab(0) == [(-5, 0, label) for label in ("a", "b", "z")]
+    assert not tree.delete(-5, 0, "other")
 
 
 def test_stress_against_bruteforce():

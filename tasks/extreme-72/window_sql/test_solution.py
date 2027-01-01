@@ -53,3 +53,14 @@ def test_multiple_windows_preserve_row_order():
     )
     assert [r["id"] for r in res] == ["c", "a", "b"]
     assert [r["g_total"] for r in res] == [5, 30, 30]
+    # Interleaved partitions, mixed sort directions, and two independent windows.
+    data = [{"g": g, "v": v, "i": i} for i, (g, v) in enumerate(
+        [("a", 3), ("b", 5), ("a", 7), ("a", 7), ("b", 1)]
+    )]
+    order = {"partition_by": ["g"], "order_by": [("v", "DESC"), ("i", "ASC")]}
+    out = eval_window_query(data, [
+        {**order, "as": "tail", "func": "SUM", "col": "v", "frame": (0, None)},
+        {**order, "as": "prior", "func": "LAG", "col": "v", "offset": 2, "default": -1},
+    ])
+    assert [(r["tail"], r["prior"]) for r in out] == [(3, 7), (6, -1), (17, -1), (10, -1), (1, -1)]
+    assert all("tail" not in r and "prior" not in r for r in data)

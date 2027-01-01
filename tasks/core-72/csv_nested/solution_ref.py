@@ -20,7 +20,7 @@ def _set_nested(target: dict[str, object], parts: list[str], value: str) -> None
 
 
 def parse_csv_nested(text: str) -> list[dict[str, object]]:
-    rows = [r for r in csv.reader(text.splitlines()) if len(r) > 0]
+    rows = [r for r in csv.reader(text.splitlines(keepends=True)) if len(r) > 0]
     if len(rows) <= 1:
         return []
     headers = rows[0]

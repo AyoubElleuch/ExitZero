@@ -28,6 +28,7 @@ def test_escaped_pipes_inside_cells():
 def test_ragged_rows_pad_and_truncate():
     md = "| A | B | C |\n| --- | --- | --- |\n| 1 |\n| 2 | 3 | 4 | 5 |\n"
     assert parse_md_table(md)["rows"] == [["1", "", ""], ["2", "3", "4"]]
+    assert parse_md_table("A|B|C\n---|:---:|---:\nx||z\n")["rows"] == [["x", "", "z"]]
 
 
 def test_invalid_separator_raises():

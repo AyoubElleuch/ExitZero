@@ -16,6 +16,14 @@ def test_two_phase_ge_and_eq():
     assert st == "optimal"
     assert val == Fraction(8)
     assert x == [Fraction(2), Fraction(3)]
+    # Redundant equality, negative RHS and a non-integral optimum.
+    st, val, x = solve_lp([2, 1], [
+        ([3, 2], "=", 7), ([6, 4], "=", 14), ([0, -3], "<=", -1),
+    ])
+    assert st == "optimal"
+    assert x == [Fraction(19, 9), Fraction(1, 3)]
+    assert val == Fraction(41, 9)
+    assert all(isinstance(v, Fraction) for v in [val, *x])
 
 
 def test_infeasible_and_unbounded():

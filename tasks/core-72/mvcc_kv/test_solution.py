@@ -22,6 +22,10 @@ def test_delete_tombstone_preserves_history():
     assert db.get("k", rev=r1) == "v1"
     assert db.get("k", rev=r2) is None
     assert db.get("k", rev=r3) == "v2"
+    assert db.delete("missing") == r3 + 1
+    assert db.scan("", rev=r2) == []
+    assert db.scan("", rev=r1) == [("k", "v1")]
+    assert db.scan("") == [("k", "v2")]
 
 
 def test_scan_prefix_sorted_and_excludes_future():

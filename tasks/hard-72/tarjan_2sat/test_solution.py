@@ -13,6 +13,9 @@ def test_tarjan_deep_iterative():
     sccs = tarjan_scc(n, edges)
     assert len(sccs) == 1
     assert len(sccs[0]) == n
+    # Without the closing edge every vertex becomes its own component.
+    chain = [(i, i + 1) for i in range(4999)]
+    assert tarjan_scc(5000, chain) == [[i] for i in reversed(range(5000))]
 
 
 def test_2sat_satisfiable():

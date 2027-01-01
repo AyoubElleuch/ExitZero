@@ -1,4 +1,5 @@
 import hashlib
+import math
 import pytest
 from solution import BloomFilter
 
@@ -31,6 +32,8 @@ def test_estimated_fpr_monotonic():
         bf.add(f"k-{i}")
     f2 = bf.estimated_fpr()
     assert f0 < f1 < f2 < 1.0
+    bf.add("a")  # Repeated calls count even if no new bits are set.
+    assert bf.estimated_fpr() == pytest.approx((1 - math.exp(-3 * 22 / 256)) ** 3)
 
 
 def test_invalid_params_and_empty_filter():

@@ -16,6 +16,9 @@ def test_cycle_and_self_loop_raise():
         topo_sort(["a", "b"], [("a", "b"), ("b", "a")])
     with pytest.raises(ValueError):
         topo_sort(["a"], [("a", "a")])
+    # A valid component cannot mask a disconnected cycle.
+    with pytest.raises(ValueError):
+        topo_sort(["a", "a"], [("a", "b"), ("x", "y"), ("y", "x")])
 
 
 def test_empty_and_implicit_edge_nodes():

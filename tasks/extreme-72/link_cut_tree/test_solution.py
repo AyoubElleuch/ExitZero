@@ -36,7 +36,7 @@ def test_dynamic_forest_stress():
     rng = random.Random(17)
     n = 25
     weights = [rng.randint(1, 50) for _ in range(n)]
-    lct = LinkCutTree(weights)
+    lct = LinkCutTree(weights.copy())
     adj: list[set[int]] = [set() for _ in range(n)]
 
     def bfs_sum(u: int, v: int):
@@ -52,7 +52,7 @@ def test_dynamic_forest_stress():
                     q.append((nxt, s + weights[nxt]))
         return None
 
-    for _ in range(200):
+    for _ in range(800):
         u, v = rng.randrange(n), rng.randrange(n)
         if u == v:
             continue
@@ -68,8 +68,14 @@ def test_dynamic_forest_stress():
             if exp:
                 adj[u].discard(v); adj[v].discard(u)
         elif op < 0.85:
-            w = rng.randint(1, 50)
+            w = rng.randint(-50, 50)
             weights[u] = w
             lct.update(u, w)
         else:
             assert lct.path_sum(u, v) == bfs_sum(u, v)
+    # Check the whole final forest, including both directions and isolated nodes.
+    for u in range(n):
+        for v in range(n):
+            expected = bfs_sum(u, v)
+            assert lct.connected(u, v) == (expected is not None)
+            assert lct.path_sum(u, v) == expected

@@ -40,3 +40,6 @@ def test_wildcard_precedence_and_bad_mode():
     assert sm.step("ev") == "from_state_wild"
     with pytest.raises(ValueError):
         StateMachine("a", {}, on_invalid="silent")
+    assert sm.step("ev") == "from_ev_wild"
+    assert sm.run(["unknown"]) == ["from_ev_wild", "fallback"]
+    assert sm.run([]) == ["fallback"]

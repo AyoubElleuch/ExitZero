@@ -25,6 +25,14 @@ def test_chunked_with_extensions_and_trailers():
     res = p.feed(raw)
     assert len(res) == 1
     assert res[0]["body"] == b"Hello World"
+    # Split across every boundary, including chunk delimiters and trailers.
+    pipeline = raw + b"GET /next HTTP/1.1\r\nHost: h\r\n\r\n"
+    for cut in range(1, len(pipeline)):
+        parser = HttpRequestParser()
+        requests = parser.feed(pipeline[:cut]) + parser.feed(pipeline[cut:])
+        assert [(r["target"], r["body"]) for r in requests] == [
+            ("/upload", b"Hello World"), ("/next", b"")
+        ]
 
 
 def test_pipelined_requests():

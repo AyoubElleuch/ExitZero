@@ -41,3 +41,9 @@ def test_bipartite_min_cost_matching():
         for j in range(3):
             edges.append((1 + i, 4 + j, 1, cost_mat[i][j]))
     assert min_cost_max_flow(8, edges, 0, 7) == (3, 9)  # 2 + 6 + 1 = 9
+    # A greedy first assignment 1->3 must be undone to avoid the cost-100 edge.
+    reroute = [
+        (0, 1, 1, 0), (0, 2, 1, 0), (3, 5, 1, 0), (4, 5, 1, 0),
+        (1, 3, 1, 0), (1, 4, 1, 2), (2, 3, 1, 1), (2, 4, 1, 100),
+    ]
+    assert min_cost_max_flow(6, reroute, 0, 5) == (2, 3)

@@ -7,6 +7,14 @@ def test_distinct_and_occurrences():
     assert sam.count_occurrences("aba") == 2
     assert sam.count_occurrences("a") == 3
     assert sam.count_occurrences("z") == 0
+    for text in ("", "aaaaaa", "abbababb", "mississippi"):
+        index = SuffixAutomaton(text)
+        assert index.count_occurrences("") == len(text) + 1
+        for start in range(len(text)):
+            for end in range(start + 1, len(text) + 1):
+                pattern = text[start:end]
+                expected = sum(text.startswith(pattern, i) for i in range(len(text)))
+                assert index.count_occurrences(pattern) == expected
 
 
 def test_kth_distinct_lexicographical():

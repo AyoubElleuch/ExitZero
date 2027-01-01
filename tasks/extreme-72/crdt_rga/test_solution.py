@@ -1,4 +1,6 @@
+import json
 import random
+from itertools import permutations
 from solution import RGADoc
 
 
@@ -13,6 +15,8 @@ def test_concurrent_inserts_converge():
         b.apply(op)
     assert a.text() == b.text()
     assert sorted(a.text()) == sorted("hiyo")
+    # Equal clocks break ties by descending replica ID, keeping descendants together.
+    assert a.text() == "yohi"
 
 
 def test_out_of_order_and_idempotence():
@@ -28,6 +32,13 @@ def test_out_of_order_and_idempotence():
     b.apply(op1)
     b.apply(op3)
     assert b.text() == "Y" == a.text()
+    # A tombstone can arrive before its target, which still anchors descendants.
+    ops = json.loads(json.dumps([op1, op2, op3]))
+    for order in permutations(ops):
+        replica = RGADoc("C")
+        for op in order + order:
+            replica.apply(op)
+        assert replica.text() == "Y"
 
 
 def test_concurrent_delete_and_insert():

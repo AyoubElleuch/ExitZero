@@ -31,6 +31,8 @@ def test_monthly_ordinal_byday_and_neg_day():
         datetime(2025, 3, 31, 12, 0),
         datetime(2025, 5, 31, 12, 0),
     ]
+    last = expand_rrule("FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=5", datetime(2024, 1, 31, 8), limit=3)
+    assert list(last) == [datetime(2024, m, d, 8) for m, d in [(1, 31), (2, 29), (3, 31)]]
 
 
 def test_yearly_leap_and_until():

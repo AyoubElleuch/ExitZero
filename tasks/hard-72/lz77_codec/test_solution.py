@@ -30,3 +30,6 @@ def test_invalid_tokens_rejected():
         lz77_decompress([(0, 3, None)])  # length > 0 with dist == 0
     with pytest.raises(ValueError):
         lz77_decompress([(0, 0, 300)])   # invalid byte
+    for token in [(-1, 0, 1), (1, -1, 2), (2, 1, None), (0, 0, -1)]:
+        with pytest.raises(ValueError):
+            lz77_decompress([(0, 0, 65), token])

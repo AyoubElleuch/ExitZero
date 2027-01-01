@@ -22,6 +22,18 @@ def test_write_write_conflict():
     db.write(t2, "k", 2)
     assert db.commit(t1) is True
     assert db.commit(t2) is False
+    # A conflict on one key must roll back the transaction's other writes.
+    a, b = db.begin(), db.begin()
+    db.write(a, "k", 3)
+    db.write(b, "k", 4)
+    db.write(b, "audit", 99)
+    assert db.read(b, "audit") == 99
+    assert db.commit(a) is True
+    assert db.commit(b) is False
+    reader = db.begin()
+    assert db.read(reader, "k") == 3
+    assert db.read(reader, "audit") is None
+    assert db.commit(reader) is True
 
 
 def test_write_skew_aborted_by_ssi():

@@ -27,11 +27,12 @@ def test_verifier_never_falls_back_to_unsandboxed_pytest(monkeypatch, tmp_path: 
     assert not list((tmp_path / "runs" / "_verify_tmp").iterdir())
 
 
-def test_core_72_pack_loads_and_verifies_reference_solutions() -> None:
-    pack = load_pack("core-72")
+@pytest.mark.parametrize("pack_id", ["core-72", "hard-72", "extreme-72"])
+def test_pack_loads_and_verifies_reference_solutions(pack_id: str) -> None:
+    pack = load_pack(pack_id)
     assert len(pack.task_ids) == 18
     assert pack.check_count == 72
-    assert verify_pack("core-72", quiet=True) is True
+    assert verify_pack(pack_id)
 
 
 def test_parallel_verification_reports_failures_in_pack_order(monkeypatch, capsys) -> None:

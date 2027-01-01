@@ -21,6 +21,9 @@ def test_minimal_disruption_on_add():
     moved = sum(1 for i in range(1000) if r.get_nodes(f"k{i}", 1)[0] != before[f"k{i}"])
     # Ideally ~20% (200 keys); allow generous 10%..35% band
     assert 100 <= moved <= 350
+    assert all(r.get_nodes(k, 1)[0] in {owner, "e"} for k, owner in before.items())
+    r.remove_node("e")
+    assert all(r.get_nodes(k, 1) == [owner] for k, owner in before.items())
 
 
 def test_weighted_distribution():

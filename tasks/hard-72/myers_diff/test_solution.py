@@ -9,6 +9,13 @@ def test_minimal_edit_distance():
     edits = sum(1 for op, _ in script if op != "equal")
     assert edits == 5
     assert apply_diff(a, script) == b
+    # Check the script independently of the candidate's own patcher.
+    for left, right, distance in [("ababa", "babab", 2), ("aaa", "bbb", 6), ("abba", "aba", 1)]:
+        ops = myers_diff(list(left), list(right))
+        assert all(op in {"equal", "delete", "insert"} for op, _ in ops)
+        assert "".join(x for op, x in ops if op != "insert") == left
+        assert "".join(x for op, x in ops if op != "delete") == right
+        assert sum(op != "equal" for op, _ in ops) == distance
 
 
 def test_empty_and_identical():

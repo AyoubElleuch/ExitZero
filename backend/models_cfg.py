@@ -155,13 +155,16 @@ class ModelRegistry:
     def model_ids(self) -> list[str]:
         if self._local_profiles:
             return list(self._local_profiles)
-        return list(self._models_raw["models"].keys())
+        return [
+            mid for mid, profile in self._models_raw["models"].items()
+            if profile["provider"] != "infron" or self._settings.is_provider_configured("infron")
+        ]
 
     def configured_providers(self) -> list[dict[str, Any]]:
         """Return metadata for all supported providers and whether each is configured."""
         provs = self.providers
         result: list[dict[str, Any]] = []
-        for pid in (("custom",) if self._local_profiles else ("openrouter", "openai", "google", "anthropic", "vercel", "custom")):
+        for pid in (("custom",) if self._local_profiles else ("openrouter", "openai", "google", "anthropic", "vercel", "infron", "custom")):
             if pid == "custom" and not self._settings.custom_api_base_url:
                 continue
             p = provs.get(pid) or {}
@@ -223,6 +226,11 @@ class ModelRegistry:
             return []
         return ["low", "medium", "high", "max"]
 
+    def _openrouter_entry(self, model_id: str) -> Optional[dict[str, Any]]:
+        if model_id.startswith("infron::"):
+            return None
+        return self._all_openrouter.get(model_id) or self._all_openrouter.get(model_id.split(":")[0])
+
     def list_catalog_models(self) -> list[dict[str, Any]]:
         """Return curated models + live discovered models from ALL configured providers."""
         items: dict[str, dict[str, Any]] = {}
@@ -255,11 +263,10 @@ class ModelRegistry:
                 "curated": entry["provider"] != "vercel",
             }
 
-        # 2. Curated OpenRouter models from config/models.json
+        # 2. Curated models from config/models.json
         for mid in self.model_ids:
             prof = self.resolve_profile(mid)
-            base_id = mid.split(":")[0]
-            live_entry = self._all_openrouter.get(mid) or self._all_openrouter.get(base_id)
+            live_entry = self._openrouter_entry(mid)
             efforts = (
                 live_entry["efforts"]
                 if live_entry and "efforts" in live_entry
@@ -452,12 +459,11 @@ class ModelRegistry:
         live = self._live_pricing.get(model_id) or {}
         ctx = int(live.get("context_length") or m.get("context_length") or 128000)
 
-        base_id = model_id.split(":")[0]
-        live_or = self._all_openrouter.get(model_id) or self._all_openrouter.get(base_id)
+        live_or = self._openrouter_entry(model_id)
         if live_or and "efforts" in live_or:
             resolved_efforts = tuple(live_or["efforts"])
         else:
-            resolved_efforts = tuple(m.get("allowed_efforts") or ("low", "medium", "high", "max"))
+            resolved_efforts = tuple(m.get("allowed_efforts", ("low", "medium", "high", "max")))
 
         return ModelProfile(
             model_id=model_id,
@@ -475,7 +481,7 @@ class ModelRegistry:
             allowed_efforts=resolved_efforts,
             omit_effort_if_unsupported=bool(overrides.get("omit_effort_if_unsupported", False)),
             api_protocol="openai",
-            upstream_model=model_id,
+            upstream_model=m.get("upstream_model", model_id),
             requires_api_key=True,
         )
 
@@ -486,10 +492,9 @@ class ModelRegistry:
         if model_id in self._direct_catalog:
             return dict(self._direct_catalog[model_id]["pricing"])
         base_id = model_id.split(":")[0]
-        if model_id in self._all_openrouter:
-            return dict(self._all_openrouter[model_id]["pricing"])
-        if base_id in self._all_openrouter:
-            return dict(self._all_openrouter[base_id]["pricing"])
+        live_or = self._openrouter_entry(model_id)
+        if live_or:
+            return dict(live_or["pricing"])
         fb_models = self._fallback_raw.get("models") or {}
         entry = fb_models.get(model_id) or fb_models.get(base_id) or {}
         return {
@@ -553,6 +558,8 @@ class ModelRegistry:
 
         updated: dict[str, dict[str, Any]] = {}
         for mid in self.model_ids:
+            if self._models_raw["models"][mid]["provider"] != "openrouter":
+                continue
             base_id = mid.split(":")[0]
             m = by_id.get(mid) or by_id.get(base_id)
             if not m:

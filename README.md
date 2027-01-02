@@ -153,6 +153,8 @@ Settings live in `.env` (see [.env.example](.env.example)):
 | `OPENAI_API_KEY` / `OPENAI_BASE_URL` | – | Direct OpenAI |
 | `GEMINI_API_KEY` | – | Direct Google Gemini |
 | `ANTHROPIC_API_KEY` | – | Direct Anthropic |
+| `INFRON_API_KEY` | – | Infron inference key for the `infron::` profiles |
+| `INFRON_BUDGET_USD` | – | Optional Infron spend limit in the HUD |
 | `CUSTOM_API_BASE_URL` / `CUSTOM_API_KEY` | – | Any OpenAI-compatible server (Ollama, LM Studio, vLLM) |
 | `EXECUTOR_MODEL` / `ORCHESTRATOR_MODEL` | from `config/models.json` | Default models |
 | `RUN_BUDGET_USD` | `2.0` | Hard spend cap per run |
@@ -189,6 +191,12 @@ These reduce risk, but they are **not a hardened sandbox**. Read [SECURITY.md](S
 PRs are welcome. Check [CONTRIBUTING.md](CONTRIBUTING.md) for dev setup and tests, and [ARCHITECTURE.md](ARCHITECTURE.md) for how the scheduler, runner, and HUD fit together.
 
 Licensed under [MIT](LICENSE).
+
+### Running a benchmark through Infron
+
+Set `INFRON_API_KEY` in `.env` or in the API Keys dialog, then select **Infron** in the model picker. For a headless run, use `--model infron::deepseek/deepseek-v4-flash`. ExitZero removes `infron::` before sending the request. Without that prefix a vendor/model ID can select OpenRouter instead.
+
+The three profiles use the [Chat Completions endpoint](https://infron.ai/docs/frameworks-and-integrations/openai-sdk). If a response omits cost, ExitZero estimates spend from token counts using the January 2, 2027 standard rates for [DeepSeek V4 Flash](https://infron.ai/models/deepseek/deepseek-v4-flash), [GPT-4o mini](https://infron.ai/models/openai/gpt-4o-mini) and [GPT-5 mini](https://infron.ai/models/openai/gpt-5-mini). The DeepSeek fallback uses the higher of the two listed rates. Check current prices before a run. Routes and account rates can change.
 
 ### Private model roster and stream-rate benchmark
 

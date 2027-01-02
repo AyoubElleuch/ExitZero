@@ -19,6 +19,7 @@ interface ApiKeysSnapshot {
     google: { configured: boolean; masked: string | null; usage: ProviderUsage };
     anthropic: { configured: boolean; masked: string | null; usage: ProviderUsage };
     vercel: { configured: boolean; masked: string | null; usage: ProviderUsage };
+    infron: { configured: boolean; masked: string | null; usage: ProviderUsage };
     custom: {
       configured: boolean;
       base_url: string;
@@ -34,7 +35,7 @@ interface ApiKeysModalProps {
   onClose: () => void;
 }
 
-type ProviderKey = "openrouter" | "openai" | "google" | "anthropic" | "vercel" | "custom";
+type ProviderKey = "openrouter" | "openai" | "google" | "anthropic" | "vercel" | "infron" | "custom";
 
 function fmtUsdSmart(v: number): string {
   if (v === 0) return "$0.00";
@@ -54,6 +55,7 @@ export const ApiKeysModal: React.FC<ApiKeysModalProps> = ({ onClose }) => {
     google: "",
     anthropic: "",
     vercel: "",
+    infron: "",
     custom: "",
   });
   const [cleared, setCleared] = useState<Record<ProviderKey, boolean>>({
@@ -62,6 +64,7 @@ export const ApiKeysModal: React.FC<ApiKeysModalProps> = ({ onClose }) => {
     google: false,
     anthropic: false,
     vercel: false,
+    infron: false,
     custom: false,
   });
   const [revealed, setRevealed] = useState<Record<ProviderKey, boolean>>({
@@ -70,6 +73,7 @@ export const ApiKeysModal: React.FC<ApiKeysModalProps> = ({ onClose }) => {
     google: false,
     anthropic: false,
     vercel: false,
+    infron: false,
     custom: false,
   });
   const [budgets, setBudgets] = useState<Record<ProviderKey, string>>({
@@ -78,6 +82,7 @@ export const ApiKeysModal: React.FC<ApiKeysModalProps> = ({ onClose }) => {
     google: "",
     anthropic: "",
     vercel: "",
+    infron: "",
     custom: "",
   });
   const [budgetDirty, setBudgetDirty] = useState<Record<ProviderKey, boolean>>({
@@ -86,6 +91,7 @@ export const ApiKeysModal: React.FC<ApiKeysModalProps> = ({ onClose }) => {
     google: false,
     anthropic: false,
     vercel: false,
+    infron: false,
     custom: false,
   });
   const [resetSpend, setResetSpend] = useState<Record<ProviderKey, boolean>>({
@@ -94,6 +100,7 @@ export const ApiKeysModal: React.FC<ApiKeysModalProps> = ({ onClose }) => {
     google: false,
     anthropic: false,
     vercel: false,
+    infron: false,
     custom: false,
   });
 
@@ -123,9 +130,10 @@ export const ApiKeysModal: React.FC<ApiKeysModalProps> = ({ onClose }) => {
           google: "",
           anthropic: "",
           vercel: "",
+          infron: "",
           custom: "",
         };
-        (["openrouter", "openai", "google", "anthropic", "vercel", "custom"] as ProviderKey[]).forEach((k) => {
+        (["openrouter", "openai", "google", "anthropic", "vercel", "infron", "custom"] as ProviderKey[]).forEach((k) => {
           const lim = data.providers[k]?.usage?.limit_usd;
           initBudgets[k] = lim !== null && lim !== undefined && lim > 0 ? String(lim) : "";
         });
@@ -189,6 +197,8 @@ export const ApiKeysModal: React.FC<ApiKeysModalProps> = ({ onClose }) => {
     if (cleared.anthropic) body.anthropic_api_key = "";
     else if (drafts.anthropic.trim()) body.anthropic_api_key = drafts.anthropic.trim();
 
+    if (cleared.infron) body.infron_api_key = "";
+    else if (drafts.infron.trim()) body.infron_api_key = drafts.infron.trim();
     if (cleared.vercel) body.vercel_api_key = "";
     else if (drafts.vercel.trim()) body.vercel_api_key = drafts.vercel.trim();
 
@@ -199,7 +209,7 @@ export const ApiKeysModal: React.FC<ApiKeysModalProps> = ({ onClose }) => {
     if (customNameDirty) body.custom_provider_name = customName.trim();
 
     const provBudgets: Record<string, number | null> = {};
-    for (const k of ["openrouter", "openai", "google", "anthropic", "vercel", "custom"] as ProviderKey[]) {
+    for (const k of ["openrouter", "openai", "google", "anthropic", "vercel", "infron", "custom"] as ProviderKey[]) {
       if (!budgetDirty[k]) continue;
       const raw = budgets[k].trim();
       if (!raw) {
@@ -218,7 +228,7 @@ export const ApiKeysModal: React.FC<ApiKeysModalProps> = ({ onClose }) => {
       body.provider_budgets = provBudgets;
     }
 
-    const resets = (["openrouter", "openai", "google", "anthropic", "vercel", "custom"] as ProviderKey[]).filter(
+    const resets = (["openrouter", "openai", "google", "anthropic", "vercel", "infron", "custom"] as ProviderKey[]).filter(
       (k) => resetSpend[k]
     );
     if (resets.length > 0) {
@@ -354,6 +364,13 @@ export const ApiKeysModal: React.FC<ApiKeysModalProps> = ({ onClose }) => {
       tag: "AI Gateway · 300+ models",
       logoId: "vercel",
       placeholder: "vck_…",
+    },
+    {
+      key: "infron",
+      title: "Infron",
+      tag: "DeepSeek · GPT",
+      logoId: "infron",
+      placeholder: "Infron API key",
     },
   ];
 

@@ -122,6 +122,9 @@ class EngineManager:
             any_configured = True
             key = self.settings.api_key_for_env("ANTHROPIC_API_KEY") or ""
             probe_specs.append(("anthropic", "anthropic", "https://api.anthropic.com/v1/models", {"x-api-key": key, "anthropic-version": "2023-06-01"}, True))
+        if self.settings.is_provider_configured("infron"):
+            base = self.registry.providers["infron"]["base_url"]
+            probe_specs.append(("infron", "infron catalog", f"{base}/models", {}, True))
         if self.settings.is_provider_configured("vercel"):
             any_configured = True
             key = self.settings.api_key_for_env("AI_GATEWAY_API_KEY") or ""

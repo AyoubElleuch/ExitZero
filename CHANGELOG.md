@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Infron profiles for DeepSeek V4 Flash, GPT-4o mini and GPT-5 mini with separate credentials and spend tracking.
+
 ## [0.5.0] - 2026-12-27
 
 First public preview release.

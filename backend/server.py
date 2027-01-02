@@ -111,6 +111,7 @@ class ApiKeysUpdateIn(BaseModel):
     openai_base_url: Optional[str] = Field(default=None, max_length=512)
     gemini_api_key: Optional[str] = Field(default=None, max_length=512)
     anthropic_api_key: Optional[str] = Field(default=None, max_length=512)
+    infron_api_key: Optional[str] = Field(default=None, max_length=512)
     vercel_api_key: Optional[str] = Field(default=None, max_length=512)
     custom_api_base_url: Optional[str] = Field(default=None, max_length=512)
     custom_api_key: Optional[str] = Field(default=None, max_length=512)
@@ -714,6 +715,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         "openai": ("OPENAI_BUDGET_USD", "openai_budget_usd"),
         "google": ("GEMINI_BUDGET_USD", "gemini_budget_usd"),
         "anthropic": ("ANTHROPIC_BUDGET_USD", "anthropic_budget_usd"),
+        "infron": ("INFRON_BUDGET_USD", "infron_budget_usd"),
         "vercel": ("VERCEL_BUDGET_USD", "vercel_budget_usd"),
         "custom": ("CUSTOM_BUDGET_USD", "custom_budget_usd"),
     }
@@ -744,6 +746,8 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             return "google"
         if model_id.startswith("anthropic::"):
             return "anthropic"
+        if model_id.startswith("infron::"):
+            return "infron"
         if model_id.startswith("vercel::"):
             return "vercel"
         if model_id.startswith("custom::"):
@@ -829,6 +833,11 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                     "masked": mask_secret(cfg_settings.anthropic_api_key),
                     "usage": usage_by["anthropic"],
                 },
+                "infron": {
+                    "configured": bool(cfg_settings.infron_api_key),
+                    "masked": mask_secret(cfg_settings.infron_api_key),
+                    "usage": usage_by["infron"],
+                },
                 "vercel": {
                     "configured": bool(vercel_key),
                     "masked": mask_secret(vercel_key),
@@ -872,6 +881,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             else:
                 os.environ.pop(env_name, None)
 
+        _apply_secret(req.infron_api_key, "INFRON_API_KEY", "infron_api_key")
         _apply_secret(req.openrouter_api_key, "OPENROUTER_API_KEY", "openrouter_api_key")
         _apply_secret(req.openai_api_key, "OPENAI_API_KEY", "openai_api_key")
         if req.gemini_api_key is not None:

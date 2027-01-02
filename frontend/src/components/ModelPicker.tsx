@@ -14,10 +14,11 @@ const PROVIDER_META: Record<string, { label: string; logoId: string }> = {
   google: { label: "Google", logoId: "gemini" },
   anthropic: { label: "Anthropic", logoId: "anthropic" },
   vercel: { label: "Vercel", logoId: "vercel" },
+  infron: { label: "Infron", logoId: "infron" },
   custom: { label: "Private", logoId: "ollama" },
 };
 
-const DIRECT_OR_SLUG_RE = /^((openai|google|anthropic|vercel|custom)::[A-Za-z0-9._:/-]+|[A-Za-z0-9._-]+\/[A-Za-z0-9._:-]+)$/;
+const DIRECT_OR_SLUG_RE = /^((openai|google|anthropic|vercel|infron|custom)::[A-Za-z0-9._:/-]+|[A-Za-z0-9._-]+\/[A-Za-z0-9._:-]+)$/;
 
 export function loadLocalFavorites(): string[] {
   try {
@@ -169,7 +170,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({ value, disabled, onCha
     for (const p of appConfig?.providers || []) {
       if (p.configured) present.add(p.id);
     }
-    const order = ["openrouter", "openai", "google", "anthropic", "vercel", "custom"];
+    const order = ["openrouter", "openai", "google", "anthropic", "vercel", "infron", "custom"];
     return order.filter((id) => present.has(id));
   }, [allItems, appConfig]);
 

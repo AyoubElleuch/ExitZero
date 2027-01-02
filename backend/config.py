@@ -24,6 +24,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    infron_api_key: Optional[str] = Field(default=None, alias="INFRON_API_KEY")
     openrouter_api_key: Optional[str] = Field(default=None, alias="OPENROUTER_API_KEY")
     openai_api_key: Optional[str] = Field(default=None, alias="OPENAI_API_KEY")
     openai_base_url: str = Field(default="https://api.openai.com/v1", alias="OPENAI_BASE_URL")
@@ -41,6 +42,7 @@ class Settings(BaseSettings):
     executor_model: Optional[str] = Field(default=None, alias="EXECUTOR_MODEL")
     orchestrator_model: Optional[str] = Field(default=None, alias="ORCHESTRATOR_MODEL")
     run_budget_usd: float = Field(default=2.0, alias="RUN_BUDGET_USD", gt=0.0)
+    infron_budget_usd: Optional[float] = Field(default=None, alias="INFRON_BUDGET_USD")
     openrouter_budget_usd: Optional[float] = Field(default=None, alias="OPENROUTER_BUDGET_USD")
     openai_budget_usd: Optional[float] = Field(default=None, alias="OPENAI_BUDGET_USD")
     gemini_budget_usd: Optional[float] = Field(default=None, alias="GEMINI_BUDGET_USD")
@@ -111,6 +113,8 @@ class Settings(BaseSettings):
 
     def api_key_for_env(self, env_name: str) -> Optional[str]:
         """Return configured secret for a named provider env var."""
+        if env_name == "INFRON_API_KEY":
+            return self.infron_api_key or None
         if env_name == "OPENROUTER_API_KEY":
             return self.openrouter_api_key or None
         if env_name == "OPENAI_API_KEY":
@@ -128,6 +132,7 @@ class Settings(BaseSettings):
     def all_secret_values(self) -> list[str]:
         """Return all non-empty configured API keys for error sanitization."""
         vals = [
+            self.infron_api_key,
             self.openrouter_api_key,
             self.openai_api_key,
             self.gemini_api_key,
@@ -142,6 +147,8 @@ class Settings(BaseSettings):
     def is_provider_configured(self, provider: str) -> bool:
         if self.custom_only and provider != "custom":
             return False
+        if provider == "infron":
+            return bool(self.infron_api_key)
         if provider == "openrouter":
             return bool(self.openrouter_api_key)
         if provider == "openai":
